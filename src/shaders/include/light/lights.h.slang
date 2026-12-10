@@ -77,7 +77,7 @@ LightSample sampleLight(SceneInfo *sceneInfo,
 
     if (lightRaw.type == LightType::eSpot) {
       result.type = LightType::eSpot;
-      float theta = dot(result.direction, normalize(lightRaw.direction));
+      float theta = dot(-result.direction, normalize(lightRaw.direction));
       float angleCos = cos(lightRaw.coneAngle);
       float spotFactor = clamp((theta - angleCos) / (1.0 - angleCos), 0.0, 1.0);
       attenuation *= spotFactor;
@@ -86,6 +86,32 @@ LightSample sampleLight(SceneInfo *sceneInfo,
   }
 
   return result;
+}
+
+/**********************************************************/
+LightSample sampleAreaLightRepresentative(TriangleLight tri, float3 refPoint)
+/**********************************************************/
+{
+  LightSample ls;
+  ls.position = (tri.v0 + tri.v1 + tri.v2) / 3.0f;
+  ls.color = tri.emission;
+  ls.intensity = 0.0f;
+  ls.pdf = 1.0f;
+  ls.type = LightType::eAreaLight;
+
+  float3 toLight = ls.position - refPoint;
+  float distSq = dot(toLight, toLight);
+  float dist = sqrt(distSq);
+  ls.direction = (dist > 1e-6f) ? (toLight / dist) : float3(0, 1, 0);
+
+  float3 triNormal = normalize(cross(tri.v1 - tri.v0, tri.v2 - tri.v0));
+  float cosThetaPrime = dot(triNormal, -ls.direction);
+  if (cosThetaPrime > 1e-6f)
+  {
+    ls.intensity = (tri.area * cosThetaPrime) / max(0.01f, distSq);
+  }
+
+  return ls;
 }
 
 /**********************************************************/

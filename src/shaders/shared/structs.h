@@ -39,7 +39,7 @@
 #include "sky_io.h.slang"
 #include "slang_types.h"
 
-#define MAX_LIGHTS 2
+#define MAX_LIGHTS 64
 #define MAX_SCENE_TEXTURES 4096
 #define MAX_SCENE_MESHLETS (10000000)
 

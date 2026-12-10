@@ -16,8 +16,11 @@ public:
   LightChangedBitMask render(scene::SceneResourcesManager&             resources,
                              const std::shared_ptr<IDeviceAssets>& deviceResources);
 
+  bool showGizmos() const { return m_showGizmos; }
+
 private:
   SkyEditor m_skyEditor;
+  bool m_showGizmos = true;
 };
 
 }  // namespace app

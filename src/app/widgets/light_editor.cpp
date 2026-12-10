@@ -1,5 +1,6 @@
 #include "light_editor.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 #include <glm/ext/quaternion_transform.hpp>
@@ -172,46 +173,161 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     }
   }
 
-  // Punctual Light Section
-  if (ImGui::TreeNodeEx("Punctual Light", ImGuiTreeNodeFlags_DefaultOpen))
+  // Punctual Lights Section
+  int lightCount = std::clamp(sceneInfo.numLights, 0, MAX_LIGHTS);
+  char punctualHeader[64];
+  std::snprintf(punctualHeader, sizeof(punctualHeader),
+                "Punctual Lights (%d/%d)##PunctualLights", lightCount,
+                MAX_LIGHTS);
+
+  if (ImGui::TreeNodeEx(punctualHeader, ImGuiTreeNodeFlags_DefaultOpen))
   {
-    auto& light = sceneInfo.punctualLights[0];
-    if (PE::begin("LightTable"))
+    ImGui::Checkbox("Show Light Gizmos", &m_showGizmos);
+
+    if (lightCount < MAX_LIGHTS && ImGui::Button("+ Add Light"))
     {
-      int typeInt = static_cast<int>(light.type);
-      if (PE::Combo("Type", &typeInt, "Point\0Spot\0Directional\0"))
+      auto& newLight = sceneInfo.punctualLights[lightCount];
+      newLight = {};
+      newLight.type = shaderio::LightType::ePoint;
+      newLight.position = glm::vec3(0.0f, 3.0f, 0.0f);
+      newLight.direction = glm::vec3(0.0f, -1.0f, 0.0f);
+      newLight.color = glm::vec3(1.0f);
+      newLight.intensity = 10.0f;
+      newLight.coneAngle = glm::radians(45.0f);
+      sceneInfo.numLights = lightCount + 1;
+      lightCount = sceneInfo.numLights;
+      mask |= LightChangedBitMask::PunctualLightChanged;
+    }
+
+    if (lightCount < MAX_LIGHTS)
+      ImGui::SameLine();
+
+    if (ImGui::Button("Reload Lights"))
+    {
+      mask |= LightChangedBitMask::All;
+    }
+
+    static constexpr const char* kLightTypeNames[] = {"Point", "Spot",
+                                                      "Directional", "Area"};
+    int removeIndex = -1;
+
+    for (int i = 0; i < lightCount; ++i)
+    {
+      ImGui::PushID(i);
+      auto& light = sceneInfo.punctualLights[i];
+      int typeIdx = std::clamp(static_cast<int>(light.type), 0, 3);
+
+      char lightLabel[64];
+      std::snprintf(lightLabel, sizeof(lightLabel), "Light %d (%s)", i,
+                    kLightTypeNames[typeIdx]);
+
+      ImGuiTreeNodeFlags flags = (i == 0 && lightCount == 1)
+                                     ? ImGuiTreeNodeFlags_DefaultOpen
+                                     : ImGuiTreeNodeFlags_None;
+
+      if (ImGui::TreeNodeEx(lightLabel, flags))
       {
-        light.type = (shaderio::LightType) typeInt;
-        mask |= LightChangedBitMask::PunctualLightChanged;
+        if (PE::begin("LightTable"))
+        {
+          int typeInt = static_cast<int>(light.type);
+          if (PE::Combo("Type", &typeInt, "Point\0Spot\0Directional\0"))
+          {
+            light.type = (shaderio::LightType) typeInt;
+            mask |= LightChangedBitMask::PunctualLightChanged;
+          }
+
+          if (light.type != shaderio::LightType::eDirectional)
+            if (PE::DragFloat3("Position", glm::value_ptr(light.position),
+                               0.1f))
+              mask |= LightChangedBitMask::PunctualLightChanged;
+
+          if (light.type != shaderio::LightType::ePoint)
+            if (PE::SliderFloat3("Direction", glm::value_ptr(light.direction),
+                                 -1.0f, 1.0f))
+              mask |= LightChangedBitMask::PunctualLightChanged;
+
+          if (PE::DragFloat("Intensity", &light.intensity, 1.0f, 0.0f, 10000.0f,
+                            "%.2f"))
+          {
+            mask |= LightChangedBitMask::PunctualLightChanged;
+          }
+          if (PE::ColorEdit3("Color", glm::value_ptr(light.color)))
+            mask |= LightChangedBitMask::PunctualLightChanged;
+
+          if (light.type == shaderio::LightType::eSpot)
+            if (PE::SliderAngle("Cone Angle", &light.coneAngle, 0.0f, 90.0f))
+              mask |= LightChangedBitMask::PunctualLightChanged;
+
+          if (lightCount > 0 && PE::Button("Remove", ImVec2(-1, 0)))
+          {
+            removeIndex = i;
+          }
+
+          PE::end();
+        }
+        ImGui::TreePop();
       }
+      ImGui::PopID();
+    }
 
-      if (light.type != shaderio::LightType::eDirectional)
-        if (PE::DragFloat3("Position", glm::value_ptr(light.position), 0.1f))
-          mask |= LightChangedBitMask::PunctualLightChanged;
-
-      if (light.type != shaderio::LightType::ePoint)
-        if (PE::SliderFloat3("Direction", glm::value_ptr(light.direction),
-                             -1.0f, 1.0f))
-          mask |= LightChangedBitMask::PunctualLightChanged;
-
-      if (PE::DragFloat("Intensity", &light.intensity, 1.0f, 0.0f, 10000.0f,
-                        "%.2f"))
+    if (removeIndex >= 0)
+    {
+      for (int i = removeIndex; i < lightCount - 1; ++i)
       {
-        mask |= LightChangedBitMask::PunctualLightChanged;
+        sceneInfo.punctualLights[i] = sceneInfo.punctualLights[i + 1];
       }
-      if (PE::ColorEdit3("Color", glm::value_ptr(light.color)))
-        mask |= LightChangedBitMask::PunctualLightChanged;
+      sceneInfo.numLights = std::max(0, lightCount - 1);
+      mask |= LightChangedBitMask::PunctualLightChanged;
+    }
 
-      if (light.type == shaderio::LightType::eSpot)
-        if (PE::SliderAngle("Cone Angle", &light.coneAngle, 0.0f, 90.0f))
-          mask |= LightChangedBitMask::PunctualLightChanged;
-      if (PE::Button("Reload", ImVec2(-1, 0)))
-      {
-        mask |= LightChangedBitMask::All;
-      }
+    ImGui::TreePop();
+  }
 
+  // Area Lights Section
+  char areaHeader[64];
+  std::snprintf(areaHeader, sizeof(areaHeader),
+                "Area Lights (%u tris)##AreaLights",
+                sceneInfo.areaLight.nTriangles);
+  if (ImGui::TreeNodeEx(areaHeader))
+  {
+    if (PE::begin("AreaLightSummaryTable"))
+    {
+      PE::Text("Triangles", "%u", sceneInfo.areaLight.nTriangles);
+      PE::Text("Total Power", "%.2f", sceneInfo.areaLight.totalSum);
       PE::end();
     }
+
+    auto& instances = resources.getInstances();
+    auto& materials = resources.getMaterials();
+    for (const auto& [instName, instId] : resources.instanceMap())
+    {
+      if (instId >= instances.size())
+        continue;
+      const auto& inst = instances[instId];
+      if (inst.hit_group != MaterialType::eEmissive)
+        continue;
+      if (inst.materialIndex >= materials.size())
+        continue;
+
+      ImGui::PushID(static_cast<int>(instId));
+      if (ImGui::TreeNode(instName.c_str()))
+      {
+        if (PE::begin("AreaLightInstTable"))
+        {
+          auto& mat = materials[inst.materialIndex];
+          if (PE::DragFloat3("Emission", glm::value_ptr(mat.emission), 0.1f,
+                             0.0f, 1000.0f))
+          {
+            resources.onMaterialChange();
+            mask |= LightChangedBitMask::AreaLightChanged;
+          }
+          PE::end();
+        }
+        ImGui::TreePop();
+      }
+      ImGui::PopID();
+    }
+
     ImGui::TreePop();
   }
 

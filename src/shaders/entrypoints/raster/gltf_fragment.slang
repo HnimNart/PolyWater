@@ -5,6 +5,51 @@
 #include "shared/structs.h"
 
 /**********************************************************/
+float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
+                             float3 albedo, IBSDF bsdf)
+/**********************************************************/
+{
+  float3 color = float3(0.0f);
+
+  int lightCount = min(sceneInfo->numLights, MAX_LIGHTS);
+  for (int i = 0; i < lightCount; ++i)
+  {
+    LightSample light = sampleLight(sceneInfo, worldPos, i);
+    float3 L = normalize(light.direction);
+    color += bsdf.eval(L, N) * light.color * light.intensity;
+  }
+
+  uint areaCount = sceneInfo->areaLight.nTriangles;
+  if (areaCount > 0)
+  {
+    DevicePtr<TriangleLight> areaTris = sceneInfo->areaLight.triangles;
+    uint step = max(1u, areaCount / 64u);
+    float weight = float(step);
+    for (uint i = 0; i < areaCount; i += step)
+    {
+      TriangleLight tri = areaTris.readAt(i);
+      LightSample light = sampleAreaLightRepresentative(tri, worldPos);
+      if (light.intensity > 0.0f)
+      {
+        color += bsdf.eval(light.direction, N) * light.color *
+                 (light.intensity * weight);
+      }
+    }
+  }
+
+  float3 ambient = sceneInfo->backgroundColor;
+  if (sceneInfo->useSky == 1)
+  {
+    float3 skyUpDir = float3(0, 1, 0);
+    float3 groundColor = sceneInfo->skySimpleParam.groundColor;
+    float3 skyColor = sceneInfo->skySimpleParam.skyColor;
+    ambient = lerp(groundColor, skyColor, dot(N, skyUpDir) * 0.5 + 0.5);
+  }
+
+  return color + (ambient * albedo * 0.025);
+}
+
+/**********************************************************/
 [shader("pixel")] PSout fragmentMain(FragmentInput stage)
 /**********************************************************/
 {
@@ -20,9 +65,7 @@
   {
     case MaterialType::eDiffuse:
     {
-      LightSample light = sampleLight(sceneInfo, stage.worldPos);
       float3 N = normalize(stage.worldNormal);
-      float3 L = normalize(light.direction);
       float3 albedo = material.baseColorFactor.xyz;
       if (material.baseColorTextureIndex > 0)
       {
@@ -30,18 +73,9 @@
                       .Sample(stage.worldTexCoord)
                       .xyz;
       }
+
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-      float3 color = bsdf.eval(L, N);
-      color *= light.color * light.intensity;
-      float3 ambient = sceneInfo->backgroundColor;
-      if (sceneInfo->useSky == 1)
-      {
-        float3 skyUpDir = float3(0, 1, 0);
-        float3 groundColor = sceneInfo->skySimpleParam.groundColor;
-        float3 skyColor = sceneInfo->skySimpleParam.skyColor;
-        ambient = lerp(groundColor, skyColor, dot(N, skyUpDir) * 0.5 + 0.5);
-      }
-      finalColor = color + (ambient * albedo * 0.025);
+      finalColor = evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo, bsdf);
       break;
     }
     case MaterialType::eEmissive:
@@ -59,11 +93,8 @@
     case MaterialType::eGltfPbr:
     default:
     {
-      LightSample light = sampleLight(sceneInfo, stage.worldPos);
-
       float3 V = normalize(sceneInfo->cameraPosition - stage.worldPos);
       float3 N = normalize(stage.worldNormal);
-      float3 L = normalize(light.direction);
 
       float3 albedo = material.baseColorFactor.xyz;
       if (material.baseColorTextureIndex > 0)
@@ -73,22 +104,9 @@
                       .xyz;
       }
 
-      float metallic = material.metallicFactor;
-      float roughness = material.roughnessFactor;
-
-      float3 color = pbrMetallicRoughness(albedo, metallic, roughness, N, V, L);
-      color *= light.color * light.intensity;
-
-      float3 ambient = sceneInfo->backgroundColor;
-      if (sceneInfo->useSky == 1)
-      {
-        float3 skyUpDir = float3(0, 1, 0);
-        float3 groundColor = sceneInfo->skySimpleParam.groundColor;
-        float3 skyColor = sceneInfo->skySimpleParam.skyColor;
-        ambient = lerp(groundColor, skyColor, dot(N, skyUpDir) * 0.5 + 0.5);
-      }
-
-      finalColor = color + (ambient * albedo * 0.025);
+      PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
+                                       material.metallicFactor);
+      finalColor = evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo, bsdf);
       break;
     }
   }

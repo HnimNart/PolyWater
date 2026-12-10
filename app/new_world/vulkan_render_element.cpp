@@ -20,6 +20,7 @@
 #include "app/application.hpp"
 #include "app/widgets/axis.hpp"
 #include "app/widgets/camera.hpp"
+#include "app/widgets/light_gizmo.hpp"
 #include "app/widgets/property_editor.hpp"
 #include "app/widgets/tonemapper.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
@@ -288,6 +289,13 @@ void VulkanRendererElement::onUIRender()
     ImTextureID outputId = ImTextureID(
         renderer->getImageDescriptor(m_renderEditor.currentOutput()));
     ImGui::Image(outputId, ImGui::GetContentRegionAvail());
+    if (m_lightEditor.showGizmos())
+    {
+      glm::mat4 viewProj =
+          camera->getPerspectiveMatrix() * camera->getViewMatrix();
+      app::drawLights(resourceManager.sceneInfo(), viewProj,
+                      ImGui::GetItemRectMin(), ImGui::GetItemRectSize());
+    }
     app::drawAxis(camera->getViewProjection());
   }
   ImGui::End();
@@ -323,21 +331,23 @@ void VulkanRendererElement::onUIRender()
     if (ImGui::BeginTabBar("SceneTabBar"))
     {
 
-      // --- GLOBAL (Camera & Lighting) ---
+      // --- GLOBAL (Camera) ---
       if (ImGui::BeginTabItem("Global"))
       {
         if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
         {
           m_hasChanged |= app::cameraWidget(camera);
         }
-        if (ImGui::CollapsingHeader("Environment",
-                                    ImGuiTreeNodeFlags_DefaultOpen))
+        ImGui::EndTabItem();
+      }
+
+      // --- LIGHTS ---
+      if (ImGui::BeginTabItem("Lights"))
+      {
+        if (auto mask = m_lightEditor.render(resourceManager,
+                                             m_renderer->deviceResources()))
         {
-          if (auto mask = m_lightEditor.render(resourceManager,
-                                               m_renderer->deviceResources()))
-          {
-            resourceManager.onLightChange(mask);
-          }
+          resourceManager.onLightChange(mask);
         }
         ImGui::EndTabItem();
       }
