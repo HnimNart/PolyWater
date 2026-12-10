@@ -45,7 +45,7 @@ void VulkanRendererElement::onAttach(app::Application* app)
   assert(backend && "Backend is not vkb::VulkanBackend");
   m_renderer =
       std::make_unique<vkb::VulkanRenderer>(backend, core::getShaderDirs());
-  m_sceneManager = scene::SceneManager(m_renderer->deviceResources());
+  m_sceneManager.init(m_renderer->deviceResources());
   loadScene(m_sceneFile);
 }
 
@@ -200,6 +200,10 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
   }
 
   m_sceneManager.sceneResourceManager().finalizeSceneResources();
+  if (m_geometryPicker)
+  {
+    m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
+  }
   m_renderer->init(m_sceneManager.sceneResourceManager());
   m_sceneFile.clear();
 }
@@ -431,7 +435,6 @@ void VulkanRendererElement::processPendingResources()
   {
     clear();
     loadScene(m_sceneFile);
-    m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
     m_sceneFile.clear();
   }
 
@@ -440,6 +443,10 @@ void VulkanRendererElement::processPendingResources()
   {
     resourceMgr.loadModel(m_modelFileToLoad);
     resourceMgr.finalizeSceneResources();
+    if (m_geometryPicker)
+    {
+      m_geometryPicker->onSceneUpdate(resourceMgr);
+    }
     m_modelFileToLoad.clear();
   }
 

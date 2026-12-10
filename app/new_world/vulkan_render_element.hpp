@@ -64,6 +64,10 @@ public:
   void setGeometryPicker(std::shared_ptr<app::GeometryPickerElement> picker)
   {
     m_geometryPicker = std::move(picker);
+    if (m_geometryPicker && !m_sceneManager.gltfResources().instances.empty())
+    {
+      m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
+    }
   }
 
 private:

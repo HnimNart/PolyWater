@@ -24,6 +24,7 @@ class SceneManager
 public:
   SceneManager() = default;
   explicit SceneManager(std::shared_ptr<IDeviceAssets> deviceResources);
+  void init(std::shared_ptr<IDeviceAssets> deviceResources);
   void clear();
 
   void buildSceneFromData(const SceneData& data,

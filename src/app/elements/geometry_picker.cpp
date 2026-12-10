@@ -87,10 +87,15 @@ app::GeometryPickerElement::pickObject(glm::vec2 mouseAbs)
   if (!viewport || !app::isWindowHovered(viewport))
     return std::nullopt;  // Using nullopt instead of -1 for optional
 
-  float relX = mouseAbs.x - viewport->Pos.x;
-  float relY = mouseAbs.y - viewport->Pos.y;
+  ImVec2 contentMin = viewport->ContentRegionRect.Min;
+  ImVec2 contentSize = viewport->ContentRegionRect.GetSize();
+  if (contentSize.x <= 0.0f || contentSize.y <= 0.0f)
+    return std::nullopt;
 
-  return pickObject(relX, relY, viewport->Size.x, viewport->Size.y);
+  float relX = mouseAbs.x - contentMin.x;
+  float relY = mouseAbs.y - contentMin.y;
+
+  return pickObject(relX, relY, contentSize.x, contentSize.y);
 }
 
 /**********************************************************/
@@ -108,10 +113,9 @@ core::Ray app::GeometryPickerElement::getRayFromMouse(float mouseX,
   glm::mat4 invProjView = glm::inverse(m_camera->getPerspectiveMatrix() *
                                        m_camera->getViewMatrix());
 
-  // Near plane point
-  glm::vec4 rayStartNDC(x, y, -1.0f, 1.0f);
-  // Far plane point (or just a point in front)
-  glm::vec4 rayEndNDC(x, y, 0.0f, 1.0f);
+  // Near and far plane points in Vulkan [0, 1] NDC depth
+  glm::vec4 rayStartNDC(x, y, 0.0f, 1.0f);
+  glm::vec4 rayEndNDC(x, y, 1.0f, 1.0f);
 
   glm::vec4 worldStart = invProjView * rayStartNDC;
   worldStart /= worldStart.w;

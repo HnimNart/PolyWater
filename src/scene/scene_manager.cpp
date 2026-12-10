@@ -16,6 +16,13 @@ namespace scene
 SceneManager::SceneManager(std::shared_ptr<IDeviceAssets> deviceResources)
 /**********************************************************/
 {
+  init(std::move(deviceResources));
+}
+
+/**********************************************************/
+void SceneManager::init(std::shared_ptr<IDeviceAssets> deviceResources)
+/**********************************************************/
+{
   m_scene_resources.init(std::move(deviceResources));
 }
 
