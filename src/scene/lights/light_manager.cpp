@@ -38,6 +38,12 @@ void LightManager::uploadAreaLights(
 
   if (triangleLights.empty())
   {
+    if (areaLight.TriangleLightBufferIndex != -1)
+    {
+      deviceResources->destroyBuffer(areaLight.TriangleLightBufferIndex);
+      deviceResources->destroyBuffer(areaLight.cdfBufferIndex);
+    }
+    areaLight = {};
     LOGD("No area lights found\n");
     return;
   }

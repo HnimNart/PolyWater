@@ -22,12 +22,12 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
   uint areaCount = sceneInfo->areaLight.nTriangles;
   if (areaCount > 0)
   {
-    DevicePtr<TriangleLight> areaTris = sceneInfo->areaLight.triangles;
+    TriangleLight* areaTris = sceneInfo->areaLight.triangles.get();
     uint step = max(1u, areaCount / 64u);
     float weight = float(step);
     for (uint i = 0; i < areaCount; i += step)
     {
-      TriangleLight tri = areaTris.readAt(i);
+      TriangleLight tri = areaTris[i];
       LightSample light = sampleAreaLightRepresentative(tri, worldPos);
       if (light.intensity > 0.0f)
       {

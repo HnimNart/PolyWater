@@ -587,6 +587,7 @@ void SceneResourcesManager::onMaterialChange()
 {
   m_device_resources->beginUploading();
   m_device_resources->update(m_scene_resources.materials);
+  uploadLights(LightChangedBitMask::AreaLightChanged);
   m_device_resources->endUploading();
   setDirty(true);
 }
@@ -597,6 +598,7 @@ void SceneResourcesManager::onInstanceChange()
 {
   m_device_resources->beginUploading();
   m_device_resources->update(m_scene_resources.instances);
+  uploadLights(LightChangedBitMask::AreaLightChanged);
   m_device_resources->endUploading();
   setDirty(true);
 }

@@ -93,7 +93,8 @@ LightSample sampleAreaLightRepresentative(TriangleLight tri, float3 refPoint)
 /**********************************************************/
 {
   LightSample ls;
-  ls.position = (tri.v0 + tri.v1 + tri.v2) / 3.0f;
+  ls.position = (tri.v0 + tri.v1 + tri.v2) /
+                3.0f;  // TODO this should be sampled using barycentric coords
   ls.color = tri.emission;
   ls.intensity = 0.0f;
   ls.pdf = 1.0f;
@@ -135,10 +136,10 @@ LightSample sampleAreaLight(SceneInfo *sceneInfo, float3 refPoint,
   DevicePtr<float> areaLightCdf = areaLight.cdf;
 
   uint index = selectLightIndex(rnd(seed), areaLightCdf.get(), areaLight.nTriangles);
-  TriangleLight tri = areaLightTriangles.readAt(index);
+  TriangleLight tri = areaLightTriangles.get()[index];
 
-  float prevCdf = (index == 0) ? 0.0f : areaLightCdf.readAt(index - 1);
-  float currentCdf = areaLightCdf.readAt(index);
+  float prevCdf = (index == 0) ? 0.0f : areaLightCdf.get()[index - 1];
+  float currentCdf = areaLightCdf.get()[index];
   float triSelectionPdf = currentCdf - prevCdf;
 
   float sqrt_r1 = sqrt(rnd(seed));
