@@ -19,8 +19,9 @@
 class VulkanRendererElement : public app::IAppElement
 {
 public:
-  VulkanRendererElement(std::string sceneFile) :
-      m_sceneFile(std::move(sceneFile))
+  VulkanRendererElement(std::string sceneFile,
+                        std::string renderMode = "Raytrace") :
+      m_sceneFile(std::move(sceneFile)), m_renderMode(std::move(renderMode))
   {
   }
   ~VulkanRendererElement() override = default;
@@ -103,6 +104,7 @@ private:
   app::TextureEditor m_textureEditor;
 
   std::string m_sceneFile{};
+  std::string m_renderMode{"Raytrace"};
   std::string m_modelFileToLoad{};
   std::string m_envFileToLoad{};
 

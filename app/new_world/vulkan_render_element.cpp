@@ -47,6 +47,10 @@ void VulkanRendererElement::onAttach(app::Application* app)
       std::make_unique<vkb::VulkanRenderer>(backend, core::getShaderDirs());
   m_sceneManager.init(m_renderer->deviceResources());
   loadScene(m_sceneFile);
+  if (!m_renderMode.empty())
+  {
+    m_renderer->setRenderMode(m_renderMode);
+  }
 }
 
 /**********************************************************/

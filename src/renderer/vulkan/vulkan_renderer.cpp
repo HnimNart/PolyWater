@@ -3,6 +3,7 @@
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
 #include "backend/vulkan/core/vulkan_frame_synchronization_manager.hpp"
+#include "core/string_utils.hpp"
 #include "core/timers.hpp"
 #include "nvvk/check_error.hpp"
 #include "nvvk/debug_util.hpp"
@@ -123,13 +124,30 @@ void VulkanRenderer::setRenderMode(const std::string& mode)
 {
   auto available = m_pipelineManager.getAvailableGraphs();
 
-  const std::string& current_mode = m_graph->name();
-  if (std::find(available.begin(), available.end(), mode) != available.end() &&
-      current_mode != mode)
+  std::string targetModeLower = mode;
+  core::toLower(targetModeLower);
+
+  std::string matchedMode;
+  for (const auto& candidate : available)
   {
-    m_context->waitForDeviceIdle();
-    buildGraph(mode);
-    reset();
+    std::string candidateLower = candidate;
+    core::toLower(candidateLower);
+    if (candidateLower == targetModeLower)
+    {
+      matchedMode = candidate;
+      break;
+    }
+  }
+
+  if (!matchedMode.empty())
+  {
+    const std::string& current_mode = m_graph->name();
+    if (current_mode != matchedMode)
+    {
+      m_context->waitForDeviceIdle();
+      buildGraph(matchedMode);
+      reset();
+    }
   }
   else
   {

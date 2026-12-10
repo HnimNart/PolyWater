@@ -48,6 +48,8 @@ int main(int argc, char** argv)
   app::cli::ParameterRegistry reg;
   reg.add({"headless", "Run in headless mode"}, &appInfo.headless, true);
   reg.add({"scene", "Scene file"}, &appInfo.sceneFile);
+  reg.add({"mode", "Render mode (Raster, Meshlet, Raytrace)"},
+          &appInfo.renderMode);
   cli.add(reg);
   cli.parse(argc, argv);
 
@@ -66,8 +68,8 @@ int main(int argc, char** argv)
   // Create Application Elements
   // =========================================================================
   auto logger = std::make_shared<app::ElementLogger>(true);
-  auto renderElement =
-      std::make_shared<VulkanRendererElement>(appInfo.sceneFile);
+  auto renderElement = std::make_shared<VulkanRendererElement>(
+      appInfo.sceneFile, appInfo.renderMode);
   auto elemCamera = std::make_shared<app::ElementCamera>();
   auto windowTitle = std::make_shared<app::ElementDefaultWindowTitle>();
   auto windowMenu = std::make_shared<app::ElementDefaultMenu>();

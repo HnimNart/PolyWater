@@ -16,6 +16,7 @@ struct ApplicationCreateInfo
   // General
   std::string name{"Application"};
   std::string sceneFile{"default_scene.json"};
+  std::string renderMode{"Raytrace"};
 
   // Window / runtime
   WindowSize windowSize{0, 0};  // Window size or Viewport size (headless)
