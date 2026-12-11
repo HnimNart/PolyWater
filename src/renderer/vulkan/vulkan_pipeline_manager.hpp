@@ -25,7 +25,7 @@ namespace vkb
 class VulkanPipelineManager
 {
 public:
-  struct BuildSettings
+  struct BuildConfig
   {
     VulkanContextManager* context;
     VulkanSceneAssetManager* assetManager;
@@ -41,7 +41,7 @@ public:
 
   // Define the signature for functions that build render graphs
   using PipelineFactoryFunc =
-      std::function<std::unique_ptr<RenderGraph>(const BuildSettings&)>;
+      std::function<std::unique_ptr<RenderGraph>(const BuildConfig&)>;
 
   VulkanPipelineManager();
 
@@ -56,7 +56,7 @@ public:
    * @brief Factory method to create a fully configured RenderGraph
    * @param mode The string identifier (e.g., "Raster", "Meshlet", "Raytrace")
    */
-  std::unique_ptr<RenderGraph> buildGraph(const BuildSettings& settings,
+  std::unique_ptr<RenderGraph> buildGraph(const BuildConfig& settings,
                                           const std::string& mode) const;
 
   /**

@@ -173,7 +173,7 @@ void VulkanRenderer::buildGraph(const std::string& name)
   }
 
   // Prepare settings for the manager
-  VulkanPipelineManager::BuildSettings settings{
+  VulkanPipelineManager::BuildConfig settings{
       .context = m_context,
       .assetManager = m_resources.get(),
       .swapchainManager = m_swapchain_manager,

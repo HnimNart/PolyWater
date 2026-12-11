@@ -9,10 +9,19 @@
 #include "backend/interfaces/rhi_definitions.hpp"
 #include "render_pass_interface.hpp"
 
+#ifdef PROFILE_APP
+#include "nvvk/profiler_vk.hpp"
+#endif
+
 class RenderGraph
 {
 public:
+#ifdef PROFILE_APP
+  RenderGraph(std::string name, nvvk::ProfilerGpuTimer* gpuTimer) :
+      m_name(std::move(name)), m_gpuTimer(gpuTimer){};
+#else
   RenderGraph(std::string name) : m_name(std::move(name)){};
+#endif
   const std::string& name() const noexcept { return m_name; }
 
   void addPass(std::unique_ptr<IRenderPass> pass);
@@ -66,4 +75,7 @@ private:
   std::vector<BarrierInfo> m_finalBarriers;
 
   std::string m_name = "";
+#ifdef PROFILE_APP
+  nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
+#endif
 };

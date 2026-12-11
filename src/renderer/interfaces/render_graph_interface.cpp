@@ -4,6 +4,9 @@
 
 void RenderGraph::addPass(std::unique_ptr<IRenderPass> pass)
 {
+#ifdef PROFILE_APP
+  pass->setGpuTimer(m_gpuTimer);
+#endif
   m_passes.push_back(std::move(pass));
 }
 
