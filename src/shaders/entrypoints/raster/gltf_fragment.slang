@@ -77,6 +77,10 @@ float traceSoftShadowTriangle(float3 worldPos, float3 N, TriangleLight tri,
                               float2 pixelPos, int seedOffset, int gridSamples)
 /**********************************************************/
 {
+  if (gridSamples == 0)
+  {
+    return 1.0f;
+  }
   // Stratified grid over the triangle so samples cover the whole emitter evenly
   int grid = clamp(gridSamples, 1, 8);
   float invGrid = 1.0f / float(grid);
@@ -90,8 +94,8 @@ float traceSoftShadowTriangle(float3 worldPos, float3 N, TriangleLight tri,
   {
     for (int gx = 0; gx < grid; ++gx)
     {
-      float2 cellRnd =
-          hash22(uint2(pixelPos), uint(seedOffset) * 32u + uint(gy * grid + gx));
+      float2 cellRnd = hash22(uint2(pixelPos),
+                              uint(seedOffset) * 32u + uint(gy * grid + gx));
       float r1 = (float(gx) + frac(jitter.x + cellRnd.x)) * invGrid;
       float r2 = (float(gy) + frac(jitter.y + cellRnd.y)) * invGrid;
 
