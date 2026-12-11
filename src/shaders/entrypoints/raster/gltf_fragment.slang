@@ -46,6 +46,10 @@ float traceSoftShadowCone(float3 worldPos, float3 N, float3 L, float maxDist,
                           int numSamples)
 /**********************************************************/
 {
+  if (numSamples == 0)
+  {
+    return 1.0f;
+  }
   float3 T, B;
   orthonormalBasis(L, T, B);
 
@@ -118,6 +122,24 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
 {
   float3 color = float3(0.0f);
 
+  if (sceneInfo.useSky == 1)
+  {
+    LightSample light = sampleSunSky(sceneInfo, worldPos);
+    float3 L = normalize(light.direction);
+    if (light.intensity > 0.0f && dot(N, L) > 0.0F)
+    {
+
+      float maxDist = 1e6f;
+      float visibility = pushConst.rasterParams.shadowSamples == 0
+                             ? 1.0f
+                             : traceShadowQuery(worldPos, N, L, maxDist);
+      if (visibility > 0.0f)
+      {
+        color += bsdf.eval(L, N) * light.color * light.intensity * visibility;
+      }
+    }
+  }
+
   int lightCount = min(sceneInfo->numLights, MAX_LIGHTS);
   for (int i = 0; i < lightCount; ++i)
   {
@@ -135,9 +157,9 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
     float coneTan = (light.type == LightType::eDirectional)
                         ? 0.02f
                         : clamp(0.25f / max(maxDist, 0.25f), 0.01f, 0.15f);
-    float visibility = traceSoftShadowCone(
-        worldPos, N, L, maxDist, coneTan, pixelPos, i,
-        pushConst.rasterParams.shadowSamples);
+    float visibility =
+        traceSoftShadowCone(worldPos, N, L, maxDist, coneTan, pixelPos, i,
+                            pushConst.rasterParams.shadowSamples);
     if (visibility > 0.0f)
     {
       color += bsdf.eval(L, N) * light.color * light.intensity * visibility;
@@ -156,9 +178,9 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
       LightSample light = sampleAreaLightRepresentative(tri, worldPos);
       if (light.intensity > 0.0f && dot(N, light.direction) > 0.0f)
       {
-        float visibility = traceSoftShadowTriangle(
-            worldPos, N, tri, pixelPos, int(i),
-            pushConst.rasterParams.shadowSamples);
+        float visibility =
+            traceSoftShadowTriangle(worldPos, N, tri, pixelPos, int(i),
+                                    pushConst.rasterParams.shadowSamples);
         if (visibility > 0.0f)
         {
           color += bsdf.eval(light.direction, N) * light.color *

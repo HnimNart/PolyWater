@@ -123,7 +123,7 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       }
 
       hasChanged |= PE::SliderInt(
-          "Shadow Grid Samples", &params.shadowSamples, 1, 8, "%d", 0,
+          "Shadow Grid Samples", &params.shadowSamples, 0, 8, "%d", 0,
           "Stratified grid size per light (NxN rays per punctual/area light)");
       bool denoiserOn = (params.shadowDenoiserEnabled != 0);
       if (PE::Checkbox("Shadow Denoiser", &denoiserOn))
@@ -143,8 +143,8 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
             "Normal Power", &params.shadowDenoiseNormalPower, 0.0f, 32.0f,
             "%.1f", 0, "Edge-stopping exponent for surface normals");
         hasChanged |= PE::SliderFloat(
-            "Depth Scale", &params.shadowDenoiseDepthScale, 0.5f, 50.0f,
-            "%.2f", 0, "Depth tolerance multiplier (higher = blurrier)");
+            "Depth Scale", &params.shadowDenoiseDepthScale, 0.5f, 50.0f, "%.2f",
+            0, "Depth tolerance multiplier (higher = blurrier)");
       }
     }
 

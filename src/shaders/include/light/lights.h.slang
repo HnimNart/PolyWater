@@ -15,20 +15,24 @@ struct LightSample {
 };
 
 /**********************************************************/
-uint selectLightIndex(float randomValue, float *cdfBuffer, uint count)
+uint selectLightIndex(float randomValue, float* cdfBuffer, uint count)
 /**********************************************************/
 {
   uint first = 0;
   uint len = count;
 
-  while (len > 0) {
+  while (len > 0)
+  {
     uint half = len >> 1;
     uint middle = first + half;
 
-    if (cdfBuffer[middle] < randomValue) {
+    if (cdfBuffer[middle] < randomValue)
+    {
       first = middle + 1;
       len -= half + 1;
-    } else {
+    }
+    else
+    {
       len = half;
     }
   }
@@ -36,35 +40,44 @@ uint selectLightIndex(float randomValue, float *cdfBuffer, uint count)
 }
 
 /**********************************************************/
-LightSample sampleLight(SceneInfo *sceneInfo,
-                        float3 worldPos,
+LightSample sampleSunSky(SceneInfo* sceneInfo, float3 worldPos)
+/**********************************************************/
+{
+  LightSample result = {};
+  result.intensity = 0.0F;
+  if (sceneInfo->useSky == 0)
+  {
+    return result;
+  }
+  result.direction = normalize(sceneInfo->skySimpleParam.sunDirection);
+  result.color = sceneInfo->skySimpleParam.sunColor;
+  result.intensity = sceneInfo->skySimpleParam.sunIntensity;
+  result.pdf = 1.0;
+  result.type = LightType::eDirectional;
+  result.position = worldPos + result.direction * INFINITE;
+  return result;
+}
+
+/**********************************************************/
+LightSample sampleLight(SceneInfo* sceneInfo, float3 worldPos,
                         int lightIndex = 0)
 /**********************************************************/
 {
   LightSample result;
 
   PunctualLight lightRaw = sceneInfo->punctualLights[lightIndex];
-
-  if (sceneInfo->useSky == 1 && lightIndex == 0) {
-    result.direction = normalize(sceneInfo->skySimpleParam.sunDirection);
-    result.color = sceneInfo->skySimpleParam.sunColor;
-    result.intensity = sceneInfo->skySimpleParam.sunIntensity;
-    result.pdf = 1.0;
-    result.type = LightType::eDirectional;
-    result.position = worldPos + result.direction * INFINITE;
-    return result;
-  }
-
   result.color = lightRaw.color;
   result.pdf = 1.0;
 
-  if (lightRaw.type == LightType::eDirectional) {
+  if (lightRaw.type == LightType::eDirectional)
+  {
     result.direction = normalize(lightRaw.direction);
     result.intensity = lightRaw.intensity;
     result.position = worldPos + result.direction * INFINITE;
     result.type = LightType::eDirectional;
   }
-  else {
+  else
+  {
     float3 toLight = lightRaw.position - worldPos;
     float distSq = dot(toLight, toLight);
     float dist = sqrt(distSq);
@@ -75,7 +88,8 @@ LightSample sampleLight(SceneInfo *sceneInfo,
 
     float attenuation = 1.0 / max(0.01, distSq);
 
-    if (lightRaw.type == LightType::eSpot) {
+    if (lightRaw.type == LightType::eSpot)
+    {
       result.type = LightType::eSpot;
       float theta = dot(-result.direction, normalize(lightRaw.direction));
       float angleCos = cos(lightRaw.coneAngle);

@@ -241,7 +241,7 @@ struct RasterParams
 
   // Shadow & Denoiser tuning
   int shadowDenoiserEnabled = 1;
-  int shadowDenoisePasses = 4;
+  int shadowDenoisePasses = 1;
   float shadowDenoiseSpatialSigma = 1.8f;
   float shadowDenoiseNormalPower = 16.0f;
   float shadowDenoiseDepthScale = 3.0f;
