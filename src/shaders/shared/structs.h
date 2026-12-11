@@ -238,6 +238,14 @@ struct RasterParams
 {
   bool wireframe = false;
   float wireframeLineWidth = 1.0f;
+
+  // Shadow & Denoiser tuning
+  int shadowDenoiserEnabled = 1;
+  int shadowDenoisePasses = 4;
+  float shadowDenoiseSpatialSigma = 1.8f;
+  float shadowDenoiseNormalPower = 16.0f;
+  float shadowDenoiseDepthScale = 3.0f;
+  int shadowSamples = 3;
 };
 
 struct SceneResources

@@ -28,13 +28,15 @@ struct PushConstant;
 
 namespace vkb
 {
+class VulkanAccelerationStructures;
 
 class VulkanMeshletPass final : public IRenderPass
 {
 public:
   VulkanMeshletPass(VulkanContextManager* contextManager,
-              const nvvk::DescriptorPack& descPack,
-              const nvvk::Image* hiZtexture);
+                    const nvvk::DescriptorPack& descPack,
+                    const nvvk::Image* hiZtexture,
+                    const VulkanAccelerationStructures* accel = nullptr);
   ~VulkanMeshletPass() = default;
 
   void init() override;
@@ -62,6 +64,7 @@ private:
   nvvk::DescriptorPack m_passDescPack;
   VkPipelineLayout m_pipelineLayout{};
   const nvvk::Image* m_hiZTexture = nullptr;
+  const VulkanAccelerationStructures* m_accel = nullptr;
 
   VkShaderEXT m_taskShader{};
   VkShaderEXT m_meshShader{};

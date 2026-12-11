@@ -38,6 +38,10 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
   rtPipelineFeature.rayTracingPipeline = VK_TRUE;
 
+  VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeature{
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
+  rayQueryFeature.rayQuery = VK_TRUE;
+
   VkPhysicalDeviceFragmentShadingRateFeaturesKHR fsrFeatures{
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR};
 
@@ -55,6 +59,9 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
       // Enables hardware-accelerated ray tracing pipelines (RayGen, Miss,
       // ClosestHit, etc.)
       {VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME, &rtPipelineFeature, true},
+
+      // Enables inline ray queries in graphics/compute shaders (e.g. shadow rays)
+      {VK_KHR_RAY_QUERY_EXTENSION_NAME, &rayQueryFeature, true},
 
       // Allows using independent, dynamic shader objects instead of monolithic
       // Pipeline State Objects (PSOs)

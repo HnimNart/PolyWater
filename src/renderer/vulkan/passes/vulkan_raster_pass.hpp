@@ -27,13 +27,15 @@ struct PushConstant;
 
 namespace vkb
 {
+class VulkanAccelerationStructures;
 
 class VulkanRasterPass final : public IRenderPass
 {
 public:
   VulkanRasterPass(VulkanContextManager* contextManager,
-             const nvvk::DescriptorPack& descPack,
-             const VulkanSceneAssetManager* assetManager);
+                   const nvvk::DescriptorPack& descPack,
+                   const VulkanSceneAssetManager* assetManager,
+                   const VulkanAccelerationStructures* accel = nullptr);
   ~VulkanRasterPass() = default;
 
   void init() override;
@@ -59,7 +61,9 @@ private:
 
   VulkanContextManager* m_context_manager = nullptr;
   const VulkanSceneAssetManager* m_assetManager = nullptr;
+  const VulkanAccelerationStructures* m_accel = nullptr;
   const nvvk::DescriptorPack& m_descPack;
+  nvvk::DescriptorPack m_passDescPack;
   VkPipelineLayout m_pipelineLayout{};
 
   VkShaderEXT m_vertexShader{};

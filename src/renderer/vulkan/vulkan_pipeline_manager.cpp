@@ -4,15 +4,31 @@
 #include <memory>
 #include <stdexcept>
 
-// default passes
 #include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_mip_reduction_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_oidn_denoise_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_raster_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ray_trace_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_shadow_denoise_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_sky_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_tone_map_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ui_pass.hpp"
+
+namespace
+{
+
+template <typename Graph, typename Settings, typename Pass>
+void addTimedPass(Graph graph, const Settings& settings, Pass pass)
+{
+#ifdef PROFILE_APP
+  pass->setGpuTimer(settings.gpuTimer);
+#else
+  (void) settings;
+#endif
+  graph->addPass(std::move(pass));
+}
+
+}  // anonymous namespace
 
 namespace vkb
 {
@@ -22,7 +38,7 @@ VulkanPipelineManager::VulkanPipelineManager()
 /**********************************************************/
 {
   // ---------------------------------------------------------
-  // 1. Raster Pipeline
+  // Raster Pipeline
   // ---------------------------------------------------------
   registerPipeline(
       "Raster",
@@ -31,31 +47,30 @@ VulkanPipelineManager::VulkanPipelineManager()
         auto graph = std::make_unique<RenderGraph>("Raster");
         auto& descriptorPack = settings.assetManager->getDesriptorPack();
 
-        // Helper: add a pass and optionally wire the GPU profiling timer.
-        auto addTimedPass = [&](auto pass)
-        {
-#ifdef PROFILE_APP
-          pass->setGpuTimer(settings.gpuTimer);
-#endif
-          graph->addPass(std::move(pass));
-        };
-
-        addTimedPass(std::make_unique<VulkanSkyPass>(settings.context));
-        addTimedPass(std::make_unique<VulkanRasterPass>(
-            settings.context, descriptorPack, settings.assetManager));
-        addTimedPass(std::make_unique<VulkanToneMapPass>(settings.context,
-                                                         RenderOutput::Linear));
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanSkyPass>(settings.context));
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanRasterPass>(
+                         settings.context, descriptorPack,
+                         settings.assetManager, settings.accel));
+        addTimedPass(
+            graph.get(), settings,
+            std::make_unique<VulkanShadowDenoisePass>(settings.context));
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanToneMapPass>(
+                         settings.context, RenderOutput::Denoised));
 
         if (settings.swapchainManager)
         {
-          addTimedPass(std::make_unique<VulkanUIPass>(
-              settings.swapchainManager->getUICallback()));
+          addTimedPass(graph.get(), settings,
+                       std::make_unique<VulkanUIPass>(
+                           settings.swapchainManager->getUICallback()));
         }
         return graph;
       });
 
   // ---------------------------------------------------------
-  // 2. Meshlet Pipeline
+  // Meshlet Pipeline
   // ---------------------------------------------------------
   registerPipeline(
       "Meshlet",
@@ -64,27 +79,28 @@ VulkanPipelineManager::VulkanPipelineManager()
         auto graph = std::make_unique<RenderGraph>("Meshlet");
         auto& descriptorPack = settings.assetManager->getDesriptorPack();
 
-        // Helper: add a pass and optionally wire the GPU profiling timer.
-        auto addTimedPass = [&](auto pass)
-        {
-#ifdef PROFILE_APP
-          pass->setGpuTimer(settings.gpuTimer);
-#endif
-          graph->addPass(std::move(pass));
-        };
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanSkyPass>(settings.context));
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanMeshletPass>(
+                         settings.context, descriptorPack, settings.hiZTexture,
+                         settings.accel));
+        addTimedPass(graph.get(), settings,
 
-        addTimedPass(std::make_unique<VulkanSkyPass>(settings.context));
-        addTimedPass(std::make_unique<VulkanMeshletPass>(
-            settings.context, descriptorPack, settings.hiZTexture));
-        addTimedPass(std::make_unique<VulkanMipReductionPass>(
-            settings.context, settings.hiZTexture));
-        addTimedPass(std::make_unique<VulkanToneMapPass>(settings.context,
-                                                         RenderOutput::Linear));
+                     std::make_unique<VulkanMipReductionPass>(
+                         settings.context, settings.hiZTexture));
+        addTimedPass(
+            graph.get(), settings,
+            std::make_unique<VulkanShadowDenoisePass>(settings.context));
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanToneMapPass>(
+                         settings.context, RenderOutput::Denoised));
 
         if (settings.swapchainManager)
         {
-          addTimedPass(std::make_unique<VulkanUIPass>(
-              settings.swapchainManager->getUICallback()));
+          addTimedPass(graph.get(), settings,
+                       std::make_unique<VulkanUIPass>(
+                           settings.swapchainManager->getUICallback()));
         }
         return graph;
       });
@@ -96,38 +112,29 @@ VulkanPipelineManager::VulkanPipelineManager()
         auto graph = std::make_unique<RenderGraph>("Raytrace");
         auto& descriptorPack = settings.assetManager->getDesriptorPack();
 
-        // Helper: add a pass and optionally wire the GPU profiling timer.
-        auto addTimedPass = [&](auto pass)
-        {
-#ifdef PROFILE_APP
-          pass->setGpuTimer(settings.gpuTimer);
-#endif
-          graph->addPass(std::move(pass));
-        };
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanRayTracePass>(
+                         settings.context, descriptorPack,
+                         settings.shaderManager, settings.accel));
 
-        // 1. Trace the rays (outputs noisy HDR image to RenderOutput::Linear)
-        addTimedPass(std::make_unique<VulkanRayTracePass>(
-            settings.context, descriptorPack, settings.shaderManager,
-            settings.accel));
-
-        // 2. Optional denoise pass
         if (settings.denoise)
         {
-          addTimedPass(std::make_unique<OIDNDenoisePass>(settings.context));
+          addTimedPass(graph.get(), settings,
+                       std::make_unique<OIDNDenoisePass>(settings.context));
         }
 
-        // 3. Tone Mapping reads from the correct source
         const RenderOutput toneMapInput =
             settings.denoise ? RenderOutput::Denoised : RenderOutput::Linear;
 
-        addTimedPass(std::make_unique<VulkanToneMapPass>(settings.context,
+        addTimedPass(graph.get(), settings,
+                     std::make_unique<VulkanToneMapPass>(settings.context,
                                                          toneMapInput));
 
-        // 4. UI Layer
         if (settings.swapchainManager)
         {
-          addTimedPass(std::make_unique<VulkanUIPass>(
-              settings.swapchainManager->getUICallback()));
+          addTimedPass(graph.get(), settings,
+                       std::make_unique<VulkanUIPass>(
+                           settings.swapchainManager->getUICallback()));
         }
 
         return graph;

@@ -16,6 +16,7 @@
 #include "core/frustum.hpp"
 #include "core/timers.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
+#include "renderer/vulkan/vulkan_acceleration_structures.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
 
 // Generated Shaders
@@ -28,9 +29,10 @@ namespace vkb
 /**********************************************************/
 VulkanRasterPass::VulkanRasterPass(
     VulkanContextManager* contextManager, const nvvk::DescriptorPack& descPack,
-    const VulkanSceneAssetManager* assetManager) :
-    m_context_manager(contextManager), m_descPack(descPack),
-    m_assetManager(assetManager)
+    const VulkanSceneAssetManager* assetManager,
+    const VulkanAccelerationStructures* accel) :
+    m_context_manager(contextManager), m_assetManager(assetManager),
+    m_accel(accel), m_descPack(descPack)
 /**********************************************************/
 {
 }
@@ -39,6 +41,16 @@ VulkanRasterPass::VulkanRasterPass(
 void VulkanRasterPass::init()
 /**********************************************************/
 {
+  nvvk::DescriptorBindings passBindings;
+  passBindings.addBinding(
+      {.binding = shaderio::BindRaster::eRasterTlas,
+       .descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,
+       .descriptorCount = 1,
+       .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT});
+
+  m_passDescPack.init(passBindings, m_context_manager->getDevice(), 0,
+                      VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR);
+
   createPipelineLayout(m_context_manager->getDevice());
   compileShaders();
 }
@@ -50,14 +62,19 @@ void VulkanRasterPass::deinit()
   vkDestroyPipelineLayout(m_context_manager->getDevice(), m_pipelineLayout,
                           nullptr);
   clearShaders();
+  m_passDescPack.deinit();
 }
 
 /**********************************************************/
 void VulkanRasterPass::setup(PassBuilder& builder)
 /**********************************************************/
 {
-  // Declare intention to write to the Linear color buffer as a render target
+  // Declare intention to write to the Linear, Normal, and Albedo color buffers
   builder.write(RenderOutput::Linear, PipelineStage::RenderTarget,
+                ResourceState::RenderTarget);
+  builder.write(RenderOutput::Normal, PipelineStage::RenderTarget,
+                ResourceState::RenderTarget);
+  builder.write(RenderOutput::Albedo, PipelineStage::RenderTarget,
                 ResourceState::RenderTarget);
 
   // Declare intention to write to the Depth buffer
@@ -111,14 +128,27 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   };
 
   // Rendering to the GBuffer - Attachments
-  VkRenderingAttachmentInfo colorAttachment = DEFAULT_VkRenderingAttachmentInfo;
-  colorAttachment.loadOp = scene_info.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                             : VK_ATTACHMENT_LOAD_OP_CLEAR;
-  colorAttachment.imageView = gBuffers->getColorImageView(RenderOutput::Linear);
-  colorAttachment.clearValue = {
+  VkRenderingAttachmentInfo colorAttachments[3] = {
+      DEFAULT_VkRenderingAttachmentInfo, DEFAULT_VkRenderingAttachmentInfo,
+      DEFAULT_VkRenderingAttachmentInfo};
+  colorAttachments[0].loadOp = scene_info.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
+                                                 : VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[0].imageView =
+      gBuffers->getColorImageView(RenderOutput::Linear);
+  colorAttachments[0].clearValue = {
       .color = VkClearColorValue{scene_info.backgroundColor.x,
                                  scene_info.backgroundColor.y,
                                  scene_info.backgroundColor.z, 1.0f}};
+
+  colorAttachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[1].imageView =
+      gBuffers->getColorImageView(RenderOutput::Normal);
+  colorAttachments[1].clearValue = {.color = {0.0f, 0.0f, 0.0f, 0.0f}};
+
+  colorAttachments[2].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[2].imageView =
+      gBuffers->getColorImageView(RenderOutput::Albedo);
+  colorAttachments[2].clearValue = {.color = {0.0f, 0.0f, 0.0f, 0.0f}};
 
   VkRenderingAttachmentInfo depthAttachment = DEFAULT_VkRenderingAttachmentInfo;
   depthAttachment.imageView = gBuffers->getDepthImageView();
@@ -127,8 +157,8 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
 
   VkRenderingInfo renderingInfo = DEFAULT_VkRenderingInfo;
   renderingInfo.renderArea = DEFAULT_VkRect2D(gBuffers->getSize());
-  renderingInfo.colorAttachmentCount = 1;
-  renderingInfo.pColorAttachments = &colorAttachment;
+  renderingInfo.colorAttachmentCount = 3;
+  renderingInfo.pColorAttachments = colorAttachments;
   renderingInfo.pDepthAttachment = &depthAttachment;
 
   // Bind Descriptor Sets
@@ -141,6 +171,15 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
       .pDescriptorSets = m_descPack.getSetPtr()};
   vkCmdBindDescriptorSets2(cmd, &bindDescriptorSetsInfo);
 
+  if (m_accel && m_accel->tlas().accel != VK_NULL_HANDLE)
+  {
+    nvvk::WriteSetContainer write{};
+    write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eRasterTlas),
+                 m_accel->tlas());
+    vkCmdPushDescriptorSetKHR(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              m_pipelineLayout, 1, write.size(), write.data());
+  }
+
   // ** BEGIN RENDERING **
   vkCmdBeginRendering(cmd, &renderingInfo);
 
@@ -148,6 +187,14 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   pipelineState.rasterizationState.cullMode = VK_CULL_MODE_NONE;
   pipelineState.cmdApplyAllStates(cmd);
   pipelineState.cmdSetViewportAndScissor(cmd, size);
+
+  const VkBool32 colorBlendEnables[3] = {VK_FALSE, VK_FALSE, VK_FALSE};
+  vkCmdSetColorBlendEnableEXT(cmd, 0, 3, colorBlendEnables);
+  const VkColorComponentFlags allRgba =
+      VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+      VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+  const VkColorComponentFlags colorWriteMasks[3] = {allRgba, allRgba, allRgba};
+  vkCmdSetColorWriteMaskEXT(cmd, 0, 3, colorWriteMasks);
 
   // --- Dynamic State Setups ---
   vkCmdSetDepthTestEnable(cmd, VK_TRUE);
@@ -253,10 +300,13 @@ void VulkanRasterPass::createPipelineLayout(VkDevice device)
       .offset = 0,
       .size = sizeof(shaderio::PushConstant)};
 
+  VkDescriptorSetLayout layouts[] = {m_descPack.getLayout(),
+                                     m_passDescPack.getLayout()};
+
   const VkPipelineLayoutCreateInfo pipelineLayoutInfo{
       .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-      .setLayoutCount = 1,
-      .pSetLayouts = m_descPack.getLayoutPtr(),
+      .setLayoutCount = 2,
+      .pSetLayouts = layouts,
       .pushConstantRangeCount = 1,
       .pPushConstantRanges = &pushConstantRange,
   };
@@ -291,12 +341,15 @@ void VulkanRasterPass::compileShaders()
       .size = sizeof(shaderio::PushConstant),
   };
 
+  VkDescriptorSetLayout layouts[] = {m_descPack.getLayout(),
+                                     m_passDescPack.getLayout()};
+
   VkShaderCreateInfoEXT shaderInfo{
       .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT,
       .codeType = VK_SHADER_CODE_TYPE_SPIRV_EXT,
       .pName = "main",
-      .setLayoutCount = 1,
-      .pSetLayouts = m_descPack.getLayoutPtr(),
+      .setLayoutCount = 2,
+      .pSetLayouts = layouts,
       .pushConstantRangeCount = 1,
       .pPushConstantRanges = &pushConstantRange,
   };

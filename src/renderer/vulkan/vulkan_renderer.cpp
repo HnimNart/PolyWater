@@ -103,17 +103,14 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
     return false;
   }
 
-  if (m_graph->name() == "Raytrace")
+  if (scene.requireRebuild())
   {
-    if (scene.requireRebuild())
-    {
-      m_accel->clear();
-      m_accel->build(scene, m_shaderManager);
-    }
-    else
-    {
-      m_accel->rebuild(scene, m_shaderManager);
-    }
+    m_accel->clear();
+    m_accel->build(scene, m_shaderManager);
+  }
+  else
+  {
+    m_accel->rebuild(scene, m_shaderManager);
   }
   return true;
 }

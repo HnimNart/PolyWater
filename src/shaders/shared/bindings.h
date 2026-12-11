@@ -28,7 +28,8 @@ enum BindRayTrace
 enum BindRaster
 {
   eHiZTexture = 0,
-  eHiZSampler = 1
+  eHiZSampler = 1,
+  eRasterTlas = 2
 };
 
 #ifndef __cplusplus

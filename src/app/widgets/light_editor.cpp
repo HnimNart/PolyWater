@@ -225,7 +225,18 @@ LightEditor::render(scene::SceneResourcesManager& resources,
                                      ? ImGuiTreeNodeFlags_DefaultOpen
                                      : ImGuiTreeNodeFlags_None;
 
-      if (ImGui::TreeNodeEx(lightLabel, flags))
+      const bool open = ImGui::TreeNodeEx(lightLabel, flags);
+      const ImGuiStyle& style = ImGui::GetStyle();
+      const float buttonWidth =
+          ImGui::CalcTextSize("Remove").x + style.FramePadding.x * 2.0f;
+      ImGui::SameLine(ImGui::GetContentRegionMax().x - buttonWidth);
+
+      if (ImGui::SmallButton("Remove"))
+      {
+        removeIndex = i;
+      }
+
+      if (open)
       {
         if (PE::begin("LightTable"))
         {
@@ -258,13 +269,9 @@ LightEditor::render(scene::SceneResourcesManager& resources,
             if (PE::SliderAngle("Cone Angle", &light.coneAngle, 0.0f, 90.0f))
               mask |= LightChangedBitMask::PunctualLightChanged;
 
-          if (lightCount > 0 && PE::Button("Remove", ImVec2(-1, 0)))
-          {
-            removeIndex = i;
-          }
-
           PE::end();
         }
+
         ImGui::TreePop();
       }
       ImGui::PopID();

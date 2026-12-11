@@ -11,6 +11,7 @@
 
 [[vk::binding(BindRaster::eHiZTexture, 1)]] Texture2D<float> hiZTexture;
 [[vk::binding(BindRaster::eHiZSampler, 1)]] SamplerState hiZSampler;
+[[vk::binding(BindRaster::eRasterTlas, 1)]] RaytracingAccelerationStructure topLevelAS;
 
 
 struct FragmentInput
@@ -25,7 +26,9 @@ struct FragmentInput
 
 struct PSout
 {
-  float4 color : SV_Target;
+  float4 color : SV_Target0;
+  float4 normal : SV_Target1;
+  float4 albedo : SV_Target2;
 };
 
 #define TASK_WORKGROUP_SIZE 32

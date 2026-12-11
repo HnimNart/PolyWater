@@ -121,6 +121,31 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
         ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f),
                            "Note: Wide lines require hardware support.");
       }
+
+      hasChanged |= PE::SliderInt(
+          "Shadow Grid Samples", &params.shadowSamples, 1, 8, "%d", 0,
+          "Stratified grid size per light (NxN rays per punctual/area light)");
+      bool denoiserOn = (params.shadowDenoiserEnabled != 0);
+      if (PE::Checkbox("Shadow Denoiser", &denoiserOn))
+      {
+        params.shadowDenoiserEnabled = denoiserOn ? 1 : 0;
+        hasChanged = true;
+      }
+      if (denoiserOn)
+      {
+        hasChanged |= PE::SliderInt(
+            "Denoise Passes", &params.shadowDenoisePasses, 1, 7, "%d", 0,
+            "Number of a-trous wavelet passes (steps 1..2^(N-1))");
+        hasChanged |= PE::SliderFloat(
+            "Spatial Sigma", &params.shadowDenoiseSpatialSigma, 0.5f, 10.0f,
+            "%.2f", 0, "Gaussian spatial falloff per pass (higher = blurrier)");
+        hasChanged |= PE::SliderFloat(
+            "Normal Power", &params.shadowDenoiseNormalPower, 0.0f, 32.0f,
+            "%.1f", 0, "Edge-stopping exponent for surface normals");
+        hasChanged |= PE::SliderFloat(
+            "Depth Scale", &params.shadowDenoiseDepthScale, 0.5f, 50.0f,
+            "%.2f", 0, "Depth tolerance multiplier (higher = blurrier)");
+      }
     }
 
     PE::end();

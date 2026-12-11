@@ -19,17 +19,19 @@
 #include "core/frustum.hpp"
 #include "core/timers.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
+#include "renderer/vulkan/vulkan_acceleration_structures.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
 
 namespace vkb
 {
 
 /**********************************************************/
-VulkanMeshletPass::VulkanMeshletPass(VulkanContextManager* contextManager,
-                                     const nvvk::DescriptorPack& descPack,
-                                     const nvvk::Image* hizTexture) :
+VulkanMeshletPass::VulkanMeshletPass(
+    VulkanContextManager* contextManager, const nvvk::DescriptorPack& descPack,
+    const nvvk::Image* hizTexture,
+    const VulkanAccelerationStructures* accel) :
     m_context_manager(contextManager), m_descPack(descPack),
-    m_hiZTexture(hizTexture)
+    m_hiZTexture(hizTexture), m_accel(accel)
 /**********************************************************/
 {
 }
@@ -48,6 +50,12 @@ void VulkanMeshletPass::init()
                            .descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER,
                            .descriptorCount = 1,
                            .stageFlags = VK_SHADER_STAGE_TASK_BIT_EXT});
+
+  passBindings.addBinding(
+      {.binding = shaderio::BindRaster::eRasterTlas,
+       .descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,
+       .descriptorCount = 1,
+       .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT});
 
   m_passDescPack.init(passBindings, m_context_manager->getDevice(), 0,
                       VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR);
@@ -100,6 +108,10 @@ void VulkanMeshletPass::setup(PassBuilder& builder)
 {
   builder.write(RenderOutput::Linear, PipelineStage::RenderTarget,
                 ResourceState::RenderTarget);
+  builder.write(RenderOutput::Normal, PipelineStage::RenderTarget,
+                ResourceState::RenderTarget);
+  builder.write(RenderOutput::Albedo, PipelineStage::RenderTarget,
+                ResourceState::RenderTarget);
 
   builder.write(RenderOutput::DepthBuffer, PipelineStage::RenderTarget,
                 ResourceState::DepthWrite);
@@ -151,14 +163,27 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
   };
 
   // Rendering to the GBuffer - Attachments
-  VkRenderingAttachmentInfo colorAttachment = DEFAULT_VkRenderingAttachmentInfo;
-  colorAttachment.loadOp = scene_info.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                             : VK_ATTACHMENT_LOAD_OP_CLEAR;
-  colorAttachment.imageView = gBuffers->getColorImageView(RenderOutput::Linear);
-  colorAttachment.clearValue = {
+  VkRenderingAttachmentInfo colorAttachments[3] = {
+      DEFAULT_VkRenderingAttachmentInfo, DEFAULT_VkRenderingAttachmentInfo,
+      DEFAULT_VkRenderingAttachmentInfo};
+  colorAttachments[0].loadOp = scene_info.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
+                                                 : VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[0].imageView =
+      gBuffers->getColorImageView(RenderOutput::Linear);
+  colorAttachments[0].clearValue = {
       .color = VkClearColorValue{scene_info.backgroundColor.x,
                                  scene_info.backgroundColor.y,
                                  scene_info.backgroundColor.z, 1.0f}};
+
+  colorAttachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[1].imageView =
+      gBuffers->getColorImageView(RenderOutput::Normal);
+  colorAttachments[1].clearValue = {.color = {0.0f, 0.0f, 0.0f, 0.0f}};
+
+  colorAttachments[2].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[2].imageView =
+      gBuffers->getColorImageView(RenderOutput::Albedo);
+  colorAttachments[2].clearValue = {.color = {0.0f, 0.0f, 0.0f, 0.0f}};
 
   VkRenderingAttachmentInfo depthAttachment = DEFAULT_VkRenderingAttachmentInfo;
   depthAttachment.imageView = gBuffers->getDepthImageView();
@@ -167,8 +192,8 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
 
   VkRenderingInfo renderingInfo = DEFAULT_VkRenderingInfo;
   renderingInfo.renderArea = DEFAULT_VkRect2D(gBuffers->getSize());
-  renderingInfo.colorAttachmentCount = 1;
-  renderingInfo.pColorAttachments = &colorAttachment;
+  renderingInfo.colorAttachmentCount = 3;
+  renderingInfo.pColorAttachments = colorAttachments;
   renderingInfo.pDepthAttachment = &depthAttachment;
 
   // --- BIND SET 0 (Global Textures) ---
@@ -182,25 +207,36 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
       .pDescriptorSets = m_descPack.getSetPtr()};
   vkCmdBindDescriptorSets2(cmd, &bindDescriptorSetsInfo);
 
-  // --- PUSH SET 1 (Hi-Z Pass Data) ---
-  if (m_hiZTexture && m_hiZTexture->image != VK_NULL_HANDLE)
+  // --- PUSH SET 1 (Hi-Z Pass Data & TLAS) ---
   {
-    VkDescriptorImageInfo hizTexInfo = {
-        VK_NULL_HANDLE, m_hiZTexture->descriptor.imageView,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-
-    VkDescriptorImageInfo hizSampInfo = {m_hiZTexture->descriptor.sampler,
-                                         VK_NULL_HANDLE,
-                                         VK_IMAGE_LAYOUT_UNDEFINED};
-
     nvvk::WriteSetContainer write{};
-    write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eHiZTexture),
-                 &hizTexInfo);
-    write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eHiZSampler),
-                 &hizSampInfo);
+    VkDescriptorImageInfo hizTexInfo{};
+    VkDescriptorImageInfo hizSampInfo{};
 
-    vkCmdPushDescriptorSetKHR(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                              m_pipelineLayout, 1, write.size(), write.data());
+    if (m_hiZTexture && m_hiZTexture->image != VK_NULL_HANDLE)
+    {
+      hizTexInfo = {VK_NULL_HANDLE, m_hiZTexture->descriptor.imageView,
+                    VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+      hizSampInfo = {m_hiZTexture->descriptor.sampler, VK_NULL_HANDLE,
+                     VK_IMAGE_LAYOUT_UNDEFINED};
+      write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eHiZTexture),
+                   &hizTexInfo);
+      write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eHiZSampler),
+                   &hizSampInfo);
+    }
+
+    if (m_accel && m_accel->tlas().accel != VK_NULL_HANDLE)
+    {
+      write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eRasterTlas),
+                   m_accel->tlas());
+    }
+
+    if (write.size() > 0)
+    {
+      vkCmdPushDescriptorSetKHR(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                m_pipelineLayout, 1, write.size(),
+                                write.data());
+    }
   }
 
   // ** BEGIN RENDERING **
@@ -210,6 +246,14 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
   pipelineState.rasterizationState.cullMode = VK_CULL_MODE_NONE;
   pipelineState.cmdApplyAllStates(cmd);
   pipelineState.cmdSetViewportAndScissor(cmd, size);
+
+  const VkBool32 colorBlendEnables[3] = {VK_FALSE, VK_FALSE, VK_FALSE};
+  vkCmdSetColorBlendEnableEXT(cmd, 0, 3, colorBlendEnables);
+  const VkColorComponentFlags allRgba =
+      VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+      VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+  const VkColorComponentFlags colorWriteMasks[3] = {allRgba, allRgba, allRgba};
+  vkCmdSetColorWriteMaskEXT(cmd, 0, 3, colorWriteMasks);
 
   // --- Dynamic State Setups ---
   vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_LESS_OR_EQUAL);
