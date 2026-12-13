@@ -107,9 +107,10 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
   Instance instance = sceneResources->instances[stage.instanceIndex];
   MeshPrimitive mesh = sceneResources->meshes[instance.meshIndex];
   Material material = sceneResources->materials[instance.materialIndex];
-  bool hasLightmap = instance.lightmapTextureIndex > 0 &&
-                     mesh.triMesh.lightmapUvs.count > 0;
-  bool useLightmap = hasLightmap && pushConst.rasterParams.bakedIndirectEnabled != 0;
+  bool hasLightmap =
+      instance.lightmapTextureIndex > 0 && mesh.triMesh.lightmapUvs.count > 0;
+  bool useLightmap =
+      hasLightmap && pushConst.rasterParams.bakedIndirectEnabled != 0;
 
   PSout output;
   float3 finalColor = float3(0);
@@ -130,11 +131,13 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
       }
 
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-      finalColor = evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
-                                         stage.sv_position.xy, bsdf, hasLightmap);
+      finalColor =
+          evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
+                                stage.sv_position.xy, bsdf, hasLightmap);
       if (useLightmap)
         finalColor += textures[instance.lightmapTextureIndex]
-                          .Sample(stage.lightmapTexCoord).rgb *
+                          .Sample(stage.lightmapTexCoord)
+                          .rgb *
                       albedo * M_1_PI;
       outNormal = N;
       outAlbedo = albedo;
@@ -172,11 +175,13 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
 
       PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
                                        material.metallicFactor);
-      finalColor = evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
-                                         stage.sv_position.xy, bsdf, hasLightmap);
+      finalColor =
+          evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
+                                stage.sv_position.xy, bsdf, hasLightmap);
       if (useLightmap)
         finalColor += textures[instance.lightmapTextureIndex]
-                          .Sample(stage.lightmapTexCoord).rgb *
+                          .Sample(stage.lightmapTexCoord)
+                          .rgb *
                       albedo * (1.0f - material.metallicFactor) *
                       (0.96f * M_1_PI);
       outNormal = N;

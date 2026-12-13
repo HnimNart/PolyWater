@@ -139,7 +139,6 @@ void VulkanPipelineManager::registerPipeline(const std::string& mode,
 {
   // Optional: Warn if overwriting an existing pipeline
   std::string mode_lower = mode;
-  core::toLower(mode_lower);
   if (m_registry.find((mode_lower)) != m_registry.end())
   {
     LOGW("Pipeline %s already registred; overwriting", mode.c_str());

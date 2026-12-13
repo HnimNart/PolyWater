@@ -151,11 +151,11 @@ TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
   resources.data().instances[1].meshIndex = 0;
   const auto fingerprint = scene::lightmapFingerprint(resources);
 
-  auto install = [&]()
+  auto install = [&](uint8_t data = 4)
   {
     scene::LightmapMeshUpload mesh{};
     mesh.meshIndex = 0;
-    mesh.payload.rawBuffer = {4, 5, 6};
+    mesh.payload.rawBuffer = {data, 5, 6};
     mesh.payload.primitives.resize(1);
     mesh.payload.primitives[0].triMesh.lightmapUvs.count = 1;
     core::Image image{};
@@ -173,6 +173,7 @@ TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
   EXPECT_TRUE(resources.requireRebuild());
   EXPECT_EQ(scene::lightmapFingerprint(resources), fingerprint);
 
+  resources.update(std::make_shared<core::CameraManipulator>());
   install();
   EXPECT_EQ(resources.data().meshData.size(), 2u);
   EXPECT_EQ(resources.data().meshes[0].rawBufferIndex, 1u);
@@ -180,8 +181,137 @@ TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
   EXPECT_EQ(resources.data().instances[1].lightmapTextureIndex, 4u);
   EXPECT_EQ(device->linkedBuffer, 1u);
   EXPECT_EQ(device->destroyedBuffers, std::vector<IDeviceAssets::BufferID>{0});
+  EXPECT_TRUE(resources.requireRebuild());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
   EXPECT_EQ(device->destroyedTextures,
             (std::vector<IDeviceAssets::TextureID>{1, 2}));
+
+  resources.update(std::make_shared<core::CameraManipulator>());
+  install(7);
+  EXPECT_TRUE(resources.requireRebuild());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  EXPECT_EQ(device->linkedBuffer, 2u);
+  EXPECT_EQ(device->destroyedBuffers,
+            (std::vector<IDeviceAssets::BufferID>{0, 1}));
+}
+
+/**********************************************************/
+TEST(LightmapInvalidation, RebuildsOnlyWhenGeometryMayHaveChanged)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.data().meshes.resize(1);
+  resources.data().instances.resize(1);
+  scene::LightmapMeshUpload mesh{};
+  mesh.payload.rawBuffer.resize(61);
+  mesh.payload.rawBuffer[48] = 0;
+  mesh.payload.rawBuffer[52] = 1;
+  mesh.payload.rawBuffer[56] = 2;
+  mesh.payload.primitives.resize(1);
+  auto& primitive = mesh.payload.primitives[0];
+  primitive.indexType = 1;
+  primitive.triMesh.positions = {0, 3, 16};
+  primitive.triMesh.indices = {48, 3, 4};
+  primitive.triMesh.lightmapUvs.count = 1;
+  resources.data().meshData.push_back(mesh.payload.rawBuffer);
+  resources.data().meshes[0] = primitive;
+
+  core::Image image{};
+  image.width = image.height = 1;
+  image.format = core::ImageFormat::RGBA32_SFLOAT;
+  image.pixels.resize(16);
+  const auto camera = std::make_shared<core::CameraManipulator>();
+  auto install = [&]
+  {
+    resources.installLightmaps({mesh}, {{0, image}});
+  };
+
+  install();
+  EXPECT_FALSE(resources.requireRebuild());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+
+  mesh.payload.rawBuffer[60] = 1;
+  install();
+  EXPECT_FALSE(resources.requireRebuild());
+  resources.update(camera);
+
+  // Interleaved attributes are included in the fast comparison.
+  mesh.payload.rawBuffer[12] = 1;
+  install();
+  EXPECT_TRUE(resources.requireRebuild());
+  resources.update(camera);
+
+  mesh.payload.rawBuffer[52] = 2;
+  install();
+  EXPECT_TRUE(resources.requireRebuild());
+  resources.update(camera);
+
+  mesh.payload.rawBuffer[0] = 1;
+  install();
+  EXPECT_TRUE(resources.requireRebuild());
+  resources.update(camera);
+
+  mesh.payload.primitives[0].triMesh.positions.byteStride = 12;
+  install();
+  EXPECT_TRUE(resources.requireRebuild());
+  resources.update(camera);
+
+  mesh.payload.primitives[0].triMesh.indices.offset = 100;
+  install();
+  EXPECT_TRUE(resources.requireRebuild());
+}
+
+TEST(LightmapInvalidation, OnlyInstanceChangesRequireAccelerationUpdate)
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  auto camera = std::make_shared<core::CameraManipulator>();
+
+  resources.onLightChange(NoneChanged);
+  EXPECT_TRUE(resources.dirty());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+
+  resources.onMaterialChange();
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+
+  resources.onTextureChange();
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+
+  resources.onInstanceChange();
+  EXPECT_TRUE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  resources.setDirty(true);
+  EXPECT_TRUE(resources.requireAccelerationUpdate());
+}
+
+/**********************************************************/
+TEST(LightmapInvalidation, PendingSceneRebuildSurvivesLightmapInstall)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.data().meshes.resize(1);
+  resources.addInstance(shaderio::Instance{});
+  scene::LightmapMeshUpload mesh{};
+  mesh.payload.rawBuffer = {1};
+  mesh.payload.primitives.resize(1);
+  mesh.payload.primitives[0].triMesh.lightmapUvs.count = 1;
+  core::Image image{};
+  image.width = image.height = 1;
+  image.format = core::ImageFormat::RGBA32_SFLOAT;
+  image.pixels.resize(16);
+  ASSERT_TRUE(resources.requireRebuild());
+  resources.installLightmaps({mesh}, {{0, image}});
+  EXPECT_TRUE(resources.requireRebuild());
 }
 
 /**********************************************************/
@@ -454,6 +584,7 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   EXPECT_NE(expected, unfiltered);
   scene::dilateLightmap(mesh.uv.width, mesh.uv.height, surface.samples,
                         expected, controller.preparedUvs()->padding);
+  resources->update(std::make_shared<core::CameraManipulator>());
   controller.requestBake();
   controller.update();
   const auto rebakeDeadline =
@@ -462,6 +593,7 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
     controller.update();
   ASSERT_FALSE(controller.active());
   EXPECT_FALSE(controller.bakeStale());
+  EXPECT_FALSE(resources->requireRebuild());
   EXPECT_NE(resources->data().instances[0].lightmapTextureIndex, bakedTexture);
   const auto cache = scene::loadLightmapCache(
       lightmapPath, scene::lightmapFingerprint(*resources));

@@ -89,9 +89,17 @@ public:
   /**********************************************************/
   { return m_dirty || m_rebuild; }
   /**********************************************************/
+  [[nodiscard]] bool requireAccelerationUpdate() const noexcept
+  /**********************************************************/
+  { return m_accelerationUpdate; }
+  /**********************************************************/
   void setDirty(bool val)
   /**********************************************************/
-  { m_dirty = val; }
+  {
+    m_dirty = val;
+    if (val)
+      m_accelerationUpdate = true;
+  }
   /**********************************************************/
   uint64_t contentRevision() const noexcept
   /**********************************************************/
@@ -236,6 +244,7 @@ private:
   LightManager m_lights;
   bool m_dirty = false;
   bool m_rebuild = false;
+  bool m_accelerationUpdate = false;
   uint64_t m_contentRevision = 0;
 
   // Queues

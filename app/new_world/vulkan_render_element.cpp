@@ -353,11 +353,6 @@ void VulkanRendererElement::onUIRender()
       // --- RENDERING ---
       if (ImGui::BeginTabItem("Render"))
       {
-        if (ImGui::CollapsingHeader("Tonemapper",
-                                    ImGuiTreeNodeFlags_DefaultOpen))
-        {
-          app::tonemapperWidget(renderer->postProcessor().data());
-        }
 
         if (ImGui::CollapsingHeader("Render", ImGuiTreeNodeFlags_DefaultOpen))
         {
@@ -366,6 +361,12 @@ void VulkanRendererElement::onUIRender()
         m_hasChanged |=
             m_lightmapEditor.render(*m_lightmaps, renderer->rasterParams(),
                                     renderer->lightmapPreview().color);
+
+        if (ImGui::CollapsingHeader("Tonemapper",
+                                    ImGuiTreeNodeFlags_DefaultOpen))
+        {
+          app::tonemapperWidget(renderer->postProcessor().data());
+        }
         ImGui::EndTabItem();
       }
       ImGui::EndTabBar();

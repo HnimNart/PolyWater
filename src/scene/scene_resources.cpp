@@ -7,14 +7,14 @@
 #include <tiny_gltf.h>
 #include <tinyobjloader/tiny_obj_loader.h>
 
+#include <exception>
+
 #include <core/frustum.hpp>
 #include <core/image.hpp>
 #include <core/logger.hpp>
 #include <core/path_utils.hpp>
 #include <core/string_utils.hpp>
 #include <glm/gtx/string_cast.hpp>
-
-#include <exception>
 
 #include "core/path_utils.hpp"
 #include "models/gltf_utils.hpp"
@@ -543,6 +543,7 @@ void SceneResourcesManager::update(const CameraPtr& camera)
   updateSceneInfo(camera);
   m_rebuild = false;
   m_dirty = false;
+  m_accelerationUpdate = false;
 }
 
 /**********************************************************/
@@ -576,7 +577,7 @@ void SceneResourcesManager::onTextureChange()
   m_device_resources->beginUploading();
   uploadPendingTextures(true);
   m_device_resources->endUploading();
-  setDirty(true);
+  m_dirty = true;
 }
 
 /**********************************************************/
@@ -587,7 +588,7 @@ void SceneResourcesManager::onLightChange(LightChangedBitMask mask)
   m_device_resources->beginUploading();
   uploadLights(mask);
   m_device_resources->endUploading();
-  setDirty(true);
+  m_dirty = true;
 }
 
 /**********************************************************/
@@ -599,7 +600,7 @@ void SceneResourcesManager::onMaterialChange()
   m_device_resources->update(m_scene_resources.materials);
   uploadLights(LightChangedBitMask::AreaLightChanged);
   m_device_resources->endUploading();
-  setDirty(true);
+  m_dirty = true;
 }
 
 /**********************************************************/
@@ -611,6 +612,7 @@ void SceneResourcesManager::onInstanceChange()
   m_device_resources->update(m_scene_resources.instances);
   uploadLights(LightChangedBitMask::AreaLightChanged);
   m_device_resources->endUploading();
+  m_accelerationUpdate = true;
   setDirty(true);
 }
 

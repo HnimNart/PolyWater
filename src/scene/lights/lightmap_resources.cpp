@@ -1,10 +1,75 @@
+#include <cstring>
 #include <exception>
+#include <span>
 #include <stdexcept>
 
 #include "../scene_resources.hpp"
+#include "rhi_definitions.hpp"
 
 namespace scene
 {
+namespace
+{
+std::span<const uint8_t> geometryRange(const std::vector<uint8_t>& data,
+                                       uint32_t offset, uint32_t count,
+                                       size_t stride, size_t elementSize)
+{
+  if (count == 0 || stride < elementSize || offset > data.size() ||
+      data.size() - offset < elementSize ||
+      size_t(count - 1) > (data.size() - offset - elementSize) / stride)
+    return {};
+  return {data.data() + offset, size_t(count - 1) * stride + elementSize};
+}
+
+bool sameGeometry(const shaderio::MeshPrimitive& oldMesh,
+                  const std::vector<uint8_t>& oldData,
+                  const shaderio::MeshPrimitive& newMesh,
+                  const std::vector<uint8_t>& newData)
+{
+  const auto& a = oldMesh.triMesh;
+  const auto& b = newMesh.triMesh;
+  if (oldMesh.indexType != newMesh.indexType ||
+      a.indices.count != b.indices.count ||
+      a.positions.count != b.positions.count ||
+      a.positions.byteStride != b.positions.byteStride)
+    return false;
+
+  size_t indexSize;
+  switch (oldMesh.indexType)
+  {
+    case IndexType8:
+      indexSize = 1;
+      break;
+    case IndexType16:
+      indexSize = 2;
+      break;
+    case IndexType32:
+      indexSize = 4;
+      break;
+    default:
+      return false;
+  }
+  const auto oldIndices = geometryRange(oldData, a.indices.offset,
+                                        a.indices.count, indexSize, indexSize);
+  const auto newIndices = geometryRange(newData, b.indices.offset,
+                                        b.indices.count, indexSize, indexSize);
+  if (oldIndices.empty() || newIndices.size() != oldIndices.size() ||
+      std::memcmp(oldIndices.data(), newIndices.data(), oldIndices.size()) != 0)
+    return false;
+
+  constexpr size_t positionSize = 3 * sizeof(float);
+  const auto oldPositions =
+      geometryRange(oldData, a.positions.offset, a.positions.count,
+                    a.positions.byteStride, positionSize);
+  const auto newPositions =
+      geometryRange(newData, b.positions.offset, b.positions.count,
+                    b.positions.byteStride, positionSize);
+  // Comparing the intervening vertex attributes can cause harmless rebuilds.
+  return !oldPositions.empty() && oldPositions.size() == newPositions.size() &&
+         std::memcmp(oldPositions.data(), newPositions.data(),
+                     oldPositions.size()) == 0;
+}
+}  // namespace
 
 /**********************************************************/
 const shaderio::MeshPrimitive&
@@ -27,6 +92,7 @@ void SceneResourcesManager::installLightmaps(
     throw std::invalid_argument("No lightmap meshes or textures to install");
   std::vector<bool> meshSeen(m_scene_resources.meshes.size());
   std::vector<bool> instanceSeen(m_scene_resources.instances.size());
+  bool geometryChanged = false;
   for (const auto& upload : meshes)
   {
     if (upload.meshIndex >= meshSeen.size() || meshSeen[upload.meshIndex] ||
@@ -35,6 +101,13 @@ void SceneResourcesManager::installLightmaps(
         upload.payload.primitives[0].triMesh.lightmapUvs.count == 0)
       throw std::invalid_argument("Invalid generated lightmap mesh");
     meshSeen[upload.meshIndex] = true;
+    const auto& previous = m_scene_resources.meshes[upload.meshIndex];
+    if (!geometryChanged &&
+        (previous.rawBufferIndex >= m_scene_resources.meshData.size() ||
+         !sameGeometry(
+             previous, m_scene_resources.meshData[previous.rawBufferIndex],
+             upload.payload.primitives.front(), upload.payload.rawBuffer)))
+      geometryChanged = true;
   }
   for (const auto& upload : textures)
   {
@@ -149,7 +222,7 @@ void SceneResourcesManager::installLightmaps(
   m_lightmapTextures = std::move(newTextures);
   m_scene_resources.meshes = std::move(newMeshes);
   m_scene_resources.instances = std::move(newInstances);
-  m_rebuild = true;
+  m_rebuild |= geometryChanged;
   m_dirty = true;
 }
 

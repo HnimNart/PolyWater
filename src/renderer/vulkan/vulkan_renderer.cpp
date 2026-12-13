@@ -120,7 +120,7 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
     m_accel->clear();
     m_accel->build(scene, m_shaderManager);
   }
-  else
+  else if (scene.requireAccelerationUpdate())
   {
     m_accel->rebuild(scene, m_shaderManager);
   }
