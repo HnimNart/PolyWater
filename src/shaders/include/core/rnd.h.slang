@@ -49,4 +49,21 @@ float rnd(inout uint seed)
   // Dividing by 2^32 (4294967296.0) maps the full uint range to 0.0-1.0
   return float(r) / 4294967296.0;
 }
+
+/**********************************************************/
+float2 hash22(uint2 p, uint seedOffset)
+/**********************************************************/
+{
+  uint3 v = uint3(p.x, p.y, seedOffset);
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  v ^= v >> 16u;
+  v.x += v.y * v.z;
+  v.y += v.z * v.x;
+  v.z += v.x * v.y;
+  return float2(v.xy) * (1.0f / 4294967296.0f);
+}
+
 #endif

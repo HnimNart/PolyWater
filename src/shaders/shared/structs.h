@@ -65,6 +65,7 @@ struct HitPayload
   int depth;
   int seed;
   int emit;
+  bool bakeIndirect;
   float3 nextRayOrigin;
   float3 nextRayDir;
   bool stop;
@@ -92,6 +93,8 @@ struct TriangleMesh
   BufferView colorVert;
   BufferView texCoords;
   BufferView tangents;
+  BufferView lightmapUvs;
+  uint32_t lightmapPadding;
 };
 
 struct GPUMeshlet
@@ -145,7 +148,7 @@ struct Instance
   uint32_t materialIndex;
   uint32_t meshIndex;
   MaterialType hit_group;
-  uint32_t pad;
+  uint32_t lightmapTextureIndex = 0;
 };
 CHECK_STRUCT_ALIGNMENT(Instance)
 
@@ -226,6 +229,7 @@ struct RenderParams
   int maxBounces = 16;
   int nBouncesRR = 3;
   uint frameIdx;
+  float lightmapMaxIrradiance = 10.0f;
 
   // TODO Remove this
   uint denoise = 0;
@@ -246,6 +250,9 @@ struct RasterParams
   float shadowDenoiseNormalPower = 16.0f;
   float shadowDenoiseDepthScale = 3.0f;
   int shadowSamples = 3;
+  int bakedIndirectEnabled = 1;
+  int environmentSamples = 8;
+  int lightmapTexelGrid = 0;
 };
 
 struct SceneResources

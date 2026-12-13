@@ -85,7 +85,7 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
               });
 
     // ---- Mode-specific parameters ----
-    if (currentMode == "Raytrace")
+    if (currentMode == "PathTracing")
     {
       shaderio::RenderParams& params = renderer->renderParams();
       hasChanged |= PE::DragInt("Samples", &params.nSamples, 1.0F, 0, 1024);
@@ -125,6 +125,10 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       hasChanged |= PE::SliderInt(
           "Shadow Grid Samples", &params.shadowSamples, 0, 8, "%d", 0,
           "Stratified grid size per light (NxN rays per punctual/area light)");
+      hasChanged |= PE::SliderInt(
+          "Environment Samples", &params.environmentSamples, 0, 64, "%d", 0,
+          "Rays per pixel for environment lighting. More samples reduce noise; "
+          "0 uses the original ambient approximation.");
       bool denoiserOn = (params.shadowDenoiserEnabled != 0);
       if (PE::Checkbox("Shadow Denoiser", &denoiserOn))
       {

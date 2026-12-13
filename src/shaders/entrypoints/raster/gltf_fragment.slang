@@ -2,126 +2,14 @@
 #include "include/bsdf/diffuse.h.slang"
 #include "include/bsdf/pbr.h.slang"
 #include "include/light/lights.h.slang"
+#include "include/light/sky_functions.h.slang"
+#include "include/raytrace/trace.h.slang"
 #include "shared/structs.h"
 
 /**********************************************************/
-float2 hash22(uint2 p, uint seedOffset)
-/**********************************************************/
-{
-  uint3 v = uint3(p.x, p.y, seedOffset);
-  v = v * 1664525u + 1013904223u;
-  v.x += v.y * v.z;
-  v.y += v.z * v.x;
-  v.z += v.x * v.y;
-  v ^= v >> 16u;
-  v.x += v.y * v.z;
-  v.y += v.z * v.x;
-  v.z += v.x * v.y;
-  return float2(v.xy) * (1.0f / 4294967296.0f);
-}
-
-/**********************************************************/
-float traceShadowQuery(float3 worldPos, float3 N, float3 L, float maxDist)
-/**********************************************************/
-{
-  RayDesc shadowRay;
-  shadowRay.Origin = worldPos + N * 1e-3f;
-  shadowRay.Direction = L;
-  shadowRay.TMin = 1e-4f;
-  shadowRay.TMax = max(1e-4f, maxDist);
-
-  RayQuery<RAY_FLAG_FORCE_OPAQUE |
-           RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
-           RAY_FLAG_SKIP_CLOSEST_HIT_SHADER>
-      q;
-  q.TraceRayInline(topLevelAS, 0, 0xFF, shadowRay);
-  q.Proceed();
-
-  return (q.CommittedStatus() == COMMITTED_NOTHING) ? 1.0f : 0.0f;
-}
-
-/**********************************************************/
-float traceSoftShadowCone(float3 worldPos, float3 N, float3 L, float maxDist,
-                          float coneTanRadius, float2 pixelPos, int seedOffset,
-                          int numSamples)
-/**********************************************************/
-{
-  if (numSamples == 0)
-  {
-    return 1.0f;
-  }
-  float3 T, B;
-  orthonormalBasis(L, T, B);
-
-  int count = clamp(numSamples * numSamples, 1, 64);
-  float baseAngle = hash22(uint2(pixelPos), uint(seedOffset)).x * 6.2831853f;
-  float visSum = 0.0f;
-
-  for (int s = 0; s < count; ++s)
-  {
-    float r = sqrt((float(s) + 0.5f) / float(count));
-    float theta = baseAngle + float(s) * 2.39996323f;  // Golden angle
-    float2 disk = float2(cos(theta), sin(theta)) * (r * coneTanRadius);
-    float3 jitteredL = normalize(L + T * disk.x + B * disk.y);
-    if (dot(N, jitteredL) > 0.0f)
-    {
-      visSum += traceShadowQuery(worldPos, N, jitteredL, maxDist);
-    }
-  }
-
-  return visSum / float(count);
-}
-
-/**********************************************************/
-float traceSoftShadowTriangle(float3 worldPos, float3 N, TriangleLight tri,
-                              float2 pixelPos, int seedOffset, int gridSamples)
-/**********************************************************/
-{
-  if (gridSamples == 0)
-  {
-    return 1.0f;
-  }
-  // Stratified grid over the triangle so samples cover the whole emitter evenly
-  int grid = clamp(gridSamples, 1, 8);
-  float invGrid = 1.0f / float(grid);
-
-  float2 jitter = hash22(uint2(pixelPos), uint(seedOffset) + 1024u);
-
-  float visSum = 0.0f;
-  int totalSamples = grid * grid;
-
-  for (int gy = 0; gy < grid; ++gy)
-  {
-    for (int gx = 0; gx < grid; ++gx)
-    {
-      float2 cellRnd = hash22(uint2(pixelPos),
-                              uint(seedOffset) * 32u + uint(gy * grid + gx));
-      float r1 = (float(gx) + frac(jitter.x + cellRnd.x)) * invGrid;
-      float r2 = (float(gy) + frac(jitter.y + cellRnd.y)) * invGrid;
-
-      float sqrtR1 = sqrt(r1);
-      float b0 = 1.0f - sqrtR1;
-      float b1 = r2 * sqrtR1;
-      float b2 = 1.0f - b0 - b1;
-
-      float3 samplePos = b0 * tri.v0 + b1 * tri.v1 + b2 * tri.v2;
-      float3 toSample = samplePos - worldPos;
-      float dist = length(toSample);
-      float3 dir = toSample / max(dist, 1e-6f);
-
-      if (dot(N, dir) > 0.0f)
-      {
-        visSum += traceShadowQuery(worldPos, N, dir, max(0.0f, dist - 1e-2f));
-      }
-    }
-  }
-
-  return visSum / float(totalSamples);
-}
-
-/**********************************************************/
 float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
-                             float3 albedo, float2 pixelPos, IBSDF bsdf)
+                             float3 albedo, float2 pixelPos, IBSDF bsdf,
+                             bool hasLightmap)
 /**********************************************************/
 {
   float3 color = float3(0.0f);
@@ -194,6 +82,10 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
     }
   }
 
+  if (pushConst.rasterParams.environmentSamples > 0)
+    return color +
+           evaluateEnvironmentLighting(sceneInfo, worldPos, N, pixelPos, bsdf);
+
   float3 ambient = sceneInfo->backgroundColor;
   if (sceneInfo->useSky == 1)
   {
@@ -203,7 +95,7 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
     ambient = lerp(groundColor, skyColor, dot(N, skyUpDir) * 0.5 + 0.5);
   }
 
-  return color + (ambient * albedo * 0.025);
+  return color + (hasLightmap ? float3(0.0f) : ambient * albedo * 0.025);
 }
 
 /**********************************************************/
@@ -213,7 +105,11 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
   SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
   SceneResources* sceneResources = pushConst.resourcesAddress.get();
   Instance instance = sceneResources->instances[stage.instanceIndex];
+  MeshPrimitive mesh = sceneResources->meshes[instance.meshIndex];
   Material material = sceneResources->materials[instance.materialIndex];
+  bool hasLightmap = instance.lightmapTextureIndex > 0 &&
+                     mesh.triMesh.lightmapUvs.count > 0;
+  bool useLightmap = hasLightmap && pushConst.rasterParams.bakedIndirectEnabled != 0;
 
   PSout output;
   float3 finalColor = float3(0);
@@ -235,7 +131,11 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
 
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
       finalColor = evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
-                                         stage.sv_position.xy, bsdf);
+                                         stage.sv_position.xy, bsdf, hasLightmap);
+      if (useLightmap)
+        finalColor += textures[instance.lightmapTextureIndex]
+                          .Sample(stage.lightmapTexCoord).rgb *
+                      albedo * M_1_PI;
       outNormal = N;
       outAlbedo = albedo;
       break;
@@ -273,14 +173,19 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
       PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
                                        material.metallicFactor);
       finalColor = evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
-                                         stage.sv_position.xy, bsdf);
+                                         stage.sv_position.xy, bsdf, hasLightmap);
+      if (useLightmap)
+        finalColor += textures[instance.lightmapTextureIndex]
+                          .Sample(stage.lightmapTexCoord).rgb *
+                      albedo * (1.0f - material.metallicFactor) *
+                      (0.96f * M_1_PI);
       outNormal = N;
       outAlbedo = albedo;
       break;
     }
   }
 
-  output.color = float4(clamp(finalColor, float3(0.0), float3(1.0)), 1.0);
+  output.color = float4(max(finalColor, float3(0.0)), 1.0);
   output.normal = float4(outNormal, 1.0);
   output.albedo = float4(outAlbedo, 1.0);
   return output;
