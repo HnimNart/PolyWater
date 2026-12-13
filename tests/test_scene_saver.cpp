@@ -1,0 +1,137 @@
+#include <gtest/gtest.h>
+
+#include <chrono>
+#include <filesystem>
+
+#include "scene/scene_loader.hpp"
+#include "scene/scene_resources.hpp"
+#include "scene/scene_saver.hpp"
+
+TEST(SceneSaver, SavesLoadableSceneJson)
+{
+  scene::SceneData expected;
+  expected.addMesh("mesh", "models/mesh.gltf");
+  expected.addTexture("albedo", "textures/albedo.png");
+  expected.backgroundColor = {0.1f, 0.2f, 0.3f};
+  expected.useSky = true;
+  expected.camera.eye = {1.0f, 2.0f, 3.0f};
+  expected.camera.center = {0.0f, 0.0f, 0.0f};
+  expected.camera.up = {0.0f, 1.0f, 0.0f};
+  expected.camera.clip = {0.01f, 100.0f};
+  expected.envmap = {"env/studio.hdr", 2.0f, 45.0f, true};
+  expected.materials.push_back({"material",
+                                {0.3f, 0.4f, 0.5f, 1.0f},
+                                0.7f,
+                                0.2f,
+                                {0.0f, 0.1f, 0.2f},
+                                {1.4f, 1.4f, 1.4f},
+                                "albedo"});
+  expected.instances.push_back({"instance",
+                                "mesh",
+                                "material",
+                                {1.0f, 2.0f, 3.0f},
+                                {2.0f, 2.0f, 2.0f},
+                                {0.0f, 90.0f, 0.0f},
+                                MaterialType::eMirror});
+  expected.lights.push_back({shaderio::LightType::ePoint,
+                             {1.0f, 2.0f, 3.0f},
+                             {0.5f, 0.6f, 0.7f},
+                             4.0f});
+
+  const auto filename =
+      std::filesystem::temp_directory_path() /
+      ("PolyWater_scene_saver_" +
+       std::to_string(
+           std::chrono::steady_clock::now().time_since_epoch().count()) +
+       ".json");
+  scene::SceneSaver saver;
+  ASSERT_TRUE(saver.save(filename, expected));
+
+  scene::SceneLoader loader;
+  scene::SceneData actual;
+  ASSERT_TRUE(loader.load(filename.string(), actual));
+  std::filesystem::remove(filename);
+
+  ASSERT_EQ(actual.meshPaths.size(), 1);
+  EXPECT_EQ(actual.meshPaths[0].path, "models/mesh.gltf");
+  ASSERT_EQ(actual.texturePaths.size(), 1);
+  EXPECT_EQ(actual.texturePaths[0].name, "albedo");
+  EXPECT_TRUE(actual.useSky);
+  EXPECT_EQ(actual.camera.eye, expected.camera.eye);
+  ASSERT_EQ(actual.materials.size(), 1);
+  EXPECT_EQ(actual.materials[0].name, expected.materials[0].name);
+  EXPECT_EQ(actual.materials[0].baseColor, expected.materials[0].baseColor);
+  EXPECT_FLOAT_EQ(actual.materials[0].roughness,
+                  expected.materials[0].roughness);
+  EXPECT_EQ(actual.materials[0].textureId, "albedo");
+  ASSERT_EQ(actual.instances.size(), 1);
+  EXPECT_EQ(actual.instances[0].translation, expected.instances[0].translation);
+  EXPECT_EQ(actual.instances[0].scale, expected.instances[0].scale);
+  EXPECT_EQ(actual.instances[0].rotation, expected.instances[0].rotation);
+  EXPECT_EQ(actual.instances[0].hitGroup, MaterialType::eMirror);
+  ASSERT_EQ(actual.lights.size(), 1);
+  EXPECT_EQ(actual.lights[0].type, shaderio::LightType::ePoint);
+  EXPECT_FLOAT_EQ(actual.lights[0].intensity, 4.0f);
+  EXPECT_TRUE(actual.envmap.useEnvMap);
+  EXPECT_EQ(actual.envmap.path, "env/studio.hdr");
+  EXPECT_FLOAT_EQ(actual.envmap.scale, 2.0f);
+  EXPECT_FLOAT_EQ(actual.envmap.rotation, 45.0f);
+}
+
+TEST(SceneSaver, SavesCurrentRuntimeScene)
+{
+  scene::SceneData source;
+  source.addMesh("asset", "models/mesh.gltf");
+  scene::SceneResourcesManager resources;
+  shaderio::Material material{};
+  material.baseColorFactor = {0.4f, 0.6f, 0.8f, 1.0f};
+  material.roughnessFactor = 0.25f;
+  material.baseColorTextureIndex = -1;
+  const auto materialId = resources.addMaterial(std::move(material), "edited");
+
+  shaderio::Instance instance{};
+  instance.materialIndex = materialId;
+  instance.translation = {1.0f, 2.0f, 3.0f};
+  instance.hit_group = MaterialType::eMirror;
+  resources.addInstance(std::move(instance), "object");
+
+  auto& info = resources.sceneInfo();
+  info.backgroundColor = {0.2f, 0.3f, 0.4f};
+  info.useSky = true;
+  info.numLights = 1;
+  info.punctualLights[0].type = shaderio::LightType::eDirectional;
+  info.punctualLights[0].position = {2.0f, 3.0f, 4.0f};
+  info.punctualLights[0].color = {1.0f, 1.0f, 1.0f};
+  info.punctualLights[0].intensity = 5.0f;
+
+  core::CameraManipulator camera;
+  camera.setLookat({5.0f, 6.0f, 7.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+  const auto filename =
+      std::filesystem::temp_directory_path() /
+      ("PolyWater_scene_snapshot_" +
+       std::to_string(
+           std::chrono::steady_clock::now().time_since_epoch().count()) +
+       ".json");
+  scene::SceneSaver saver;
+  ASSERT_TRUE(saver.save(filename, source, resources, camera));
+  scene::SceneData actual;
+  scene::SceneLoader loader;
+  ASSERT_TRUE(loader.load(filename.string(), actual));
+  std::filesystem::remove(filename);
+
+  ASSERT_EQ(actual.meshPaths.size(), 1);
+  EXPECT_EQ(actual.meshPaths[0].path, "models/mesh.gltf");
+  ASSERT_EQ(actual.materials.size(), 1);
+  EXPECT_EQ(actual.materials[0].name, "edited");
+  EXPECT_FLOAT_EQ(actual.materials[0].roughness, 0.25f);
+  ASSERT_EQ(actual.instances.size(), 1);
+  EXPECT_EQ(actual.instances[0].name, "object");
+  EXPECT_EQ(actual.instances[0].materialId, "edited");
+  EXPECT_EQ(actual.instances[0].translation, glm::vec3(1.0f, 2.0f, 3.0f));
+  EXPECT_EQ(actual.instances[0].hitGroup, MaterialType::eMirror);
+  EXPECT_EQ(actual.camera.eye, glm::vec3(5.0f, 6.0f, 7.0f));
+  EXPECT_EQ(actual.backgroundColor, glm::vec3(0.2f, 0.3f, 0.4f));
+  ASSERT_EQ(actual.lights.size(), 1);
+  EXPECT_EQ(actual.lights[0].type, shaderio::LightType::eDirectional);
+  EXPECT_FLOAT_EQ(actual.lights[0].intensity, 5.0f);
+}

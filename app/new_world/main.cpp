@@ -64,7 +64,8 @@ int main(int argc, char** argv)
   // =========================================================================
   // Core System Initialization
   // =========================================================================
-  std::unique_ptr<vkb::VulkanBackend> backend = vkb::VulkanBackend::create(appInfo);
+  std::unique_ptr<vkb::VulkanBackend> backend =
+      vkb::VulkanBackend::create(appInfo);
   assert(backend);
 
   auto gui = std::make_shared<vkb::VulkanImGuiSystem>();
@@ -110,6 +111,8 @@ int main(int argc, char** argv)
   windowMenu->addFileSelectedCallback(
       std::bind(&VulkanRendererElement::onFileSelected, renderElement.get(),
                 std::placeholders::_1));
+  windowMenu->addSaveSceneCallback(
+      std::bind(&VulkanRendererElement::saveScene, renderElement.get()));
 
   // =========================================================================
   // Configure Global Logging

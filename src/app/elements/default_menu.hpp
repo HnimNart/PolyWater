@@ -59,10 +59,16 @@ public:
 
   using OnFileSelectedCallback =
       std::function<void(const std::filesystem::path& path)>;
+  using OnSaveSceneCallback = std::function<void()>;
 
   void addFileSelectedCallback(OnFileSelectedCallback callback)
   {
     m_onSelect.emplace_back(std::move(callback));
+  }
+
+  void addSaveSceneCallback(OnSaveSceneCallback callback)
+  {
+    m_onSaveScene.emplace_back(std::move(callback));
   }
 
   void setRenderer(IRenderer* renderer) { m_renderer = renderer; }
@@ -71,6 +77,7 @@ private:
   Application* m_app{nullptr};
   IRenderer* m_renderer{nullptr};
   std::vector<OnFileSelectedCallback> m_onSelect{};
+  std::vector<OnSaveSceneCallback> m_onSaveScene{};
 };
 
 }  // namespace app

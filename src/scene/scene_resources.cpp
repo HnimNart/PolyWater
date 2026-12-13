@@ -105,12 +105,22 @@ SceneResourcesManager::loadModel(const std::string& filename, std::string name)
   if (ext == ".gltf" || ext == ".glb")
   {
     LOGD("Loading GLTF: %s", filename.c_str());
-    return loadGltf(name, filename);
+    auto meshIds = loadGltf(name, filename);
+    if (!meshIds.empty())
+    {
+      m_meshSourcePaths.insert_or_assign(name, filename);
+    }
+    return meshIds;
   }
   else if (ext == ".obj")
   {
     LOGD("Loading OBJ: %s", filename.c_str());
-    return loadObj(name, filename);
+    auto meshIds = loadObj(name, filename);
+    if (!meshIds.empty())
+    {
+      m_meshSourcePaths.insert_or_assign(name, filename);
+    }
+    return meshIds;
   }
   else
   {
@@ -257,14 +267,25 @@ bool SceneResourcesManager::destroyTexture(TextureID id)
   if (old_name)
   {
     m_textureImageMap.erase(old_name.value());
-    m_textureMap.erase(old_name.value());
   }
 
   std::optional<std::string> filename =
       findKeyByTextureId(id, m_fileToTextureMap);
-  if (old_name)
+  if (filename)
   {
     m_fileToTextureMap.erase(filename.value());
+  }
+  for (auto it = m_textureMap.begin(); it != m_textureMap.end();)
+  {
+    if (it->second == id)
+    {
+      m_textureSourcePaths.erase(it->first);
+      it = m_textureMap.erase(it);
+    }
+    else
+    {
+      ++it;
+    }
   }
 
   // 3. Update Materials
@@ -295,9 +316,15 @@ TextureID SceneResourcesManager::addTexture(const std::string& name,
   auto fileIt = m_fileToTextureMap.find(filename);
   if (fileIt != m_fileToTextureMap.end())
   {
-    if (m_textureMap.find(name) == m_textureMap.end())
+    auto nameIt = m_textureMap.find(name);
+    if (nameIt == m_textureMap.end())
     {
       m_textureMap[name] = fileIt->second;
+      m_textureSourcePaths.insert_or_assign(name, filename);
+    }
+    else if (nameIt->second == fileIt->second)
+    {
+      m_textureSourcePaths.insert_or_assign(name, filename);
     }
     return fileIt->second;
   }
@@ -315,6 +342,7 @@ TextureID SceneResourcesManager::addTexture(const std::string& name,
   m_pendingTextures.push_back({finalName, filename, textureID});
   m_fileToTextureMap[filename] = textureID;
   m_textureMap[finalName] = textureID;
+  m_textureSourcePaths.insert_or_assign(finalName, filename);
 
   return textureID;
 }
@@ -324,6 +352,7 @@ void SceneResourcesManager::addEnvmap(const std::filesystem::path& filename,
                                       float scale, float rotation)
 /**********************************************************/
 {
+  m_envmapSourcePath = filename;
   m_pendingEnvmap.emplace(filename, scale, rotation);
 }
 
@@ -521,6 +550,8 @@ void SceneResourcesManager::clear()
   m_materialMap.clear();
   m_meshMap.clear();
   m_textureMap.clear();
+  m_meshSourcePaths.clear();
+  m_textureSourcePaths.clear();
   m_instanceMap.clear();
   m_fileToTextureMap.clear();
   m_textureImageMap.clear();
@@ -534,6 +565,7 @@ void SceneResourcesManager::clear()
   m_pendingTextures.clear();
 
   m_pendingEnvmap.reset();
+  m_envmapSourcePath.clear();
 }
 
 /**********************************************************/

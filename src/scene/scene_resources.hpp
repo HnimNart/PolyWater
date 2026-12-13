@@ -83,15 +83,21 @@ public:
   /**********************************************************/
   [[nodiscard]] bool requireRebuild() const noexcept
   /**********************************************************/
-  { return m_rebuild; }
+  {
+    return m_rebuild;
+  }
   /**********************************************************/
   [[nodiscard]] bool dirty() const noexcept
   /**********************************************************/
-  { return m_dirty || m_rebuild; }
+  {
+    return m_dirty || m_rebuild;
+  }
   /**********************************************************/
   [[nodiscard]] bool requireAccelerationUpdate() const noexcept
   /**********************************************************/
-  { return m_accelerationUpdate; }
+  {
+    return m_accelerationUpdate;
+  }
   /**********************************************************/
   void setDirty(bool val)
   /**********************************************************/
@@ -103,17 +109,23 @@ public:
   /**********************************************************/
   uint64_t contentRevision() const noexcept
   /**********************************************************/
-  { return m_contentRevision; }
+  {
+    return m_contentRevision;
+  }
 
   // --- Data Accessors (Mutable) ---
   /**********************************************************/
   Scene& data()
   /**********************************************************/
-  { return m_scene_resources; }
+  {
+    return m_scene_resources;
+  }
   /**********************************************************/
   shaderio::SceneInfo& sceneInfo()
   /**********************************************************/
-  { return m_scene_resources.sceneInfo; }
+  {
+    return m_scene_resources.sceneInfo;
+  }
 
   /**********************************************************/
   std::vector<shaderio::Instance>& getInstances()
@@ -132,7 +144,9 @@ public:
   /**********************************************************/
   const Scene& data() const
   /**********************************************************/
-  { return m_scene_resources; }
+  {
+    return m_scene_resources;
+  }
   /**********************************************************/
   const shaderio::SceneInfo& sceneInfo() const
   /**********************************************************/
@@ -142,7 +156,9 @@ public:
   /**********************************************************/
   const core::Image& getEnvmap() const
   /**********************************************************/
-  { return m_envmapImage; }
+  {
+    return m_envmapImage;
+  }
 
   /**********************************************************/
   const std::vector<shaderio::Instance>& getInstances() const
@@ -187,6 +203,24 @@ public:
   /**********************************************************/
   {
     return m_textureMap;
+  }
+  /**********************************************************/
+  const std::unordered_map<std::string, std::string>& meshSourcePaths() const
+  /**********************************************************/
+  {
+    return m_meshSourcePaths;
+  }
+  /**********************************************************/
+  const std::unordered_map<std::string, std::string>& textureSourcePaths() const
+  /**********************************************************/
+  {
+    return m_textureSourcePaths;
+  }
+  /**********************************************************/
+  const std::filesystem::path& envmapSourcePath() const
+  /**********************************************************/
+  {
+    return m_envmapSourcePath;
   }
   /**********************************************************/
   const std::unordered_map<std::string, core::Image>& textureImageMap() const
@@ -251,12 +285,15 @@ private:
   std::vector<OptimizedPayload> m_pendingOptimizedMesh;
   std::vector<PendingTexture> m_pendingTextures;
   std::optional<PendingEnvMap> m_pendingEnvmap;
+  std::filesystem::path m_envmapSourcePath;
 
   // Deduplication and Naming Maps
   std::unordered_map<std::string, MaterialID> m_materialMap;
   std::unordered_map<std::string, InstanceID> m_instanceMap;
   std::unordered_map<std::string, MeshID> m_meshMap;
   std::unordered_map<std::string, TextureID> m_textureMap;
+  std::unordered_map<std::string, std::string> m_meshSourcePaths;
+  std::unordered_map<std::string, std::string> m_textureSourcePaths;
   std::unordered_map<std::string, core::Image> m_textureImageMap;
   std::unordered_map<std::filesystem::path, TextureID> m_fileToTextureMap;
   uint m_pendingMeshes{0};

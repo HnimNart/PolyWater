@@ -45,7 +45,8 @@ enum class DialogMode
 static std::filesystem::path
 /**********************************************************/
 unifiedDialog(struct GLFWwindow* glfwin, std::wstring title, std::wstring exts,
-              DialogMode mode, const std::filesystem::path& initialDir = {})
+              DialogMode mode, const std::filesystem::path& initialDir = {},
+              const std::filesystem::path& initialFileName = {})
 /**********************************************************/
 {
   if (!glfwin)
@@ -126,6 +127,11 @@ unifiedDialog(struct GLFWwindow* glfwin, std::wstring title, std::wstring exts,
           pfd->SetFolder(pFolder.Get());
         }
       }
+      if (mode == DialogMode::SaveFile && !initialFileName.empty())
+      {
+        pfd->SetFileName(initialFileName.c_str());
+        pfd->SetDefaultExtension(L"json");
+      }
 
       // Show the dialog
       hr = pfd->Show(hwnd);
@@ -186,8 +192,20 @@ std::filesystem::path app::windowSaveFileDialog(struct GLFWwindow* glfwin,
                                                 const char* exts)
 /**********************************************************/
 {
+  return windowSaveFileDialog(glfwin, title, exts, {});
+}
+
+/**********************************************************/
+std::filesystem::path
+app::windowSaveFileDialog(struct GLFWwindow* glfwin, const char* title,
+                          const char* exts,
+                          const std::filesystem::path& initialPath)
+/**********************************************************/
+{
+  const std::filesystem::path initialDir = initialPath.parent_path();
   return unifiedDialog(glfwin, app::pathFromUtf8(title).native(),
-                       app::pathFromUtf8(exts).native(), DialogMode::SaveFile);
+                       app::pathFromUtf8(exts).native(), DialogMode::SaveFile,
+                       initialDir, initialPath.filename());
 }
 
 /**********************************************************/

@@ -49,6 +49,13 @@ void app::ElementDefaultMenu::onUIMenu()
 
   if (ImGui::BeginMenu("File"))
   {
+    if (ImGui::MenuItem(ICON_MS_SAVE " Save Scene", "Ctrl+S"))
+    {
+      for (auto& callback : m_onSaveScene)
+      {
+        callback();
+      }
+    }
     if (ImGui::MenuItem(ICON_MS_POWER_SETTINGS_NEW " Exit", "ESC"))
     {
       close_app = true;
@@ -78,6 +85,14 @@ void app::ElementDefaultMenu::onUIMenu()
   if (ImGui::IsKeyPressed(ImGuiKey_P) && ImGui::IsKeyDown(ImGuiKey_LeftCtrl))
   {
     isPaused = !isPaused;
+  }
+
+  if (ImGui::IsKeyPressed(ImGuiKey_S) && ImGui::IsKeyDown(ImGuiKey_LeftCtrl))
+  {
+    for (auto& callback : m_onSaveScene)
+    {
+      callback();
+    }
   }
 
   if (ImGui::IsKeyPressed(ImGuiKey_O) && ImGui::IsKeyDown(ImGuiKey_LeftCtrl))

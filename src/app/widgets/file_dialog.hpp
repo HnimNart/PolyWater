@@ -38,6 +38,9 @@ std::filesystem::path windowOpenFileDialog(GLFWwindow* glfwin,
 // opens a file save dialog and returns the path to the saved file
 std::filesystem::path windowSaveFileDialog(GLFWwindow* glfwin,
                                            const char* title, const char* exts);
+std::filesystem::path
+windowSaveFileDialog(GLFWwindow* glfwin, const char* title, const char* exts,
+                     const std::filesystem::path& initialPath);
 // opens a folder chooser dialog and returns the path to the selected directory
 std::filesystem::path windowOpenFolderDialog(struct GLFWwindow* glfwin,
                                              const char* title);

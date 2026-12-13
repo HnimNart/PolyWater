@@ -20,6 +20,7 @@
 #include "app/application.hpp"
 #include "app/widgets/axis.hpp"
 #include "app/widgets/camera.hpp"
+#include "app/widgets/file_dialog.hpp"
 #include "app/widgets/light_gizmo.hpp"
 #include "app/widgets/property_editor.hpp"
 #include "app/widgets/tonemapper.hpp"
@@ -31,6 +32,7 @@
 #include "renderer/interfaces/tone_mapper_interface.hpp"
 #include "renderer/vulkan/vulkan_renderer.hpp"
 #include "scene/scene_loader.hpp"
+#include "scene/scene_saver.hpp"
 #include "widgets/tooltip.hpp"
 
 // ============================================================================
@@ -145,6 +147,31 @@ void VulkanRendererElement::onFileSelected(
 }
 
 /**********************************************************/
+void VulkanRendererElement::saveScene()
+/**********************************************************/
+{
+  std::filesystem::path filepath =
+      app::windowSaveFileDialog(m_app->getWindowHandle(), "Save Scene",
+                                "JSON Scene|*.json", m_currentSceneFile);
+  if (filepath.empty())
+  {
+    return;
+  }
+  if (filepath.extension().empty())
+  {
+    filepath += ".json";
+  }
+
+  scene::SceneSaver saver;
+  if (saver.save(filepath, m_sceneData, m_sceneManager.sceneResourceManager(),
+                 *m_sceneManager.camera()))
+  {
+    m_currentSceneFile = filepath;
+    LOGI("Successfully saved scene: %s\n", filepath.string().c_str());
+  }
+}
+
+/**********************************************************/
 void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
 /**********************************************************/
 {
@@ -156,15 +183,24 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
   scene::SceneLoader loader;
   scene::SceneData sceneData;
   auto filepath = core::findFile(filePath, core::getSceneDir());
+  m_currentSceneFile.clear();
+  m_sceneData.clear();
   try
   {
     bool ok = loader.load(filepath, sceneData);
     assert(ok);
+    if (!ok)
+    {
+      return;
+    }
     LOGI("Successfully loaded: %s\n", filepath.c_str());
+    m_sceneData = sceneData;
+    m_currentSceneFile = filepath;
   }
   catch (const std::exception& e)
   {
     LOGE("Failed to load scene from %s: %s\n", filepath.c_str(), e.what());
+    return;
   }
 
   m_sceneManager.buildSceneFromData(sceneData, core::getAssetDirs());

@@ -106,6 +106,7 @@ else()
                                       test_lightmap_invalidation.cpp
                                       test_lightmap_fingerprint.cpp
                                       test_lightmap_cache.cpp
+                                      test_scene_saver.cpp
                                       test_shader_compiler.cpp)
     target_link_libraries(unit_tests
         PRIVATE

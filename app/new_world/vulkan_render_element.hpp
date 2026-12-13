@@ -16,6 +16,7 @@
 #include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
 #include "scene/lights/lightmap_controller.hpp"
+#include "scene/scene_data.hpp"
 #include "scene/scene_manager.hpp"
 
 class VulkanRendererElement : public app::IAppElement
@@ -39,6 +40,7 @@ public:
   void onFileDrop(const std::filesystem::path& filename,
                   glm::vec2 mousePos) override;
   void onFileSelected(const std::filesystem::path& filename);
+  void saveScene();
 
   // -------------------------------------------------------------------------
   // Main Render Loop Steps
@@ -111,6 +113,8 @@ private:
   app::LightmapEditor m_lightmapEditor;
 
   std::string m_sceneFile{};
+  std::filesystem::path m_currentSceneFile{};
+  scene::SceneData m_sceneData{};
   std::string m_renderMode{"PathTracing"};
   std::string m_modelFileToLoad{};
   std::string m_envFileToLoad{};

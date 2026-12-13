@@ -163,7 +163,21 @@ std::filesystem::path app::windowSaveFileDialog(struct GLFWwindow* glfwin,
   [[maybe_unused]] Window hwnd = glfwGetX11Window(glfwin);
 
   std::vector<std::string> filterArgs = toFilterArgs(exts);
-  return save_file(title, ".", filterArgs).result();
+  return windowSaveFileDialog(glfwin, title, exts, {});
+}
+
+/**********************************************************/
+std::filesystem::path
+app::windowSaveFileDialog(struct GLFWwindow* glfwin, const char* title,
+                          const char* exts,
+                          const std::filesystem::path& initialPath)
+/**********************************************************/
+{
+  [[maybe_unused]] Window hwnd = glfwGetX11Window(glfwin);
+  std::vector<std::string> filterArgs = toFilterArgs(exts);
+  const std::string defaultPath =
+      initialPath.empty() ? "." : initialPath.string();
+  return save_file(title, defaultPath, filterArgs).result();
 }
 
 /**********************************************************/

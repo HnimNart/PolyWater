@@ -54,6 +54,13 @@ Parts of this framework were written with help from AI.
 
 
 **Global illumination**
+- Real-time single-bounce diffuse surface-cache GI in Raster and Meshlet
+  modes, using hardware ray queries. One lighting sample is stored per
+  triangle and refreshed over eight frames, including after light or instance
+  changes. This is a coarse approximation, not Unity's implementation: large
+  triangles and rapid changes can show artifacts or lag, and stochastic
+  sampling can be noisy. Adjust the ray count in the Render panel; real-time
+  GI replaces baked indirect lighting while enabled.
 - Bake lightmaps for diffuse GI for raster pipelines
 
 **Path Tracing**
@@ -251,7 +258,7 @@ make help
 
 ## TODOS
 - [x] Scene Loader & Specification: Finalize the glTF/JSON scene schema.
-- [ ] Add SceneSaver support
+- [x] Add SceneSaver support
 - [ ] Profiling Integration: Evaluate NVIDIA Nsight Graphics vs. Nsight Systems.
 - [ ] Concurrent Rendering: Explore multi-queue submission or async compute.
 - [ ] Add a geometry picker and widget
