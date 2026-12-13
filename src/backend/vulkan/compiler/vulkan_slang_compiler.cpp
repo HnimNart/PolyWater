@@ -132,7 +132,7 @@ VulkanSlangCompiler::compile(const std::filesystem::path& filename,
       cachedData = std::move(code);
       m_slangContext.notifyCompile(shaderSource, cachedData.data(),
                                    cachedData.size() * sizeof(uint32_t));
-      LOGI(": Loaded cached shader", key.c_str());
+      LOGI(": Loaded cached shader");
       return getShaderModuleCreateInfo(cachedData);
     }
 
