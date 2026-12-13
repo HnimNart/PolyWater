@@ -426,7 +426,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_roof_tiles_01_0_1",
@@ -439,7 +439,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_roof_tiles_01_0_2",
@@ -452,7 +452,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_roof_tiles_01_0_3",
@@ -465,7 +465,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_roof_tiles_01_0_4",
@@ -478,7 +478,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_stones_01_tile_0",
@@ -491,7 +491,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_metal_door_0",
@@ -504,7 +504,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_brickwall_02_0",
@@ -517,7 +517,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_brickwall_01_0",
@@ -530,7 +530,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_window_frame_01_0",
@@ -543,7 +543,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "roof_floor_03_01_glass_0",
@@ -556,7 +556,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_door_stoneframe_02_0",
@@ -569,7 +569,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_metal_door_0",
@@ -582,7 +582,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_metal_door_0_1",
@@ -595,7 +595,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_metal_door_0_2",
@@ -608,7 +608,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_window_frame_01_0",
@@ -621,7 +621,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_glass_0",
@@ -634,7 +634,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_door_stoneframe_01_0",
@@ -647,7 +647,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_stones_01_tile_0",
@@ -660,7 +660,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_doors_09_stones_2ndfloor_0",
@@ -673,7 +673,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "lionhead_ornament_lion_0",
@@ -686,7 +686,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_floor_03_stones_01_tile_0",
@@ -699,7 +699,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_floor_03_door_stoneframe_01_0",
@@ -712,7 +712,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_floor_03_arch_stone_wall_01_0",
@@ -725,7 +725,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_floor_03_brickwall_01_0",
@@ -738,7 +738,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_floor_03_stone_trims_01_0",
@@ -751,7 +751,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_floor_03_brickwall_02_0",
@@ -764,7 +764,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_roof_stone_trims_01_0",
@@ -777,7 +777,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_roof_metal_door_0",
@@ -790,7 +790,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "sponza_ornament_ornament_01_0",
@@ -803,7 +803,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_windows_door_stoneframe_01_0",
@@ -816,7 +816,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_windows_metal_door_0",
@@ -829,7 +829,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_windows_glass_0",
@@ -842,7 +842,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_windows_stone_trims_01_0",
@@ -855,7 +855,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_stones_2ndfloor_stone_trims_01_0",
@@ -868,7 +868,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "stone_walls_2ndfloor_stones_2ndfloor_0",
@@ -881,7 +881,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "stone_walls_2ndfloor_brickwall_01_0",
@@ -894,7 +894,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "stone_walls_2ndfloor_floor_01_0",
@@ -907,7 +907,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "stone_walls_2ndfloor_brickwall_02_0",
@@ -920,7 +920,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_wall_2ndfloor_stone_trims_01_0",
@@ -933,7 +933,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_wall_2ndfloor_brickwall_01_0",
@@ -946,7 +946,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_wall_2ndfloor_metal_door_0",
@@ -959,7 +959,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "wooden_parts_wood_01_0",
@@ -972,7 +972,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "wooden_parts_metal_door_0",
@@ -985,7 +985,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "wooden_parts_wood_door_01_0",
@@ -998,7 +998,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "wooden_parts_glass_0",
@@ -1011,7 +1011,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "wood_door_wood_door_01_0",
@@ -1024,7 +1024,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "wood_door_wood_01_0",
@@ -1037,7 +1037,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_brickwall_01_0",
@@ -1050,7 +1050,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_ceiling_plaster_02_0",
@@ -1063,7 +1063,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_stones_01_tile_0",
@@ -1076,7 +1076,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_window_frame_01_0",
@@ -1089,7 +1089,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_metal_door_0",
@@ -1102,7 +1102,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_glass_0",
@@ -1115,7 +1115,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_stone_trims_01_0",
@@ -1128,7 +1128,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_floor_01_0",
@@ -1141,7 +1141,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_arch_stone_wall_01_0",
@@ -1154,7 +1154,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_stone_trims_02_0",
@@ -1167,7 +1167,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_door_stoneframe_02_0",
@@ -1180,7 +1180,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_brickwall_02_0",
@@ -1193,7 +1193,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "walls_1stfloor_01_stones_2ndfloor_0",
@@ -1206,7 +1206,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_stones_01_stone_trims_01_0",
@@ -1219,7 +1219,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "exterior_brickwall_01_0",
@@ -1232,7 +1232,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "exterior_stones_01_tile_0",
@@ -1245,7 +1245,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "exterior_arch_stone_wall_01_0",
@@ -1258,7 +1258,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_stones_01_stone_trims_01_0",
@@ -1271,7 +1271,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_stones_01_stone_trims_01_0_1",
@@ -1284,7 +1284,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_stones_01_arch_stone_wall_01_0",
@@ -1297,7 +1297,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_stones_01_brickwall_02_0",
@@ -1310,7 +1310,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "arch_stones_01_metal_door_0",
@@ -1323,7 +1323,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "lamps_2ndflloor_01_metal_door_0",
@@ -1336,7 +1336,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "lamps_2ndflloor_01_metal_door_0_1",
@@ -1349,7 +1349,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "lamps_2ndflloor_01_light_bulb_0",
@@ -1362,7 +1362,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "lamps_2ndflloor_01_lamp_glass_01_0",
@@ -1375,7 +1375,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "lamps_2ndflloor_01_column_head_1stfloor_0",
@@ -1388,7 +1388,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_stones_01_tile_0",
@@ -1401,7 +1401,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_brickwall_02_0",
@@ -1414,7 +1414,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_door_stoneframe_01_0",
@@ -1427,7 +1427,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_arch_stone_wall_01_0",
@@ -1440,7 +1440,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_metal_door_0",
@@ -1453,7 +1453,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_metal_door_0_1",
@@ -1466,7 +1466,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_metal_door_0_2",
@@ -1479,7 +1479,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_metal_door_0_3",
@@ -1492,7 +1492,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_door_stoneframe_02_0",
@@ -1505,7 +1505,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_window_frame_01_0",
@@ -1518,7 +1518,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ornament_door_2ndfloor_15_glass_0",
@@ -1531,7 +1531,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "decals_1st_floor1_dirt_decal_0",
@@ -1544,7 +1544,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_column_1stfloor_0",
@@ -1557,7 +1557,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_ornament_lion_0",
@@ -1570,7 +1570,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_dirt_decal_0",
@@ -1583,7 +1583,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_ceiling_plaster_01_0",
@@ -1596,7 +1596,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_arch_stone_wall_01_0",
@@ -1609,7 +1609,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_column_head_2ndfloor_03_0",
@@ -1622,7 +1622,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_ornament_01_0",
@@ -1635,7 +1635,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_roof_tiles_01_0",
@@ -1648,7 +1648,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_stone_trims_02_0",
@@ -1661,7 +1661,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_column_brickwall_01_0",
@@ -1674,7 +1674,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_column_head_2ndfloor_02_0",
@@ -1687,7 +1687,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_brickwall_02_0",
@@ -1700,7 +1700,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_brickwall_01_0",
@@ -1713,7 +1713,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_lamp_glass_01_0",
@@ -1726,7 +1726,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_glass_0",
@@ -1739,7 +1739,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_metal_door_0",
@@ -1752,7 +1752,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_door_stoneframe_02_0",
@@ -1765,7 +1765,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_door_stoneframe_01_0",
@@ -1778,7 +1778,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_stones_2ndfloor_0",
@@ -1791,7 +1791,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_floor_01_0",
@@ -1804,7 +1804,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_stones_01_tile_0",
@@ -1817,7 +1817,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_stone_trims_01_0",
@@ -1830,7 +1830,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_window_frame_01_0",
@@ -1843,7 +1843,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_column_head_1stfloor_0",
@@ -1856,7 +1856,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_light_bulb_0",
@@ -1869,7 +1869,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_ceiling_plaster_02_0",
@@ -1882,7 +1882,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_wood_door_01_0",
@@ -1895,7 +1895,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "Materials_wood_01_0",
@@ -1908,7 +1908,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_stones_01_tile_0",
@@ -1921,7 +1921,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_02_0",
@@ -1934,7 +1934,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_1",
@@ -1947,7 +1947,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_2",
@@ -1960,7 +1960,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_3",
@@ -1973,7 +1973,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_4",
@@ -1986,7 +1986,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_brickwall_01_0",
@@ -1999,7 +1999,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_03_0",
@@ -2012,7 +2012,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_1",
@@ -2025,7 +2025,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_2",
@@ -2038,7 +2038,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_3",
@@ -2051,7 +2051,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_stone_trims_01_0",
@@ -2064,7 +2064,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_1stfloor_0",
@@ -2077,7 +2077,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "column_2ndfloor_19_column_head_1stfloor_0",
@@ -2090,7 +2090,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_stones_2ndfloor_0",
@@ -2103,7 +2103,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_metal_door_0",
@@ -2116,7 +2116,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_arch_stone_wall_01_0",
@@ -2129,7 +2129,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_stones_01_tile_0",
@@ -2142,7 +2142,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_ceiling_plaster_01_0",
@@ -2155,7 +2155,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_ceiling_plaster_02_0",
@@ -2168,7 +2168,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_stone_trims_02_0",
@@ -2181,7 +2181,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_stone_trims_01_0",
@@ -2194,7 +2194,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     },
     {
       "name": "ceiling_2ndfloor_window_frame_01_0",
@@ -2207,7 +2207,7 @@
           0.01
         ]
       },
-      "hitGroup": "Gltf"
+      "hitGroup": "Diffuse"
     }
   ]
 }
