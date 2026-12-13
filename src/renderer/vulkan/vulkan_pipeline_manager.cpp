@@ -4,8 +4,9 @@
 #include <memory>
 #include <stdexcept>
 
-#include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
+#include "core/string_utils.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_preview_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_mip_reduction_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_oidn_denoise_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_raster_pass.hpp"
@@ -137,7 +138,13 @@ void VulkanPipelineManager::registerPipeline(const std::string& mode,
 /**********************************************************/
 {
   // Optional: Warn if overwriting an existing pipeline
-  m_registry[mode] = std::move(factory);
+  std::string mode_lower = mode;
+  core::toLower(mode_lower);
+  if (m_registry.find((mode_lower)) != m_registry.end())
+  {
+    LOGW("Pipeline %s already registred; overwriting", mode.c_str());
+  }
+  m_registry[mode_lower] = std::move(factory);
 
   // Update the cache immediately
   m_availableGraphsCache.clear();
@@ -160,8 +167,7 @@ VulkanPipelineManager::buildGraph(const BuildConfig& settings,
   auto it = m_registry.find(mode);
   if (it == m_registry.end())
   {
-    throw std::runtime_error("VulkanPipelineManager: Requested RenderMode '" +
-                             mode + "' is not registered.");
+    logAvailableGraphs(mode);
   }
 
   // Call the registered factory function to build the graph
@@ -174,6 +180,20 @@ VulkanPipelineManager::getAvailableGraphs() const
 /**********************************************************/
 {
   return m_availableGraphsCache;
+}
+
+/**********************************************************/
+void VulkanPipelineManager::logAvailableGraphs(const std::string& mode) const
+/**********************************************************/
+{
+  std::string valid_list;
+  for (size_t i = 0; i < m_availableGraphsCache.size(); ++i)
+  {
+    valid_list += "'" + m_availableGraphsCache[i] + "'" +
+                  (i < m_availableGraphsCache.size() - 1 ? ", " : "");
+  }
+  LOGE("Attempted to set invalid render mode: '%s'. Available modes are: [%s]",
+       mode.c_str(), valid_list.c_str());
 }
 
 }  // namespace vkb

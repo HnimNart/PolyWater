@@ -25,8 +25,8 @@ VulkanRenderer::VulkanRenderer(VulkanBackend* backend,
                                const std::vector<std::filesystem::path>& paths)
 /**********************************************************/
 {
-  VulkanSlangCompiler::instance().init(
-      paths, std::filesystem::path(ROOT_DIR) / ".cache" / "shaders");
+  VulkanSlangCompiler::instance().init(paths, std::filesystem::path(ROOT_DIR) /
+                                                  ".cache" / "shaders");
   m_context = backend->getContextManager();
   m_frameSyncManager = backend->getFrameSyncManager();
   m_swapchain_manager = backend->getSwapchainManager();
@@ -49,11 +49,11 @@ VulkanRenderer::~VulkanRenderer() = default;
 // ---------------------------------------------------------------------------
 
 /**********************************************************/
-void VulkanRenderer::init(const scene::SceneResourcesManager& /*scene*/)
+void VulkanRenderer::init(const std::string& mode)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
-  buildGraph("PathTracing");
+  buildGraph(mode);
 }
 
 /**********************************************************/
@@ -176,28 +176,16 @@ void VulkanRenderer::setRenderMode(const std::string& mode)
     }
   }
 
-  if (!matchedMode.empty())
+  if (matchedMode.empty())
   {
-    const std::string& current_mode = m_graph->name();
-    if (current_mode != matchedMode)
-    {
-      m_context->waitForDeviceIdle();
-      buildGraph(matchedMode);
-      reset();
-    }
+    m_pipelineManager.logAvailableGraphs(matchedMode);
   }
-  else
+  const std::string& current_mode = m_graph ? m_graph->name() : "";
+  if (current_mode != matchedMode)
   {
-    std::string valid_list;
-    for (size_t i = 0; i < available.size(); ++i)
-    {
-      valid_list +=
-          "'" + available[i] + "'" + (i < available.size() - 1 ? ", " : "");
-    }
-
-    LOGE(
-        "Attempted to set invalid render mode: '%s'. Available modes are: [%s]",
-        mode.c_str(), valid_list.c_str());
+    m_context->waitForDeviceIdle();
+    buildGraph(matchedMode);
+    reset();
   }
 }
 

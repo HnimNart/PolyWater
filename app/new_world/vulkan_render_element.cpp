@@ -61,11 +61,8 @@ void VulkanRendererElement::onAttach(app::Application* app)
                 m_sceneManager.sceneResourceManager(), width, height, surface,
                 samples, bounces, 0, rowOffset, maxIrradiance);
           }});
+
   loadScene(m_sceneFile);
-  if (!m_renderMode.empty())
-  {
-    m_renderer->setRenderMode(m_renderMode);
-  }
 }
 
 /**********************************************************/
@@ -228,7 +225,8 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
   {
     m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
   }
-  m_renderer->init(m_sceneManager.sceneResourceManager());
+
+  m_renderer->init(m_renderMode);
   m_lightmaps->load(filepath);
   m_sceneFile.clear();
 }

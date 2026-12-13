@@ -68,6 +68,12 @@ public:
    */
   const std::vector<std::string>& getAvailableGraphs() const;
 
+  /**
+   * @brief Prints a list of all currently registered pipeline names.
+   * @note Throws after printing
+   */
+  void logAvailableGraphs(const std::string& mode) const;
+
 private:
   std::unordered_map<std::string, PipelineFactoryFunc> m_registry;
   std::vector<std::string> m_availableGraphsCache;
