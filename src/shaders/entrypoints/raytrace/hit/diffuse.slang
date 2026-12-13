@@ -21,7 +21,8 @@ rchit_diffuse(inout HitPayload payload,
   }
 
   float3 emissive = material.emission;
-  payload.color += emissive * payload.weight;
+  if (!payload.bakeIndirect || payload.emit != 0)
+    payload.color += emissive * payload.weight;
 
   if (payload.depth == 0)
   {

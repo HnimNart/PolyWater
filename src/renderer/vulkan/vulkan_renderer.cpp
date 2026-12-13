@@ -14,6 +14,7 @@
 #include "renderer/interfaces/tone_mapper_interface.hpp"
 #include "scene/scene_resources.hpp"
 #include "shaders/shared/structs.h"
+#include "vulkan_lightmap_baker.hpp"
 #include "vulkan_scene_asset_manager.hpp"
 
 namespace vkb
@@ -40,6 +41,8 @@ VulkanRenderer::VulkanRenderer(VulkanBackend* backend,
   registerShaders();
 }
 
+VulkanRenderer::~VulkanRenderer() = default;
+
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
@@ -57,6 +60,9 @@ void VulkanRenderer::clear()
 /**********************************************************/
 {
   m_context->waitForDeviceIdle();
+  m_lightmapBaker.reset();
+  m_lightmapPreview.meshes.clear();
+  m_lightmapPreviewRevision.reset();
   m_resources->clear();
   m_graph->deinit();
 }
@@ -66,6 +72,9 @@ void VulkanRenderer::deinit()
 /**********************************************************/
 {
   m_context->waitForDeviceIdle();
+  m_lightmapBaker.reset();
+  m_lightmapPreview.meshes.clear();
+  m_lightmapPreviewRevision.reset();
   m_graph->deinit();
   m_gBuffers->deinit();
   m_accel.reset();
@@ -91,6 +100,8 @@ void VulkanRenderer::reload()
 /**********************************************************/
 {
   m_context->waitForDeviceIdle();
+  m_lightmapBaker.reset();
+  VulkanSlangCompiler::instance().clearCache();
   buildGraph(m_graph->name());
 }
 
@@ -113,6 +124,34 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
     m_accel->rebuild(scene, m_shaderManager);
   }
   return true;
+}
+
+/**********************************************************/
+std::vector<glm::vec4> VulkanRenderer::bakeIndirectLightmap(
+    const scene::SceneResourcesManager& scene, uint32_t width, uint32_t height,
+    std::span<const scene::LightmapSurfaceSample> surface, int samples,
+    int bounces, uint32_t padding, uint32_t rowOffset, float maxIrradiance)
+/**********************************************************/
+{
+  if (!m_lightmapBaker)
+    m_lightmapBaker = std::make_unique<VulkanLightmapBaker>(
+        *m_context, *m_resources, *m_accel, m_shaderManager);
+  return m_lightmapBaker->bake(scene, width, height, surface, samples, bounces,
+                               padding, rowOffset, maxIrradiance);
+}
+
+/**********************************************************/
+void VulkanRenderer::waitForIdle()
+/**********************************************************/
+{
+  m_context->waitForDeviceIdle();
+}
+
+/**********************************************************/
+size_t VulkanRenderer::availableLightmapTextures() const
+/**********************************************************/
+{
+  return MAX_SCENE_TEXTURES - 1 - m_resources->textures().size();
 }
 
 /**********************************************************/
@@ -180,6 +219,7 @@ void VulkanRenderer::buildGraph(const std::string& name)
       .shaderManager = &m_shaderManager,
       .hiZTexture = &m_hiZTexture,
       .accel = m_accel.get(),
+      .lightmapPreview = &m_lightmapPreview,
       .denoise = m_denoise,
 #ifdef PROFILE_APP
       .gpuTimer = m_gpuTimer,
@@ -484,6 +524,50 @@ void VulkanRenderer::setDenoise(bool value)
 
   m_denoise = value;
   reload();
+}
+
+/**********************************************************/
+void VulkanRenderer::updateLightmapPreview(
+    const scene::LightmapController& lightmaps)
+/**********************************************************/
+{
+  if (m_lightmapPreviewRevision == lightmaps.preparedUvsRevision())
+    return;
+  const auto* prepared = lightmaps.preparedUvs();
+  if (!prepared)
+    return;
+
+  m_context->waitForDeviceIdle();
+  for (const auto& [id, mesh] : m_lightmapPreview.meshes)
+    m_resources->destroyBuffer(mesh.buffer.id);
+  m_lightmapPreview.meshes.clear();
+  m_lightmapPreviewRevision.reset();
+
+  m_resources->beginUploading();
+  try
+  {
+    for (const auto& [id, mesh] : prepared->meshes)
+    {
+      if (mesh.payload.primitives.size() != 1)
+        throw std::runtime_error("Invalid lightmap preview mesh payload");
+      auto buffer = m_resources->upload(mesh.payload.rawBuffer);
+      if (!buffer.isValid())
+        throw std::runtime_error("Could not upload lightmap preview mesh");
+      m_lightmapPreview.meshes.emplace(
+          id, LightmapPreviewMesh{buffer, mesh.payload.primitives.front(),
+                                  mesh.uv.width, mesh.uv.height});
+    }
+  }
+  catch (...)
+  {
+    m_resources->endUploading();
+    for (const auto& [id, mesh] : m_lightmapPreview.meshes)
+      m_resources->destroyBuffer(mesh.buffer.id);
+    m_lightmapPreview.meshes.clear();
+    throw;
+  }
+  m_resources->endUploading();
+  m_lightmapPreviewRevision = lightmaps.preparedUvsRevision();
 }
 
 }  // namespace vkb

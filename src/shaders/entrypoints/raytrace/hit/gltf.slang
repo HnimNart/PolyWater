@@ -24,7 +24,8 @@ rchit_gltf(inout HitPayload payload,
   if (material.baseColorTextureIndex > 0) {
     albedo *= textures[material.baseColorTextureIndex].SampleLevel(uv, 0).xyz;
   }
-  payload.color += emissive * payload.weight;
+  if (!payload.bakeIndirect || payload.emit != 0)
+    payload.color += emissive * payload.weight;
 
   if (payload.depth == 0)
   {

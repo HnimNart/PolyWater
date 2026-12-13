@@ -53,12 +53,14 @@ public:
   const std::map<MaterialType, MaterialEntry>& getRegistry() const;
 
   const RaygenEntry& getRaygen() const;
+  const RaygenEntry& getLightmapBaker() const;
   const MissEntry& getMiss() const;
   const MissEntry& getShadowMiss() const;
 
 private:
   std::map<MaterialType, MaterialEntry> m_registry;
   RaygenEntry m_raygen;
+  RaygenEntry m_lightMapBaker;
   MissEntry m_miss;
   MissEntry m_shadowMiss;
 };

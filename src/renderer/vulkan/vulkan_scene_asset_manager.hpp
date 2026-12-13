@@ -126,6 +126,7 @@ private:
   // Internal Buffer Lifecycle Helpers
   // -------------------------------------------------------------------------
   bool registerTexture(const core::Image& image, TextureID& id);
+  void destroyTextureImage(nvvk::Image& image);
   void createSceneBuffers(const scene::Scene& sceneResources);
   void clearSceneBuffers();
   void updateSceneResources(VkCommandBuffer cmd) const;

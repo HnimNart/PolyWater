@@ -51,6 +51,7 @@
     payload.seed = sampleSeed;
     payload.stop = true;
     payload.emit = true;
+    payload.bakeIndirect = false;
     payload.albedo = float3(0, 0, 0);
     payload.normal = float3(0, 0, 0);
 

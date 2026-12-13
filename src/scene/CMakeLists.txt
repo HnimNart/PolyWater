@@ -1,5 +1,7 @@
 set(LIB_NAME scene_lib)
 
+include("${ROOT_DIR}/cmake/XAtlas.cmake")
+
 file(GLOB_RECURSE PLUGIN_SOURCES CONFIGURE_DEPENDS 
     "*.cpp" 
     "*.hpp" 
@@ -28,6 +30,7 @@ target_link_libraries(${LIB_NAME}
         bvh
         nlohmann_json::nlohmann_json
         meshoptimizer
+        xatlas
 )
 
 

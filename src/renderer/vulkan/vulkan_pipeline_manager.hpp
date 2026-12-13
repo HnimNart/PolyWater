@@ -22,6 +22,8 @@
 namespace vkb
 {
 
+class LightmapPreview;
+
 class VulkanPipelineManager
 {
 public:
@@ -33,6 +35,7 @@ public:
     ShaderManager* shaderManager;
     nvvk::Image* hiZTexture;
     VulkanAccelerationStructures* accel;
+    const LightmapPreview* lightmapPreview;
     bool denoise;
 #ifdef PROFILE_APP
     nvvk::ProfilerGpuTimer* gpuTimer = nullptr;
@@ -54,7 +57,8 @@ public:
 
   /**
    * @brief Factory method to create a fully configured RenderGraph
-   * @param mode The string identifier (e.g., "Raster", "Meshlet", "PathTracing")
+   * @param mode The string identifier (e.g., "Raster", "Meshlet",
+   * "PathTracing")
    */
   std::unique_ptr<RenderGraph> buildGraph(const BuildConfig& settings,
                                           const std::string& mode) const;

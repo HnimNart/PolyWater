@@ -20,6 +20,7 @@ struct FragmentInput
   float3 worldPos : POSITION;
   float3 worldNormal : NORMAL;
   float2 worldTexCoord : TEXCOORD0;
+  float2 lightmapTexCoord : TEXCOORD1;
   nointerpolation float4 debugColor: COLOR0;
   nointerpolation uint instanceIndex;
 };

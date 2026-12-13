@@ -9,7 +9,7 @@ rchit_emissive(inout HitPayload payload,
     HitState hit = getHitState(attr);
 
     float dotVN = dot(hit.viewDir, hit.worldNormal);
-    if (dotVN > 0.0f) {
+    if (dotVN > 0.0f && (!payload.bakeIndirect || payload.emit != 0)) {
         float3 emission = hit.material.emission.xyz;
         payload.color += emission * payload.weight;
     } 

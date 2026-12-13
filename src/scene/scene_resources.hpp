@@ -8,11 +8,11 @@
 #include <string>
 #include <unordered_map>
 
-#include "scene.hpp"
 #include "core/camera.hpp"
 #include "lights/light_manager.hpp"
 #include "models/optimizer.hpp"
 #include "renderer/interfaces/device_assets_interface.hpp"
+#include "scene.hpp"
 
 using InstanceID = uint32_t;
 using MaterialID = uint32_t;
@@ -28,9 +28,20 @@ enum LightChangedBitMask
   All = (EnvmapChanged | AreaLightChanged | PunctualLightChanged)
 };
 
-
 namespace scene
 {
+
+struct LightmapMeshUpload
+{
+  MeshID meshIndex;
+  OptimizedPayload payload;
+};
+
+struct LightmapTextureUpload
+{
+  InstanceID instanceIndex;
+  core::Image image;
+};
 
 class SceneResourcesManager
 {
@@ -64,85 +75,114 @@ public:
   void onLightChange(LightChangedBitMask mask);
   void onTextureChange();
   void onInstanceChange();
+  void installLightmaps(std::vector<LightmapMeshUpload> meshes,
+                        std::vector<LightmapTextureUpload> textures);
+  const shaderio::MeshPrimitive& lightmapSourceMesh(MeshID index) const;
 
   // --- State Management ---
+  /**********************************************************/
   [[nodiscard]] bool requireRebuild() const noexcept
-  {
-    return m_rebuild;
-  }
+  /**********************************************************/
+  { return m_rebuild; }
+  /**********************************************************/
   [[nodiscard]] bool dirty() const noexcept
-  {
-    return m_dirty || m_rebuild;
-  }
+  /**********************************************************/
+  { return m_dirty || m_rebuild; }
+  /**********************************************************/
   void setDirty(bool val)
-  {
-    m_dirty = val;
-  }
+  /**********************************************************/
+  { m_dirty = val; }
+  /**********************************************************/
+  uint64_t contentRevision() const noexcept
+  /**********************************************************/
+  { return m_contentRevision; }
 
   // --- Data Accessors (Mutable) ---
+  /**********************************************************/
   Scene& data()
-  {
-    return m_scene_resources;
-  }
+  /**********************************************************/
+  { return m_scene_resources; }
+  /**********************************************************/
   shaderio::SceneInfo& sceneInfo()
-  {
-    return m_scene_resources.sceneInfo;
-  }
+  /**********************************************************/
+  { return m_scene_resources.sceneInfo; }
 
+  /**********************************************************/
   std::vector<shaderio::Instance>& getInstances()
+  /**********************************************************/
   {
     return m_scene_resources.instances;
   }
+  /**********************************************************/
   std::vector<shaderio::Material>& getMaterials()
+  /**********************************************************/
   {
     return m_scene_resources.materials;
   }
 
   // --- Data Accessors (Const) ---
+  /**********************************************************/
   const Scene& data() const
-  {
-    return m_scene_resources;
-  }
+  /**********************************************************/
+  { return m_scene_resources; }
+  /**********************************************************/
   const shaderio::SceneInfo& sceneInfo() const
+  /**********************************************************/
   {
     return m_scene_resources.sceneInfo;
   }
-  const core::Image& getEnvmap()
-  {
-    return m_envmapImage;
-  }
+  /**********************************************************/
+  const core::Image& getEnvmap() const
+  /**********************************************************/
+  { return m_envmapImage; }
 
+  /**********************************************************/
   const std::vector<shaderio::Instance>& getInstances() const
+  /**********************************************************/
   {
     return m_scene_resources.instances;
   }
+  /**********************************************************/
   const std::vector<shaderio::Material>& getMaterials() const
+  /**********************************************************/
   {
     return m_scene_resources.materials;
   }
+  /**********************************************************/
   const std::vector<shaderio::MeshPrimitive>& getMeshes() const
+  /**********************************************************/
   {
     return m_scene_resources.meshes;
   }
 
   // --- Map Accessors (Name Lookups) ---
+  /**********************************************************/
   const std::unordered_map<std::string, MaterialID>& materialMap() const
+  /**********************************************************/
   {
     return m_materialMap;
   }
+  /**********************************************************/
   const std::unordered_map<std::string, InstanceID>& instanceMap() const
+  /**********************************************************/
   {
     return m_instanceMap;
   }
+  /**********************************************************/
   const std::unordered_map<std::string, MeshID>& meshMap() const
+  /**********************************************************/
   {
     return m_meshMap;
   }
+  /**********************************************************/
   const std::unordered_map<std::string, TextureID>& textureMap() const
+  /**********************************************************/
   {
     return m_textureMap;
   }
+  /**********************************************************/
   const std::unordered_map<std::string, core::Image>& textureImageMap() const
+  /**********************************************************/
   {
     return m_textureImageMap;
   }
@@ -196,6 +236,7 @@ private:
   LightManager m_lights;
   bool m_dirty = false;
   bool m_rebuild = false;
+  uint64_t m_contentRevision = 0;
 
   // Queues
   std::vector<OptimizedPayload> m_pendingOptimizedMesh;
@@ -211,6 +252,16 @@ private:
   std::unordered_map<std::filesystem::path, TextureID> m_fileToTextureMap;
   uint m_pendingMeshes{0};
   core::Image m_envmapImage{};
+  struct GeneratedMesh
+  {
+    uint32_t rawBufferIndex;
+    IDeviceAssets::BufferID bufferId;
+  };
+
+  // Lightmaps
+  std::unordered_map<MeshID, GeneratedMesh> m_lightmapMeshes;
+  std::unordered_map<MeshID, shaderio::MeshPrimitive> m_lightmapSourceMeshes;
+  std::vector<TextureID> m_lightmapTextures;
 };
 
 }  // namespace scene

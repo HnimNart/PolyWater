@@ -4,29 +4,20 @@
 
 #include <fstream>
 #include <iostream>
+#include <limits>
+#include <stdexcept>
 
 #include "core/logger.hpp"
 #include "core/shape/primitives.hpp"
 #include "core/timers.hpp"
 #include "gltf_utils.hpp"
 #include "rhi_definitions.hpp"
+#include "scene/scene.hpp"
 
 namespace
 {
 
-struct TempMesh
-{
-  std::vector<uint32_t> indices;
-  std::vector<uint8_t> vertexData;  // raw interleaved bytes!
-
-  size_t vertexStride = 0;    // Dynamic size of a single vertex
-  size_t positionOffset = 0;  // Where the position starts (usually 0)
-
-  bool hasNormals = false;
-  bool hasUVs = false;
-  bool hasTangents = false;
-  bool hasColors = false;
-};
+using TempMesh = scene::MeshBuildInput;
 
 struct MeshletData
 {
@@ -241,11 +232,15 @@ void packUniversalPayload(scene::OptimizedPayload& payload, const TempMesh& tm,
   if (tm.hasColors)
   {
     prim.triMesh.colorVert = {currentOffset + offset, vCount, stride};
+    offset += sizeof(glm::vec4);
   }
   else
   {
     prim.triMesh.colorVert = {0, 0, 0};
   }
+
+  if (tm.hasLightmapUvs)
+    prim.triMesh.lightmapUvs = {currentOffset + offset, vCount, stride};
 
   alignBuffer();
 
@@ -621,6 +616,33 @@ namespace scene
 {
 
 // --- Public API ---
+
+/**********************************************************/
+OptimizedPayload buildOptimizedPayload(const MeshBuildInput& mesh)
+/**********************************************************/
+{
+  const size_t requiredStride =
+      sizeof(glm::vec3) + (mesh.hasNormals ? sizeof(glm::vec3) : 0) +
+      (mesh.hasUVs ? sizeof(glm::vec2) : 0) +
+      (mesh.hasTangents ? sizeof(glm::vec4) : 0) +
+      (mesh.hasColors ? sizeof(glm::vec4) : 0) +
+      (mesh.hasLightmapUvs ? sizeof(glm::vec2) : 0);
+  if (mesh.vertexStride == 0 || mesh.vertexData.empty() ||
+      mesh.vertexData.size() % mesh.vertexStride != 0 ||
+      mesh.positionOffset != 0 || mesh.vertexStride < requiredStride ||
+      mesh.indices.empty() || mesh.indices.size() % 3 != 0)
+    throw std::invalid_argument("Invalid mesh input");
+  const size_t vertexCount = mesh.vertexData.size() / mesh.vertexStride;
+  for (const auto index : mesh.indices)
+    if (index >= vertexCount)
+      throw std::invalid_argument("Mesh index is out of range");
+  MeshletData meshlets = buildMeshlets(mesh);
+  if (meshlets.meshlets.empty())
+    throw std::runtime_error("Failed to build meshlets");
+  OptimizedPayload result;
+  packUniversalPayload(result, mesh, meshlets);
+  return result;
+}
 
 /**********************************************************/
 OptimizedPayload processAndOptimizeGltf(const std::string& name,

@@ -47,6 +47,20 @@ void VulkanRendererElement::onAttach(app::Application* app)
   m_renderer =
       std::make_unique<vkb::VulkanRenderer>(backend, core::getShaderDirs());
   m_sceneManager.init(m_renderer->deviceResources());
+  m_lightmaps = std::make_unique<scene::LightmapController>(
+      m_sceneManager.sceneResourceManager(),
+      scene::LightmapController::Backend{
+          [this] { return m_renderer->availableLightmapTextures(); },
+          [this] { m_renderer->waitForIdle(); },
+          [this](uint32_t width, uint32_t height,
+                 std::span<const scene::LightmapSurfaceSample> surface,
+                 int samples, int bounces, uint32_t rowOffset,
+                 float maxIrradiance)
+          {
+            return m_renderer->bakeIndirectLightmap(
+                m_sceneManager.sceneResourceManager(), width, height, surface,
+                samples, bounces, 0, rowOffset, maxIrradiance);
+          }});
   loadScene(m_sceneFile);
   if (!m_renderMode.empty())
   {
@@ -58,6 +72,8 @@ void VulkanRendererElement::onAttach(app::Application* app)
 void VulkanRendererElement::onDetach()
 /**********************************************************/
 {
+  if (m_lightmaps)
+    m_lightmaps->reset();
   if (m_renderer)
   {
     m_renderer->deinit();
@@ -69,6 +85,9 @@ void VulkanRendererElement::onDetach()
 void VulkanRendererElement::clear()
 /**********************************************************/
 {
+  if (m_lightmaps)
+    m_lightmaps->reset();
+  m_lightmapEditor.reset();
   m_renderer->clear();
   m_sceneManager.clear();
 }
@@ -162,7 +181,7 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
     std::mt19937 gen(rd());
     std::uniform_real_distribution<float> disScale(0.1f, 1.0f);
 
-    const int numInstances = 20000;
+    const int numInstances = 1000;
     const float goldenAngle = 2.39996323f;
     const float spread = 0.8f;
     const float centerOpenRadius = 5.0f;
@@ -199,7 +218,7 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
            .scale = glm::vec3(disScale(gen) * 0.8f),
            .materialIndex = matId,
            .meshIndex = scene_resources.getMeshIDFromName(baseObject),
-           .hit_group = MaterialType::eVolumetric},
+           .hit_group = MaterialType::eDiffuse},
           name);
     }
   }
@@ -210,6 +229,7 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
     m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
   }
   m_renderer->init(m_sceneManager.sceneResourceManager());
+  m_lightmaps->load(filepath);
   m_sceneFile.clear();
 }
 
@@ -222,18 +242,45 @@ void VulkanRendererElement::onPreRender()
 /**********************************************************/
 {
   processPendingResources();
-
   m_hasChanged |= m_sceneManager.camera()->isDirty();
   if (m_hasChanged)
   {
     m_sceneManager.camera()->setClean();
   }
   m_hasChanged |= m_renderer->update(m_sceneManager.sceneResourceManager());
+  const bool lightmapsChanged = m_lightmaps->update();
+  m_hasChanged |= lightmapsChanged;
+  if (lightmapsChanged &&
+      m_sceneManager.sceneResourceManager().requireRebuild())
+    m_hasChanged |= m_renderer->update(m_sceneManager.sceneResourceManager());
+  int texelGrid = m_lightmapEditor.texelGridActive(*m_lightmaps) ? 1 : 0;
+  if (texelGrid)
+  {
+    try
+    {
+      m_renderer->updateLightmapPreview(*m_lightmaps);
+    }
+    catch (const std::exception& e)
+    {
+      LOGW("Lightmap texel preview failed: %s\n", e.what());
+      m_lightmapEditor.failTexelGrid(e.what());
+      texelGrid = 0;
+    }
+  }
+  if (m_renderer->rasterParams().lightmapTexelGrid != texelGrid)
+  {
+    m_renderer->rasterParams().lightmapTexelGrid = texelGrid;
+    m_hasChanged = true;
+  }
   if (m_hasChanged)
   {
     m_renderer->reset();
   }
   m_sceneManager.onPreRender();
+  if (!m_app->isHeadless())
+    m_lightmapEditor.renderWindow(*m_lightmaps,
+                                  m_sceneManager.sceneResourceManager(),
+                                  *m_renderer->deviceResources());
 }
 
 /**********************************************************/
@@ -318,6 +365,9 @@ void VulkanRendererElement::onUIRender()
         {
           m_hasChanged |= m_renderEditor.render(resourceManager, renderer);
         }
+        m_hasChanged |=
+            m_lightmapEditor.render(*m_lightmaps, renderer->rasterParams(),
+                                    renderer->lightmapPreview().color);
         ImGui::EndTabItem();
       }
       ImGui::EndTabBar();

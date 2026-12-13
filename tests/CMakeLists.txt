@@ -8,6 +8,7 @@ else()
 endif()
 
 include(FetchContent)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/XAtlas.cmake")
 
 FetchContent_Declare(
     googletest
@@ -36,6 +37,8 @@ set(TEST_SOURCES
     test_discrete_pdf.cpp
     test_bimap.cpp
     test_string_utils.cpp
+    test_lightmap_uv.cpp
+    test_lightmap_surface.cpp
 )
 
 if(TESTS_STANDALONE)
@@ -44,6 +47,8 @@ if(TESTS_STANDALONE)
         ${CORE_SRC_DIR}/frustum.cpp
         ${CORE_SRC_DIR}/bounding_box.cpp
         ${CORE_SRC_DIR}/discrete_pdf.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lights/lightmap_uv.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lights/lightmap_surface.cpp
     )
 endif()
 
@@ -75,12 +80,15 @@ if(TESTS_STANDALONE)
             gtest_main
             glm::glm
             fmt::fmt
+            xatlas
     )
 
     target_include_directories(unit_tests
         PRIVATE
             ${CORE_SRC_DIR}
             ${CORE_SRC_DIR}/..
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src
     )
 
     target_compile_definitions(unit_tests
@@ -92,10 +100,15 @@ if(TESTS_STANDALONE)
             PROFILE_APP
     )
 else()
+    target_sources(unit_tests PRIVATE test_lightmap_mesh.cpp
+                                      test_lightmap_invalidation.cpp
+                                      test_lightmap_fingerprint.cpp
+                                      test_lightmap_cache.cpp)
     target_link_libraries(unit_tests
         PRIVATE
             gtest_main
             core_lib
+            scene_lib
             glm
     )
 

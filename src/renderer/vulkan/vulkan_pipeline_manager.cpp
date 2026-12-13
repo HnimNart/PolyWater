@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_lightmap_preview_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_mip_reduction_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_oidn_denoise_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_raster_pass.hpp"
@@ -42,6 +43,8 @@ VulkanPipelineManager::VulkanPipelineManager()
             settings.accel));
         graph->addPass(
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
+        graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(
+            settings.context, settings.assetManager, settings.lightmapPreview));
         graph->addPass(std::make_unique<VulkanToneMapPass>(
             settings.context, RenderOutput::Denoised));
 
@@ -77,6 +80,8 @@ VulkanPipelineManager::VulkanPipelineManager()
             settings.context, settings.hiZTexture));
         graph->addPass(
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
+        graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(
+            settings.context, settings.assetManager, settings.lightmapPreview));
         graph->addPass(std::make_unique<VulkanToneMapPass>(
             settings.context, RenderOutput::Denoised));
 

@@ -1,0 +1,246 @@
+#include "lightmap_fingerprint.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cstring>
+#include <iomanip>
+#include <sstream>
+#include <stdexcept>
+#include <type_traits>
+#include <vector>
+
+#include "../scene_resources.hpp"
+
+namespace scene
+{
+namespace
+{
+class Fingerprint
+{
+public:
+  /**********************************************************/
+  void bytes(const void* data, size_t size)
+  /**********************************************************/
+  {
+    const auto* p = static_cast<const uint8_t*>(data);
+    for (size_t i = 0; i < size; ++i)
+    {
+      a = (a ^ p[i]) * 1099511628211ULL;
+      b = (b ^ (p[i] + 1U)) * 14029467366897019727ULL;
+    }
+  }
+  /**********************************************************/
+  template <typename T> void scalar(T value)
+  /**********************************************************/
+  {
+    static_assert(std::is_integral_v<T> || std::is_enum_v<T>);
+    uint64_t bits = static_cast<uint64_t>(value);
+    for (unsigned i = 0; i < sizeof(T); ++i)
+    {
+      const uint8_t byte = uint8_t(bits >> (i * 8));
+      bytes(&byte, 1);
+    }
+  }
+  /**********************************************************/
+  void real(float value)
+  /**********************************************************/
+  { scalar(std::bit_cast<uint32_t>(value)); }
+  /**********************************************************/
+  void vec(const glm::vec3& v)
+  /**********************************************************/
+  {
+    real(v.x);
+    real(v.y);
+    real(v.z);
+  }
+  /**********************************************************/
+  void vec(const glm::vec4& v)
+  /**********************************************************/
+  {
+    real(v.x);
+    real(v.y);
+    real(v.z);
+    real(v.w);
+  }
+  /**********************************************************/
+  void text(const std::string& value)
+  /**********************************************************/
+  {
+    scalar(uint64_t(value.size()));
+    bytes(value.data(), value.size());
+  }
+  /**********************************************************/
+  void image(const core::Image& value)
+  /**********************************************************/
+  {
+    scalar(value.width);
+    scalar(value.height);
+    scalar(value.components);
+    scalar(value.format);
+    scalar(uint64_t(value.pixels.size()));
+    bytes(value.pixels.data(), value.pixels.size());
+  }
+  /**********************************************************/
+  std::string finish() const
+  /**********************************************************/
+  {
+    std::ostringstream s;
+    s << std::hex << std::setfill('0') << std::setw(16) << a << std::setw(16)
+      << b;
+    return s.str();
+  }
+
+private:
+  uint64_t a = 14695981039346656037ULL;
+  uint64_t b = 7809847782465536322ULL;
+};
+
+/**********************************************************/
+void view(Fingerprint& f, const shaderio::BufferView& v)
+/**********************************************************/
+{
+  f.scalar(v.offset);
+  f.scalar(v.count);
+  f.scalar(v.byteStride);
+}
+
+/**********************************************************/
+template <typename Map> void names(Fingerprint& f, const Map& map)
+/**********************************************************/
+{
+  std::vector<std::pair<std::string, uint32_t>> entries(map.begin(), map.end());
+  std::sort(entries.begin(), entries.end());
+  f.scalar(uint64_t(entries.size()));
+  for (const auto& [name, id] : entries)
+  {
+    f.text(name);
+    f.scalar(id);
+  }
+}
+
+/**********************************************************/
+void sourceMeshes(Fingerprint& f, const SceneResourcesManager& resources)
+/**********************************************************/
+{
+  const auto& scene = resources.data();
+  f.scalar(uint64_t(scene.meshes.size()));
+  for (uint32_t i = 0; i < scene.meshes.size(); ++i)
+  {
+    const auto& mesh = resources.lightmapSourceMesh(i);
+    if (mesh.rawBufferIndex >= scene.meshData.size())
+      throw std::runtime_error("Lightmap fingerprint: missing mesh data");
+    f.scalar(mesh.indexType);
+    view(f, mesh.triMesh.indices);
+    view(f, mesh.triMesh.positions);
+    view(f, mesh.triMesh.normals);
+    view(f, mesh.triMesh.texCoords);
+    view(f, mesh.triMesh.tangents);
+    view(f, mesh.triMesh.colorVert);
+    const auto& data = scene.meshData[mesh.rawBufferIndex];
+    f.scalar(uint64_t(data.size()));
+    f.bytes(data.data(), data.size());
+  }
+}
+}  // namespace
+
+/**********************************************************/
+std::string lightmapUvFingerprint(const SceneResourcesManager& resources)
+/**********************************************************/
+{
+  Fingerprint f;
+  f.text("PolyWater lightmap UVs v1");
+  sourceMeshes(f, resources);
+  const auto& instances = resources.data().instances;
+  f.scalar(uint64_t(instances.size()));
+  for (const auto& instance : instances)
+  {
+    f.scalar(instance.meshIndex);
+    f.scalar(instance.hit_group);
+  }
+  return f.finish();
+}
+
+/**********************************************************/
+std::string lightmapFingerprint(const SceneResourcesManager& resources)
+/**********************************************************/
+{
+  Fingerprint f;
+  f.text("PolyWater lightmap scene v1");
+  const auto& scene = resources.data();
+  names(f, resources.meshMap());
+  names(f, resources.instanceMap());
+  names(f, resources.materialMap());
+  names(f, resources.textureMap());
+  sourceMeshes(f, resources);
+  f.scalar(uint64_t(scene.instances.size()));
+  for (const auto& i : scene.instances)
+  {
+    f.scalar(i.meshIndex);
+    f.scalar(i.materialIndex);
+    f.scalar(i.hit_group);
+    for (int col = 0; col < 4; ++col)
+      f.vec(i.transform[col]);
+  }
+  f.scalar(uint64_t(scene.materials.size()));
+  for (const auto& m : scene.materials)
+  {
+    f.vec(m.baseColorFactor);
+    f.vec(m.ior);
+    f.vec(m.asymmetry);
+    f.vec(m.emission);
+    f.real(m.metallicFactor);
+    f.real(m.roughnessFactor);
+    f.vec(m.sigma_t);
+    f.scalar(m.baseColorTextureIndex);
+  }
+  std::vector<std::string> textureNames;
+  for (const auto& [name, image] : resources.textureImageMap())
+    textureNames.push_back(name);
+  std::sort(textureNames.begin(), textureNames.end());
+  f.scalar(uint64_t(textureNames.size()));
+  for (const auto& name : textureNames)
+  {
+    f.text(name);
+    f.image(resources.textureImageMap().at(name));
+  }
+  const auto& info = scene.sceneInfo;
+  f.scalar(info.useSky);
+  f.scalar(info.useEnv);
+  f.vec(info.backgroundColor);
+  if (info.numLights < 0 || info.numLights > MAX_LIGHTS)
+    throw std::runtime_error("Lightmap fingerprint: invalid light count");
+  f.scalar(info.numLights);
+  for (int i = 0; i < info.numLights; ++i)
+  {
+    const auto& l = info.punctualLights[i];
+    f.vec(l.position);
+    f.real(l.intensity);
+    f.vec(l.direction);
+    f.scalar(l.type);
+    f.vec(l.color);
+    f.real(l.coneAngle);
+  }
+  const auto& sky = info.skySimpleParam;
+  f.vec(sky.sunDirection);
+  f.real(sky.angularSizeOfLight);
+  f.vec(sky.sunColor);
+  f.real(sky.glowSize);
+  f.vec(sky.skyColor);
+  f.real(sky.glowIntensity);
+  f.vec(sky.horizonColor);
+  f.real(sky.horizonSize);
+  f.vec(sky.groundColor);
+  f.real(sky.glowSharpness);
+  f.vec(sky.directionUp);
+  f.real(sky.sunIntensity);
+  f.vec(sky.lightRadiance);
+  f.real(sky.brightness);
+  if (info.useEnv)
+  {
+    f.real(info.envmapLight.rotationAzimuthDegree);
+    f.real(info.envmapLight.scale);
+    f.image(resources.getEnvmap());
+  }
+  return f.finish();
+}
+}  // namespace scene

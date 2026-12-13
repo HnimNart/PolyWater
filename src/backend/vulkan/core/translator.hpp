@@ -29,7 +29,8 @@ inline VulkanStateInfo toVulkan(ResourceState state)
 
     case ResourceState::RenderTarget:
       return {VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-              VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT};
+              VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT |
+                  VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT};
 
     case ResourceState::DepthRead:
       return {VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL,

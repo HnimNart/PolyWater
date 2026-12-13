@@ -76,6 +76,8 @@ float3x3 safe_transpose(float3x3 m)
 
       output.worldNormal = normalize(mul(normal, normalMatrix));
       output.worldTexCoord = texCoord;
+      output.lightmapTexCoord = getAttribute<float2>(
+          meshIo.buffer, meshIo.triMesh.lightmapUvs, globalVertexIndex);
 
       outVertices[threadId] = output;
     }

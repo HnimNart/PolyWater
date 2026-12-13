@@ -28,6 +28,7 @@ Parts of this framework were written with help from AI.
 - Area lights with triangle-mesh emitters and CDF-based importance sampling
 - Environment map (HDR) with 2D CDF importance sampling
 - Procedural sky with configurable sun direction, color, and intensity
+- Baked indirect lightmaps for diffuse and glTF PBR receivers, with optional chart-aware denoising
 
 **Post-Processing**
 - HDR tonemapping compute pipeline

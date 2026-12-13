@@ -5,9 +5,12 @@
 #include "renderer/interfaces/render_graph_interface.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
 #include "renderer/vulkan/passes/vulkan_ray_trace_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_lightmap_preview_pass.hpp"
 #include "scene/scene_manager.hpp"
+#include "scene/lights/lightmap_controller.hpp"
 #include "vulkan_acceleration_structures.hpp"
 #include "vulkan_pipeline_manager.hpp"
+#include "scene/lights/lightmap_surface.hpp"
 
 #ifdef PROFILE_APP
 #include "nvvk/profiler_vk.hpp"
@@ -23,6 +26,7 @@ namespace vkb
 
 class VulkanBackend;
 class VulkanFrameSynchronizationManager;
+class VulkanLightmapBaker;
 class VulkanToneMapPass;
 
 class VulkanRenderer final : public IRenderer
@@ -31,7 +35,7 @@ public:
   explicit VulkanRenderer(
       VulkanBackend* backend,
       const std::vector<std::filesystem::path>& shaderPaths);
-  ~VulkanRenderer() override = default;
+  ~VulkanRenderer() override;
 
   // Delete copy/move
   VulkanRenderer(const VulkanRenderer&) = delete;
@@ -47,6 +51,15 @@ public:
   void clear();
   void reload() override;
   bool update(const scene::SceneResourcesManager& scene) override;
+  std::vector<glm::vec4> bakeIndirectLightmap(
+      const scene::SceneResourcesManager& scene, uint32_t width,
+      uint32_t height, std::span<const scene::LightmapSurfaceSample> surface,
+      int samples, int bounces, uint32_t padding, uint32_t rowOffset,
+      float maxIrradiance);
+  void waitForIdle();
+  size_t availableLightmapTextures() const;
+  void updateLightmapPreview(const scene::LightmapController& lightmaps);
+  LightmapPreview& lightmapPreview() { return m_lightmapPreview; }
 
   // ---------------------------------------------------------------------------
   // Rendering
@@ -80,6 +93,9 @@ private:
   std::shared_ptr<VulkanSceneAssetManager> m_resources;
   std::unique_ptr<nvvk::GBuffer> m_gBuffers;
   std::unique_ptr<VulkanAccelerationStructures> m_accel{};
+  std::unique_ptr<VulkanLightmapBaker> m_lightmapBaker;
+  LightmapPreview m_lightmapPreview;
+  std::optional<uint64_t> m_lightmapPreviewRevision;
 
   nvvk::Image m_hiZTexture{};
   void initHiZBuffer(VkCommandBuffer cmd, VkExtent2D size);

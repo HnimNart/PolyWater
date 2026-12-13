@@ -50,12 +50,7 @@ void VulkanSceneAssetManager::clear()
 {
   clearSceneBuffers();
   for (auto& [id, texture] : m_textures)
-  {
-    if (texture.image != VK_NULL_HANDLE)
-    {
-      m_context_manager->getAllocator().destroyImage(texture);
-    }
-  }
+    destroyTextureImage(texture);
   for (auto& data : m_data.bDatas)
   {
     destroyBuffer(data);
@@ -112,12 +107,27 @@ IDeviceAssets::TextureID VulkanSceneAssetManager::reserveTextureSlot()
   }
   else
   {
+    if (m_nextTextureId >= MAX_SCENE_TEXTURES)
+      throw std::runtime_error("Scene texture capacity exhausted");
     textureId = m_nextTextureId++;
   }
   // Ensure the slot exists in the map so addTexture can find it
   m_textures[textureId] = nvvk::Image{};
   assert(textureId < MAX_SCENE_TEXTURES);
   return textureId;
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::destroyTextureImage(nvvk::Image& image)
+/**********************************************************/
+{
+  if (image.cachedDesriptor != VK_NULL_HANDLE)
+    ImGui_ImplVulkan_RemoveTexture(image.cachedDesriptor);
+  if (image.descriptor.sampler != VK_NULL_HANDLE)
+    m_samplerPool.releaseSampler(image.descriptor.sampler);
+  if (image.image != VK_NULL_HANDLE)
+    m_context_manager->getAllocator().destroyImage(image);
+  image = {};
 }
 
 /**********************************************************/
@@ -130,10 +140,7 @@ bool VulkanSceneAssetManager::destroyTexture(TextureID id)
     return false;
   }
   m_context_manager->waitForDeviceIdle();
-  if (it->second.image != VK_NULL_HANDLE)
-  {
-    m_context_manager->getAllocator().destroyImage(it->second);
-  }
+  destroyTextureImage(it->second);
   m_textures.erase(it);
   m_freeTextureIndices.push_back(id);
   return true;
@@ -165,13 +172,13 @@ bool VulkanSceneAssetManager::registerTexture(const core::Image& image,
          "for new "
          "texture\n",
          textureId);
-    m_context_manager->getAllocator().destroyImage(slot);
+    destroyTextureImage(slot);
   }
 
   nvvk::Image texture =
       createImageFromRaw(image, m_context_manager->getStagingUploader());
   NVVK_DBG_NAME(texture.image);
-  m_samplerPool.acquireSampler(texture.descriptor.sampler);
+  NVVK_CHECK(m_samplerPool.acquireSampler(texture.descriptor.sampler));
 
   m_textures[textureId] = texture;
   return true;
@@ -330,7 +337,7 @@ void VulkanSceneAssetManager::linkMeshToBuffer(MeshID meshId,
     if (it->second != bufferIndex)
     {
       LOGW("linkMeshToBuffer: Mesh %u is already linked to Buffer %u. "
-           "Re-mapping to Buffer %u.",
+           "Re-mapping to Buffer %u.\n",
            meshId, it->second, bufferIndex);
       it->second = bufferIndex;
     }

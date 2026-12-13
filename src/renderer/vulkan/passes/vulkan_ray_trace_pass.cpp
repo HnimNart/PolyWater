@@ -24,9 +24,10 @@ namespace vkb
 VulkanRayTracePass::VulkanRayTracePass(VulkanContextManager* contextManager,
                                        const nvvk::DescriptorPack& descPack,
                                        ShaderManager* shaderManager,
-                                       VulkanAccelerationStructures* accel) :
+                                       VulkanAccelerationStructures* accel,
+                                       bool lightmapBake) :
     m_context_manager(contextManager), m_sharedDescPack(descPack),
-    m_accel(accel)
+    m_accel(accel), m_lightmapBake(lightmapBake)
 /**********************************************************/
 {
   m_shaderManager = shaderManager;
@@ -145,8 +146,11 @@ void VulkanRayTracePass::createPipelineSBT()
   std::vector<VkPipelineShaderStageCreateInfo> stages;
   std::vector<VkRayTracingShaderGroupCreateInfoKHR> shader_groups;
 
-  // --- 1. RAYGEN STAGE (Index 0) ---
-  const RaygenEntry& raygen = m_shaderManager->getRaygen();
+  // --- RAYGEN STAGE (Index 0) ---
+
+  const RaygenEntry& raygen = m_lightmapBake
+                                  ? m_shaderManager->getLightmapBaker()
+                                  : m_shaderManager->getRaygen();
   m_shaderCode.push_back(
       VulkanSlangCompiler::instance().compile(raygen.filename, raygen.spirv));
   stages.push_back(
@@ -307,6 +311,38 @@ void VulkanRayTracePass::execute(IRenderContext& ctx)
 
   NVVK_DBG_SCOPE(cmd);
 
+  recordRays(cmd, vkCtx.pushValues, gBuffers->getSize(),
+             gBuffers->getColorImageView(RenderOutput::Linear),
+             gBuffers->getColorImageView(RenderOutput::AccumLinear),
+             gBuffers->getColorImageView(RenderOutput::Albedo),
+             gBuffers->getColorImageView(RenderOutput::Normal));
+
+#ifdef PROFILE_APP
+  if (_profActive)
+    m_gpuTimer->cmdFrameEndSection(cmd, _profId);
+#endif
+}
+
+/**********************************************************/
+void VulkanRayTracePass::recordLightmapBake(
+    VkCommandBuffer cmd, const shaderio::PushConstant& constants,
+    VkExtent2D size, VkImageView output, VkImageView positions,
+    VkImageView normals, VkImageView geometricNormals)
+/**********************************************************/
+{
+  assert(m_lightmapBake);
+  recordRays(cmd, constants, size, output, geometricNormals, positions,
+             normals);
+}
+
+/**********************************************************/
+void VulkanRayTracePass::recordRays(VkCommandBuffer cmd,
+                                    const shaderio::PushConstant& constants,
+                                    VkExtent2D size, VkImageView output,
+                                    VkImageView accumulation,
+                                    VkImageView albedo, VkImageView normal)
+/**********************************************************/
+{
   // Ray trace pipeline binding
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR, m_pipeline);
 
@@ -325,20 +361,16 @@ void VulkanRayTracePass::execute(IRenderContext& ctx)
   write.append(m_RayTraceDescPack.makeWrite(shaderio::BindRayTrace::eTlas),
                m_accel->tlas());
   write.append(m_RayTraceDescPack.makeWrite(shaderio::BindRayTrace::eOutImage),
-               gBuffers->getColorImageView(RenderOutput::Linear),
-               VK_IMAGE_LAYOUT_GENERAL);
+               output, VK_IMAGE_LAYOUT_GENERAL);
   write.append(
       m_RayTraceDescPack.makeWrite(shaderio::BindRayTrace::eAccumImage),
-      gBuffers->getColorImageView(RenderOutput::AccumLinear),
-      VK_IMAGE_LAYOUT_GENERAL);
+      accumulation, VK_IMAGE_LAYOUT_GENERAL);
   write.append(
       m_RayTraceDescPack.makeWrite(shaderio::BindRayTrace::eAlbedoImage),
-      gBuffers->getColorImageView(RenderOutput::Albedo),
-      VK_IMAGE_LAYOUT_GENERAL);
+      albedo, VK_IMAGE_LAYOUT_GENERAL);
   write.append(
       m_RayTraceDescPack.makeWrite(shaderio::BindRayTrace::eNormalImage),
-      gBuffers->getColorImageView(RenderOutput::Normal),
-      VK_IMAGE_LAYOUT_GENERAL);
+      normal, VK_IMAGE_LAYOUT_GENERAL);
   vkCmdPushDescriptorSetKHR(cmd, VK_PIPELINE_BIND_POINT_RAY_TRACING_KHR,
                             m_pipelineLayout, 1, write.size(), write.data());
 
@@ -348,19 +380,13 @@ void VulkanRayTracePass::execute(IRenderContext& ctx)
                                      .layout = m_pipelineLayout,
                                      .stageFlags = VK_SHADER_STAGE_ALL,
                                      .size = sizeof(shaderio::PushConstant),
-                                     .pValues = &vkCtx.pushValues};
+                                     .pValues = &constants};
   vkCmdPushConstants2(cmd, &pushInfo);
 
   // Ray trace
   const nvvk::SBTGenerator::Regions& regions = m_sbtGenerator.getSBTRegions();
-  const VkExtent2D& size = gBuffers->getSize();
   vkCmdTraceRaysKHR(cmd, &regions.raygen, &regions.miss, &regions.hit,
                     &regions.callable, size.width, size.height, 1);
-
-#ifdef PROFILE_APP
-  if (_profActive)
-    m_gpuTimer->cmdFrameEndSection(cmd, _profId);
-#endif
 }
 
 }  // namespace vkb

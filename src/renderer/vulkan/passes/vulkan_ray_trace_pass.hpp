@@ -39,7 +39,8 @@ public:
   VulkanRayTracePass(VulkanContextManager* contextManager,
                      const nvvk::DescriptorPack& descPack,
                      ShaderManager* materialManager,
-                     VulkanAccelerationStructures* accel);
+                     VulkanAccelerationStructures* accel,
+                     bool lightmapBake = false);
   ~VulkanRayTracePass() = default;
 
   void init() override;
@@ -61,7 +62,12 @@ public:
   // Execution
   // -------------------------------------------------------------------------
   void execute(IRenderContext& ctx) override;
-  std::string_view name() const override { return "RayTrace"; }
+  void recordLightmapBake(VkCommandBuffer cmd,
+                          const shaderio::PushConstant& constants,
+                          VkExtent2D size, VkImageView output,
+                          VkImageView positions, VkImageView normals,
+                          VkImageView geometricNormals);
+  std::string_view name() const override { return "PathTracing"; }
 #ifdef PROFILE_APP
   void setGpuTimer(nvvk::ProfilerGpuTimer* t) { m_gpuTimer = t; }
 #endif
@@ -72,6 +78,9 @@ private:
   // -------------------------------------------------------------------------
   void createShaderBindingTable(
       const VkRayTracingPipelineCreateInfoKHR& rtPipelineInfo);
+  void recordRays(VkCommandBuffer cmd, const shaderio::PushConstant& constants,
+                  VkExtent2D size, VkImageView output, VkImageView accumulation,
+                  VkImageView albedo, VkImageView normal);
 
   // -------------------------------------------------------------------------
   // Member Variables
@@ -95,6 +104,7 @@ private:
 
   ShaderManager* m_shaderManager = nullptr;
   VulkanAccelerationStructures* m_accel{};
+  bool m_lightmapBake = false;
 #ifdef PROFILE_APP
   nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
 #endif

@@ -1,0 +1,513 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstring>
+#include <fstream>
+#include <random>
+#include <thread>
+
+#include "core/path_utils.hpp"
+#include "scene/lights/lightmap_cache.hpp"
+#include "scene/lights/lightmap_controller.hpp"
+#include "scene/scene_resources.hpp"
+#include "scene/lights/lightmap_fingerprint.hpp"
+
+namespace
+{
+
+class TestDeviceAssets final : public IDeviceAssets
+{
+public:
+  void deinit() override {}
+  void beginUploading() override { ++begins; }
+  void endUploading() override
+  {
+    ++ends;
+    if (failNextUploadEnd)
+    {
+      failNextUploadEnd = false;
+      throw std::runtime_error("Simulated upload completion failure");
+    }
+  }
+  TextureID reserveTextureSlot() override { return nextTexture++; }
+  bool addAndUploadTexture(const core::Image&, TextureID&, bool) override
+  {
+    return true;
+  }
+  uint64_t getTextureHandle(TextureID) override { return 0; }
+  bool destroyTexture(TextureID id) override
+  {
+    destroyedTextures.push_back(id);
+    return true;
+  }
+  BufferHandle upload(const std::span<const uint8_t>&) override
+  {
+    return {0x1000, nextBuffer++};
+  }
+  void destroyBuffer(BufferID id) override { destroyedBuffers.push_back(id); }
+  void linkMeshToBuffer(MeshID mesh, BufferID buffer) override
+  {
+    linkedMesh = mesh;
+    linkedBuffer = buffer;
+  }
+  void uploadSceneResoures(const scene::Scene& scene) override
+  {
+    uploadedInstances = scene.instances;
+    ++instanceUpdates;
+  }
+  void update(const std::vector<shaderio::MeshPrimitive>& meshes) override
+  {
+    uploadedMeshes = meshes;
+  }
+  void update(const std::vector<shaderio::Instance>& instances) override
+  {
+    uploadedInstances = instances;
+    ++instanceUpdates;
+    if (failNextInstanceUpdate)
+    {
+      failNextInstanceUpdate = false;
+      throw std::runtime_error("Simulated instance upload failure");
+    }
+  }
+  void update(const std::vector<shaderio::Material>&) override {}
+
+  unsigned begins = 0;
+  unsigned ends = 0;
+  unsigned instanceUpdates = 0;
+  std::vector<shaderio::Instance> uploadedInstances;
+  std::vector<shaderio::MeshPrimitive> uploadedMeshes;
+  std::vector<TextureID> destroyedTextures;
+  std::vector<BufferID> destroyedBuffers;
+  TextureID nextTexture = 1;
+  BufferID nextBuffer = 0;
+  MeshID linkedMesh = 0;
+  BufferID linkedBuffer = 0;
+  bool failNextInstanceUpdate = false;
+  bool failNextUploadEnd = false;
+};
+
+}  // namespace
+
+/**********************************************************/
+TEST(LightmapInvalidation, SceneEditsPreserveLightmapAssignments)
+/**********************************************************/
+{
+  for (int change = 0; change < 5; ++change)
+  {
+    auto device = std::make_shared<TestDeviceAssets>();
+    scene::SceneResourcesManager resources;
+    resources.init(device);
+    resources.data().instances.resize(2);
+    resources.data().instances[0].lightmapTextureIndex = 12;
+    resources.data().instances[1].lightmapTextureIndex = 13;
+
+    switch (change)
+    {
+      case 0:
+        resources.onTextureChange();
+        break;
+      case 1:
+        resources.onLightChange(NoneChanged);
+        break;
+      case 2:
+        resources.onMaterialChange();
+        break;
+      case 3:
+        resources.onInstanceChange();
+        break;
+      case 4:
+        resources.finalizeSceneResources();
+        break;
+    }
+
+    EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 12u);
+    EXPECT_EQ(resources.data().instances[1].lightmapTextureIndex, 13u);
+    if (change >= 3)
+    {
+      ASSERT_EQ(device->instanceUpdates, 1u);
+      ASSERT_EQ(device->uploadedInstances.size(), 2u);
+      EXPECT_EQ(device->uploadedInstances[0].lightmapTextureIndex, 12u);
+      EXPECT_EQ(device->uploadedInstances[1].lightmapTextureIndex, 13u);
+    }
+    else
+      EXPECT_EQ(device->instanceUpdates, 0u);
+    EXPECT_EQ(device->begins, device->ends);
+    EXPECT_TRUE(resources.dirty());
+  }
+}
+
+/**********************************************************/
+TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.data().meshData.push_back({1});
+  resources.data().meshes.resize(1);
+  resources.data().instances.resize(2);
+  resources.data().instances[0].meshIndex = 0;
+  resources.data().instances[1].meshIndex = 0;
+  const auto fingerprint = scene::lightmapFingerprint(resources);
+
+  auto install = [&]()
+  {
+    scene::LightmapMeshUpload mesh{};
+    mesh.meshIndex = 0;
+    mesh.payload.rawBuffer = {4, 5, 6};
+    mesh.payload.primitives.resize(1);
+    mesh.payload.primitives[0].triMesh.lightmapUvs.count = 1;
+    core::Image image{};
+    image.width = image.height = 1;
+    image.format = core::ImageFormat::RGBA32_SFLOAT;
+    image.pixels.resize(4 * sizeof(float));
+    resources.installLightmaps({mesh}, {{0, image}, {1, image}});
+  };
+  install();
+  ASSERT_EQ(resources.data().meshData.size(), 2u);
+  EXPECT_EQ(resources.data().meshes[0].rawBufferIndex, 1u);
+  EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 1u);
+  EXPECT_EQ(resources.data().instances[1].lightmapTextureIndex, 2u);
+  EXPECT_EQ(device->linkedBuffer, 0u);
+  EXPECT_TRUE(resources.requireRebuild());
+  EXPECT_EQ(scene::lightmapFingerprint(resources), fingerprint);
+
+  install();
+  EXPECT_EQ(resources.data().meshData.size(), 2u);
+  EXPECT_EQ(resources.data().meshes[0].rawBufferIndex, 1u);
+  EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 3u);
+  EXPECT_EQ(resources.data().instances[1].lightmapTextureIndex, 4u);
+  EXPECT_EQ(device->linkedBuffer, 1u);
+  EXPECT_EQ(device->destroyedBuffers, std::vector<IDeviceAssets::BufferID>{0});
+  EXPECT_EQ(device->destroyedTextures,
+            (std::vector<IDeviceAssets::TextureID>{1, 2}));
+}
+
+/**********************************************************/
+TEST(LightmapInvalidation, RestoresOriginalMetadataWhenUploadFails)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.data().meshData.push_back({1});
+  resources.data().meshes.resize(1);
+  resources.data().instances.resize(1);
+  resources.data().instances[0].meshIndex = 0;
+  resources.data().instances[0].lightmapTextureIndex = 42;
+  scene::LightmapMeshUpload mesh{};
+  mesh.payload.rawBuffer = {4};
+  mesh.payload.primitives.resize(1);
+  mesh.payload.primitives[0].triMesh.lightmapUvs.count = 1;
+  core::Image image{};
+  image.width = image.height = 1;
+  image.format = core::ImageFormat::RGBA32_SFLOAT;
+  image.pixels.resize(16);
+  device->failNextInstanceUpdate = true;
+  EXPECT_THROW(resources.installLightmaps({mesh}, {{0, image}}),
+               std::runtime_error);
+  ASSERT_EQ(device->uploadedInstances.size(), 1u);
+  EXPECT_EQ(device->uploadedInstances[0].lightmapTextureIndex, 42u);
+  EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 42u);
+  EXPECT_EQ(device->uploadedMeshes[0].triMesh.lightmapUvs.count, 0u);
+  EXPECT_EQ(resources.data().meshData.size(), 1u);
+  EXPECT_EQ(device->begins, device->ends);
+  EXPECT_EQ(device->destroyedTextures,
+            (std::vector<IDeviceAssets::TextureID>{1}));
+  EXPECT_EQ(device->destroyedBuffers,
+            (std::vector<IDeviceAssets::BufferID>{0}));
+}
+
+/**********************************************************/
+TEST(LightmapInvalidation, DoesNotRepeatFailedUploadCompletion)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.data().meshes.resize(1);
+  resources.data().instances.resize(1);
+  scene::LightmapMeshUpload mesh{};
+  mesh.payload.rawBuffer = {4};
+  mesh.payload.primitives.resize(1);
+  mesh.payload.primitives[0].triMesh.lightmapUvs.count = 1;
+  core::Image image{};
+  image.width = image.height = 1;
+  image.format = core::ImageFormat::RGBA32_SFLOAT;
+  image.pixels.resize(16);
+  device->failNextUploadEnd = true;
+
+  EXPECT_THROW(resources.installLightmaps({mesh}, {{0, image}}),
+               std::runtime_error);
+  EXPECT_EQ(device->ends, 1u);
+  EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 0u);
+}
+
+/**********************************************************/
+TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
+/**********************************************************/
+{
+  const std::string name = "polywater-controller-" +
+                           std::to_string(std::random_device{}());
+  const auto modelPath = std::filesystem::temp_directory_path() / (name + ".obj");
+  const auto scenePath = std::filesystem::temp_directory_path() / (name + ".json");
+  uint64_t hash = 14695981039346656037ULL;
+  for (unsigned char c : std::filesystem::absolute(scenePath).lexically_normal().generic_string())
+    hash = (hash ^ c) * 1099511628211ULL;
+  const auto cacheName = fmt::format("{:016x}", hash);
+  const auto lightmapPath =
+      std::filesystem::path(ROOT_DIR) / ".cache/lightmaps" / (cacheName + ".lightmap");
+  const auto uvPath =
+      std::filesystem::path(ROOT_DIR) / ".cache/lightmaps" / (cacheName + ".uvmap");
+  const auto modelCache = core::getCacheDir() / (name + "_obj_p0.meshcache");
+  struct Cleanup
+  {
+    std::vector<std::filesystem::path> paths;
+    /**********************************************************/
+    ~Cleanup()
+    /**********************************************************/
+    {
+      for (const auto& path : paths)
+      {
+        std::error_code error;
+        std::filesystem::remove(path, error);
+      }
+    }
+  } cleanup{{modelPath, lightmapPath, uvPath, modelCache}};
+
+  {
+    std::ofstream model(modelPath);
+    model << "o receiver\nv 0 0 0\nv 1 0 0\nv 0 1 0\n"
+             "vn 0 0 1\nf 1//1 2//1 3//1\n";
+    ASSERT_TRUE(model.good());
+  }
+  auto makeResources = [&]()
+  {
+    auto resources = std::make_unique<scene::SceneResourcesManager>();
+    resources->init(std::make_shared<TestDeviceAssets>());
+    resources->addMaterial(shaderio::Material{}, "default");
+    resources->loadModel(modelPath.string(), name);
+    resources->finalizeSceneResources();
+    return resources;
+  };
+  int bakedTiles = 0;
+  std::vector<float> bakedMaxIrradiance;
+  std::vector<std::pair<uint32_t, uint32_t>> bakedRows;
+  bool invalidTile = true;
+  bool noisyBake = false;
+  scene::LightmapController::Backend backend{
+      [] { return size_t(16); },
+      [] {},
+      [&](uint32_t width, uint32_t height,
+          std::span<const scene::LightmapSurfaceSample> surface,
+          int, int, uint32_t firstRow, float maxIrradiance) {
+        ++bakedTiles;
+        bakedMaxIrradiance.push_back(maxIrradiance);
+        bakedRows.emplace_back(firstRow, height);
+        EXPECT_EQ(surface.size(), size_t(width) * height);
+        if (invalidTile)
+          return std::vector<glm::vec4>{};
+        if (noisyBake)
+        {
+          std::vector<glm::vec4> result(surface.size(), glm::vec4(0));
+          for (size_t i = 0; i < surface.size(); ++i)
+            if (surface[i].covered)
+              result[i] = glm::vec4(((i % width + i / width + firstRow) % 2)
+                                        ? 8.0f : 12.0f, 0, 0, 1);
+          return result;
+        }
+        return std::vector<glm::vec4>(surface.size(), glm::vec4(0.25f));
+      }};
+  auto resources = makeResources();
+  scene::LightmapController controller(*resources, backend);
+  EXPECT_FALSE(controller.settings().denoise);
+  EXPECT_FALSE(controller.bakedUvsCurrent());
+  controller.settings().resolution = 32;
+  controller.settings().samples = 1;
+  controller.settings().maxIrradiance = 6.5f;
+  controller.load(scenePath);
+  controller.requestUvs();
+  controller.update();
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (controller.active() && std::chrono::steady_clock::now() < deadline)
+  {
+    controller.update();
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  ASSERT_FALSE(controller.active());
+  ASSERT_NE(controller.preparedUvs(), nullptr) << controller.status();
+  EXPECT_TRUE(controller.uvsCurrent());
+  EXPECT_TRUE(std::filesystem::exists(uvPath));
+  EXPECT_FALSE(std::filesystem::exists(lightmapPath));
+
+  auto uvOnlyResources = makeResources();
+  scene::LightmapController uvOnly(*uvOnlyResources, backend);
+  uvOnly.load(scenePath);
+  ASSERT_NE(uvOnly.preparedUvs(), nullptr) << uvOnly.status();
+  EXPECT_TRUE(uvOnly.uvsCurrent());
+  EXPECT_EQ(uvOnlyResources->data().instances[0].lightmapTextureIndex, 0u);
+
+  controller.requestBake();
+  controller.update();
+  ASSERT_FALSE(controller.active());
+  EXPECT_NE(controller.status().find("invalid tile size"), std::string::npos);
+  EXPECT_FALSE(std::filesystem::exists(lightmapPath));
+  invalidTile = false;
+
+  controller.settings().rowsPerStep = 0;
+  controller.requestBake();
+  controller.update();
+  ASSERT_FALSE(controller.active());
+  EXPECT_NE(controller.status().find("rows per step"), std::string::npos);
+  EXPECT_FALSE(controller.bakeTiming());
+  controller.settings().rowsPerStep = 8193;
+  controller.requestBake();
+  controller.update();
+  ASSERT_FALSE(controller.active());
+  EXPECT_NE(controller.status().find("rows per step"), std::string::npos);
+
+  controller.settings().rowsPerStep = 1;
+  bakedRows.clear();
+  controller.requestBake();
+  controller.update();
+  ASSERT_TRUE(controller.active());
+  ASSERT_TRUE(controller.bakeTiming());
+  EXPECT_TRUE(controller.bakeTiming()->running);
+  controller.cancel();
+  controller.update();
+  ASSERT_FALSE(controller.active());
+  ASSERT_TRUE(controller.bakeTiming());
+  EXPECT_FALSE(controller.bakeTiming()->running);
+  EXPECT_EQ(controller.status(), "Bake cancelled");
+
+  controller.settings().rowsPerStep = 7;
+  bakedRows.clear();
+  controller.requestBake();
+  controller.update();
+  ASSERT_TRUE(controller.active());
+  controller.settings().rowsPerStep = 1;
+  while (controller.active() && std::chrono::steady_clock::now() < deadline)
+    controller.update();
+  ASSERT_FALSE(controller.active());
+  ASSERT_TRUE(controller.bakeTiming());
+  EXPECT_FALSE(controller.bakeTiming()->running);
+  EXPECT_EQ(controller.bakeTiming()->steps, bakedRows.size());
+  EXPECT_GE(controller.bakeTiming()->elapsedSeconds, 0.0);
+  EXPECT_GE(controller.bakeTiming()->backendSeconds, 0.0);
+  ASSERT_GT(bakedRows.size(), 1u);
+  for (const auto& [firstRow, height] : bakedRows)
+  {
+    EXPECT_EQ(firstRow % 7, 0u);
+    EXPECT_GE(height, 1u);
+    EXPECT_LE(height, 7u);
+  }
+  controller.settings().rowsPerStep = 32;
+  EXPECT_GT(bakedTiles, 0);
+  ASSERT_FALSE(bakedMaxIrradiance.empty());
+  EXPECT_TRUE(std::all_of(bakedMaxIrradiance.begin(), bakedMaxIrradiance.end(),
+                          [](float value) { return value == 6.5f; }));
+  EXPECT_TRUE(std::filesystem::exists(lightmapPath)) << controller.status();
+  EXPECT_GT(resources->data().instances[0].lightmapTextureIndex, 0u);
+  EXPECT_FALSE(controller.bakeStale());
+  EXPECT_TRUE(controller.bakedUvsCurrent());
+
+  auto reloaded = makeResources();
+  scene::LightmapController restored(*reloaded, backend);
+  restored.load(scenePath);
+  ASSERT_NE(restored.preparedUvs(), nullptr) << restored.status();
+  EXPECT_TRUE(restored.uvsCurrent());
+  EXPECT_TRUE(restored.bakedUvsCurrent());
+  EXPECT_FLOAT_EQ(restored.settings().maxIrradiance, 6.5f);
+  EXPECT_GT(reloaded->data().instances[0].lightmapTextureIndex, 0u);
+
+  const auto bakedTexture = resources->data().instances[0].lightmapTextureIndex;
+  resources->onLightChange(NoneChanged);
+  EXPECT_TRUE(controller.bakeStale());
+  controller.update();
+  EXPECT_EQ(resources->data().instances[0].lightmapTextureIndex, bakedTexture);
+  EXPECT_TRUE(controller.bakeStale());
+
+  invalidTile = true;
+  controller.requestBake();
+  controller.update();
+  ASSERT_FALSE(controller.active());
+  EXPECT_TRUE(controller.bakeStale());
+  EXPECT_EQ(resources->data().instances[0].lightmapTextureIndex, bakedTexture);
+
+  invalidTile = false;
+  noisyBake = true;
+  controller.settings().denoise = true;
+  controller.settings().denoiseStrength = 1.0f;
+  const auto instance = resources->data().instances[0];
+  const auto& mesh = controller.preparedUvs()->meshes.at(instance.meshIndex);
+  const auto surface = scene::generateLightmapSurface(
+      mesh.uv, mesh.geometry.positions, mesh.geometry.normals, instance.transform);
+  std::vector<glm::vec4> expected(surface.samples.size(), glm::vec4(0));
+  for (size_t i = 0; i < expected.size(); ++i)
+    if (surface.samples[i].covered)
+      expected[i] = glm::vec4(((i % mesh.uv.width + i / mesh.uv.width) % 2)
+                                  ? 8.0f : 12.0f, 0, 0, 1);
+  const auto unfiltered = expected;
+  scene::denoiseLightmap(mesh.uv.width, mesh.uv.height, surface.samples,
+                         expected, 1.0f);
+  EXPECT_NE(expected, unfiltered);
+  scene::dilateLightmap(mesh.uv.width, mesh.uv.height, surface.samples,
+                        expected, controller.preparedUvs()->padding);
+  controller.requestBake();
+  controller.update();
+  const auto rebakeDeadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (controller.active() && std::chrono::steady_clock::now() < rebakeDeadline)
+    controller.update();
+  ASSERT_FALSE(controller.active());
+  EXPECT_FALSE(controller.bakeStale());
+  EXPECT_NE(resources->data().instances[0].lightmapTextureIndex, bakedTexture);
+  const auto cache = scene::loadLightmapCache(
+      lightmapPath, scene::lightmapFingerprint(*resources));
+  ASSERT_TRUE(cache);
+  ASSERT_EQ(cache->instances.size(), 1u);
+  ASSERT_EQ(cache->instances[0].image.pixels.size(),
+            expected.size() * sizeof(glm::vec4));
+  std::vector<glm::vec4> actual(expected.size());
+  std::memcpy(actual.data(), cache->instances[0].image.pixels.data(),
+              cache->instances[0].image.pixels.size());
+  EXPECT_EQ(actual, expected);
+
+  auto alteredUvs = scene::loadLightmapUvCache(
+      uvPath, scene::lightmapUvFingerprint(*resources));
+  ASSERT_TRUE(alteredUvs);
+  ASSERT_FALSE(alteredUvs->meshes.empty());
+  ASSERT_FALSE(alteredUvs->meshes[0].uv.vertices.empty());
+  auto& coordinate = alteredUvs->meshes[0].uv.vertices[0].uv.x;
+  coordinate += coordinate < 0.5f ? 0.001f : -0.001f;
+  scene::saveLightmapUvCache(uvPath, *alteredUvs);
+  auto alteredResources = makeResources();
+  scene::LightmapController altered(*alteredResources, backend);
+  altered.load(scenePath);
+  ASSERT_NE(altered.preparedUvs(), nullptr);
+  EXPECT_EQ(altered.preparedUvs()->resolution, cache->resolution);
+  EXPECT_FALSE(altered.bakedUvsCurrent());
+
+  controller.settings().resolution = 64;
+  controller.requestUvs();
+  controller.update();
+  const auto uvDeadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(10);
+  while (controller.active() && std::chrono::steady_clock::now() < uvDeadline)
+  {
+    controller.update();
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  ASSERT_FALSE(controller.active());
+  ASSERT_EQ(controller.preparedUvs()->resolution, 64) << controller.status();
+  EXPECT_FALSE(controller.bakedUvsCurrent());
+
+  auto mismatchedResources = makeResources();
+  scene::LightmapController mismatched(*mismatchedResources, backend);
+  mismatched.load(scenePath);
+  ASSERT_NE(mismatched.preparedUvs(), nullptr);
+  EXPECT_EQ(mismatched.preparedUvs()->resolution, 64);
+  EXPECT_TRUE(mismatched.uvsCurrent());
+  EXPECT_FALSE(mismatched.bakedUvsCurrent());
+}

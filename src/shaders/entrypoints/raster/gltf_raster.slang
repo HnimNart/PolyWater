@@ -36,6 +36,8 @@ struct VSin {
   output.worldPos = pos.xyz;
   output.worldNormal = normalize(mul(normal, float3x3(pushConst.normalMatrix)));
   output.worldTexCoord = texCoord;
+  output.lightmapTexCoord = getAttribute<float2>(
+      meshIo.buffer, meshIo.triMesh.lightmapUvs, vertexIndex);
 
   return output;
 }

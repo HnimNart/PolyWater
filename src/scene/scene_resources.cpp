@@ -14,6 +14,8 @@
 #include <core/string_utils.hpp>
 #include <glm/gtx/string_cast.hpp>
 
+#include <exception>
+
 #include "core/path_utils.hpp"
 #include "models/gltf_utils.hpp"
 #include "models/obj_utils.hpp"
@@ -447,6 +449,7 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
 void SceneResourcesManager::finalizeSceneResources()
 /**********************************************************/
 {
+  ++m_contentRevision;
   // Start the upload
   m_device_resources->beginUploading();
 
@@ -510,6 +513,7 @@ void SceneResourcesManager::uploadLights(LightChangedBitMask mask)
 void SceneResourcesManager::clear()
 /**********************************************************/
 {
+  ++m_contentRevision;
   // Reset the core data structures
   m_scene_resources = Scene{};  // This handles instances, materials, etc.
 
@@ -520,6 +524,9 @@ void SceneResourcesManager::clear()
   m_instanceMap.clear();
   m_fileToTextureMap.clear();
   m_textureImageMap.clear();
+  m_lightmapMeshes.clear();
+  m_lightmapSourceMeshes.clear();
+  m_lightmapTextures.clear();
 
   // Reset pending task counters and queues
   m_pendingMeshes = 0;
@@ -565,6 +572,7 @@ void SceneResourcesManager::updateSceneInfo(const CameraPtr& camera)
 void SceneResourcesManager::onTextureChange()
 /**********************************************************/
 {
+  ++m_contentRevision;
   m_device_resources->beginUploading();
   uploadPendingTextures(true);
   m_device_resources->endUploading();
@@ -575,6 +583,7 @@ void SceneResourcesManager::onTextureChange()
 void SceneResourcesManager::onLightChange(LightChangedBitMask mask)
 /**********************************************************/
 {
+  ++m_contentRevision;
   m_device_resources->beginUploading();
   uploadLights(mask);
   m_device_resources->endUploading();
@@ -585,6 +594,7 @@ void SceneResourcesManager::onLightChange(LightChangedBitMask mask)
 void SceneResourcesManager::onMaterialChange()
 /**********************************************************/
 {
+  ++m_contentRevision;
   m_device_resources->beginUploading();
   m_device_resources->update(m_scene_resources.materials);
   uploadLights(LightChangedBitMask::AreaLightChanged);
@@ -596,6 +606,7 @@ void SceneResourcesManager::onMaterialChange()
 void SceneResourcesManager::onInstanceChange()
 /**********************************************************/
 {
+  ++m_contentRevision;
   m_device_resources->beginUploading();
   m_device_resources->update(m_scene_resources.instances);
   uploadLights(LightChangedBitMask::AreaLightChanged);
