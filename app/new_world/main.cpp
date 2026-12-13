@@ -43,15 +43,23 @@ int main(int argc, char** argv)
   // =========================================================================
   app::ApplicationCreateInfo appInfo{};
   appInfo.name = "New World";
+  int frames = 100;
 
   app::cli::ParameterParser cli(core::getExecutablePath().stem().string());
   app::cli::ParameterRegistry reg;
   reg.add({"headless", "Run in headless mode"}, &appInfo.headless, true);
   reg.add({"scene", "Scene file"}, &appInfo.sceneFile);
-  reg.add({"mode", "Render mode (Raster, Meshlet, Raytrace)"},
+  reg.add({"mode", "Render mode (Raster, Meshlet, PathTracing)"},
           &appInfo.renderMode);
+  reg.add({"frames", "Number of headless rendering frames"}, &frames);
   cli.add(reg);
   cli.parse(argc, argv);
+  if (frames < 1)
+  {
+    std::cerr << "Invalid frame count\n";
+    return 1;
+  }
+  appInfo.headlessFrameCount = uint32_t(frames);
 
   // =========================================================================
   // Core System Initialization

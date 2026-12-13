@@ -44,7 +44,9 @@ public:
   /** @brief Returns a human-readable name used in profiler section labels.
    *  Defaults to the demangled class name (e.g. "VulkanBackend").
    *  Override to provide a custom label. */
+  /**********************************************************/
   virtual std::string getName() const
+  /**********************************************************/
   {
     const char* mangled = typeid(*this).name();
 #if defined(__GNUC__) || defined(__clang__)
@@ -78,7 +80,9 @@ public:
 
   /** @brief NVI wrapper: stores the timeline, caches section names, then
    *  calls doInitProfiler() for backend-specific GPU timer setup. */
+  /**********************************************************/
   void initProfiler(core::ProfilerTimeline* timeline)
+  /**********************************************************/
   {
 #ifdef PROFILE_APP
     m_profileTimeline = timeline;
@@ -105,7 +109,9 @@ public:
 
   /** @brief Begin a new frame. Returns nullptr if the frame should be
    *  skipped (e.g. window minimized). */
+  /**********************************************************/
   IRenderContext* beginFrame()
+  /**********************************************************/
   {
 #ifdef PROFILE_APP
     if (m_profileTimeline)
@@ -119,8 +125,10 @@ public:
   }
 
   /** @brief Render the frame by dispatching to all registered elements. */
+  /**********************************************************/
   void renderFrame(const std::vector<app::IAppElementPtr>& elements,
                    IRenderContext const& ctx)
+  /**********************************************************/
   {
 #ifdef PROFILE_APP
     if (m_profileTimeline)
@@ -135,7 +143,9 @@ public:
   }
 
   /** @brief Complete the frame (submit GPU work). */
+  /**********************************************************/
   void endFrame(IRenderContext const& ctx)
+  /**********************************************************/
   {
 #ifdef PROFILE_APP
     if (m_profileTimeline)
@@ -150,7 +160,9 @@ public:
   }
 
   /** @brief Present the completed frame (do not call for headless backends). */
+  /**********************************************************/
   void present()
+  /**********************************************************/
   {
 #ifdef PROFILE_APP
     if (m_profileTimeline)
@@ -165,7 +177,9 @@ public:
   }
 
   /** @brief Advance to the next frame slot. */
+  /**********************************************************/
   void advance()
+  /**********************************************************/
   {
 #ifdef PROFILE_APP
     if (m_profileTimeline)
@@ -182,38 +196,62 @@ public:
   //----------------------------------------------------------
   // Runtime control
   //----------------------------------------------------------
-  virtual void setVsync(bool enabled) { m_vsyncWanted = enabled; };
-  virtual bool isVsync() const { return m_vsync; };
+  /**********************************************************/
+  virtual void setVsync(bool enabled)
+  /**********************************************************/
+  { m_vsyncWanted = enabled; };
+  /**********************************************************/
+  virtual bool isVsync() const
+  /**********************************************************/
+  { return m_vsync; };
 
   //----------------------------------------------------------
   // Window / output surface control
   //----------------------------------------------------------
+  /**********************************************************/
   void onResize(const WindowSize& size)
+  /**********************************************************/
   {
     // Notify the GUI system so it can rescale fonts / layout as needed.
-    float xscale, yscale;
-    glfwGetWindowContentScale(m_windowHandle, &xscale, &yscale);
-    if (m_gui)
-      m_gui->onDpiScaleChanged(xscale / m_dpiScale);
-    m_dpiScale = xscale;
+    if (m_windowHandle)
+    {
+      float xscale, yscale;
+      glfwGetWindowContentScale(m_windowHandle, &xscale, &yscale);
+      if (m_gui)
+        m_gui->onDpiScaleChanged(xscale / m_dpiScale);
+      m_dpiScale = xscale;
+    }
     m_viewportSize = size;
   }
 
-  const WindowSize& getViewportSize() const { return m_viewportSize; }
+  /**********************************************************/
+  const WindowSize& getViewportSize() const
+  /**********************************************************/
+  { return m_viewportSize; }
+  /**********************************************************/
   virtual void setWindow(GLFWwindow* windowHandle)
+  /**********************************************************/
   {
     m_windowHandle = windowHandle;
   }
+  /**********************************************************/
   void setWindowSize(const WindowSize& windowSize)
+  /**********************************************************/
   {
     m_windowSize = windowSize;
   };
-  const WindowSize& getWindowSize() const { return m_windowSize; }
+  /**********************************************************/
+  const WindowSize& getWindowSize() const
+  /**********************************************************/
+  { return m_windowSize; }
 
   //----------------------------------------------------------
   // Utilities
   //----------------------------------------------------------
-  virtual void freeResourcesQueue() {};
+  /**********************************************************/
+  virtual void freeResourcesQueue()
+  /**********************************************************/
+  {};
 
 protected:
   //  Window stuff
@@ -252,7 +290,10 @@ private:
   // -------------------------------------------------------------------------
 
   /** @brief Backend-specific profiler/GPU timer initialization. */
-  virtual void doInitProfiler(core::ProfilerTimeline* /*timeline*/) {}
+  /**********************************************************/
+  virtual void doInitProfiler(core::ProfilerTimeline* /*timeline*/)
+  /**********************************************************/
+  {}
 
   /** @brief Begin a new frame; returns nullptr to skip the frame. */
   virtual IRenderContext* doBeginFrame() = 0;

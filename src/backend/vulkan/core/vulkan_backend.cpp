@@ -279,7 +279,6 @@ VulkanFrameSynchronizationManager* VulkanBackend::getFrameSyncManager() const
 VulkanSwapchainRenderManager* VulkanBackend::getSwapchainManager() const
 /**********************************************************/
 {
-  assert(m_swapchainManager != nullptr);
   return m_swapchainManager.get();
 }
 
