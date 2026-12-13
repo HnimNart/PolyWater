@@ -54,7 +54,7 @@ public:
 
   /**
    * @brief Factory method to create a fully configured RenderGraph
-   * @param mode The string identifier (e.g., "Raster", "Meshlet", "Raytrace")
+   * @param mode The string identifier (e.g., "Raster", "Meshlet", "PathTracing")
    */
   std::unique_ptr<RenderGraph> buildGraph(const BuildConfig& settings,
                                           const std::string& mode) const;

@@ -89,15 +89,15 @@ VulkanPipelineManager::VulkanPipelineManager()
       });
 
   registerPipeline(
-      "Raytrace",
+      "PathTracing",
       [](const BuildConfig& settings)
       {
 
 #ifdef PROFILE_APP
         auto graph =
-            std::make_unique<RenderGraph>("Raytrace", settings.gpuTimer);
+            std::make_unique<RenderGraph>("PathTracing", settings.gpuTimer);
 #else
-        auto graph = std::make_unique<RenderGraph>("Raytrace");
+        auto graph = std::make_unique<RenderGraph>("PathTracing");
 #endif
         auto& descriptorPack = settings.assetManager->getDesriptorPack();
 

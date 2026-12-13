@@ -49,7 +49,11 @@ Parts of this framework were written with help from AI.
 **Render Pipelines** (switchable at runtime)
 - **Raster** — forward rasterisation pass with glTF PBR shading and bindless textures, sky compute pass, HDR tonemapping
 - **Meshlet** — task + mesh shader pipeline with per-meshlet culling, hierarchical-Z (Hi-Z) occlusion buffer built via mip-reduction compute pass, sky pass, HDR tonemapping
-- **Raytrace** — full path-tracing pipeline (see below), HDR tonemapping, optional OIDN denoise pass
+- **PathTracing** — full path-tracing pipeline (see below), HDR tonemapping, optional OIDN denoise pass. 
+
+
+**Global illumination**
+- Bake lightmaps for diffuse GI for raster pipelines
 
 **Path Tracing**
 - Hardware-accelerated ray tracing via `VK_KHR_ray_tracing_pipeline`
@@ -75,6 +79,7 @@ Parts of this framework were written with help from AI.
 - GPU profiling via `nvvk::ProfilerGpuTimer` (optional, compiled with `PROFILE_APP`)
 
 ---
+
 
 ## Project Structure
 
@@ -252,3 +257,7 @@ make help
 - [ ] Check if this works on windows
 - [x] Add back profiling for vulkan backend
 - [ ] Add collision detector
+- [ ] Add two-pass HI-Z occlusion
+- [ ] Add Surface Cache GI like GI
+- [ ] Add reflection propes
+- [ ] Add wavefront path-tracing

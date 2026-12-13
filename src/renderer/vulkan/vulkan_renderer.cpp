@@ -49,7 +49,7 @@ void VulkanRenderer::init(const scene::SceneResourcesManager& /*scene*/)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
-  buildGraph("Raytrace");
+  buildGraph("PathTracing");
 }
 
 /**********************************************************/

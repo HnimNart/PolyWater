@@ -9,19 +9,23 @@
 #include "app/elements/geometry_picker.hpp"
 #include "app/widgets/instance_editor.hpp"
 #include "app/widgets/light_editor.hpp"
+#include "app/widgets/lightmap_editor.hpp"
 #include "app/widgets/material_editor.hpp"
 #include "app/widgets/meshes_editor.hpp"
 #include "app/widgets/render_editor.hpp"
 #include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
+#include "scene/lights/lightmap_controller.hpp"
 #include "scene/scene_manager.hpp"
 
 class VulkanRendererElement : public app::IAppElement
 {
 public:
+  /**********************************************************/
   VulkanRendererElement(std::string sceneFile,
-                        std::string renderMode = "Raytrace") :
+                        std::string renderMode = "PathTracing") :
       m_sceneFile(std::move(sceneFile)), m_renderMode(std::move(renderMode))
+  /**********************************************************/
   {
   }
   ~VulkanRendererElement() override = default;
@@ -62,7 +66,9 @@ public:
 
   //
 
+  /**********************************************************/
   void setGeometryPicker(std::shared_ptr<app::GeometryPickerElement> picker)
+  /**********************************************************/
   {
     m_geometryPicker = std::move(picker);
     if (m_geometryPicker && !m_sceneManager.gltfResources().instances.empty())
@@ -102,11 +108,13 @@ private:
   app::InstanceEditor m_instanceEditor;
   app::MeshEditor m_meshEditor;
   app::TextureEditor m_textureEditor;
+  app::LightmapEditor m_lightmapEditor;
 
   std::string m_sceneFile{};
-  std::string m_renderMode{"Raytrace"};
+  std::string m_renderMode{"PathTracing"};
   std::string m_modelFileToLoad{};
   std::string m_envFileToLoad{};
+  std::unique_ptr<scene::LightmapController> m_lightmaps;
 
   struct PendingTexture
   {
