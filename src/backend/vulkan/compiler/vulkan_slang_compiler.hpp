@@ -78,7 +78,8 @@ public:
   // Compile a file or source
   bool compileFile(const std::filesystem::path& filename);
   bool loadFromSourceString(const std::string& moduleName,
-                            const std::string& slangSource);
+                            const std::string& slangSource,
+                            const std::string& sourcePath = {});
 
   // Get result of the compilation
   const uint32_t* getSpirv() const;
@@ -90,6 +91,13 @@ public:
   // Gets the Slang module; does not add a reference to it. This is usually
   // useful for reflection if you need a list of functions.
   slang::IModule* getSlangModule() const;
+  std::vector<std::filesystem::path> getDependencies() const;
+  const char* getBuildTag() const
+  {
+    return m_globalSession->getBuildTagString();
+  }
+  void notifyCompile(const std::filesystem::path& sourceFile,
+                     const uint32_t* spirvCode, size_t spirvSize) const;
 
   // Use for Dump or Aftermath
   void setCompileCallback(
@@ -146,7 +154,8 @@ public:
     return s_instance;
   }
 
-  void init(const std::vector<std::filesystem::path>& shaderDirs);
+  void init(const std::vector<std::filesystem::path>& shaderDirs,
+            const std::filesystem::path& cacheDirectory);
   VkShaderModuleCreateInfo compile(const std::filesystem::path& filename,
                                    const std::span<const uint32_t>& spirv = {},
                                    bool useCache = true);
@@ -176,6 +185,7 @@ private:
   // Member Variables
   bool m_initialized = false;
   std::vector<std::filesystem::path> m_shaderDirs;
+  std::filesystem::path m_cacheDirectory;
   detail::VulkanSlangCompiler m_slangContext{};
   std::unordered_map<std::string, std::vector<uint32_t>> m_binaryCacheMap;
 };

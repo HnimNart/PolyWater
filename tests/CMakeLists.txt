@@ -39,6 +39,8 @@ set(TEST_SOURCES
     test_string_utils.cpp
     test_lightmap_uv.cpp
     test_lightmap_surface.cpp
+    test_shader_cache.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/backend/vulkan/compiler/shader_cache.cpp
 )
 
 if(TESTS_STANDALONE)
@@ -103,13 +105,15 @@ else()
     target_sources(unit_tests PRIVATE test_lightmap_mesh.cpp
                                       test_lightmap_invalidation.cpp
                                       test_lightmap_fingerprint.cpp
-                                      test_lightmap_cache.cpp)
+                                      test_lightmap_cache.cpp
+                                      test_shader_compiler.cpp)
     target_link_libraries(unit_tests
         PRIVATE
             gtest_main
             core_lib
             scene_lib
             glm
+            vk_backend
     )
 
     target_include_directories(unit_tests

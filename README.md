@@ -215,6 +215,10 @@ make run_new_world                          # run the Vulkan app
 make run_new_world args="--scene foo.json"  # pass extra arguments
 ```
 
+Runtime-compiled Vulkan shaders are cached in `.cache/shaders`. The cache is
+reused on startup and shader reload; changing a shader or one of its Slang
+dependencies recompiles the affected shader. Delete this directory to clear it.
+
 ### Run unit tests
 
 Builds and runs the standalone test suite (no Vulkan/GLFW/Slang required):

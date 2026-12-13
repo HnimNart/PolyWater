@@ -25,7 +25,8 @@ VulkanRenderer::VulkanRenderer(VulkanBackend* backend,
                                const std::vector<std::filesystem::path>& paths)
 /**********************************************************/
 {
-  VulkanSlangCompiler::instance().init(paths);
+  VulkanSlangCompiler::instance().init(
+      paths, std::filesystem::path(ROOT_DIR) / ".cache" / "shaders");
   m_context = backend->getContextManager();
   m_frameSyncManager = backend->getFrameSyncManager();
   m_swapchain_manager = backend->getSwapchainManager();

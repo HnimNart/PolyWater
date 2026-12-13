@@ -1,8 +1,11 @@
 #include "vulkan_slang_compiler.hpp"
 
 #include <cstring>
+#include <set>
+#include <sstream>
 
 #include "core/timers.hpp"
+#include "shader_cache.hpp"
 
 namespace
 {
@@ -52,10 +55,16 @@ namespace vkb
 
 /**********************************************************/
 void VulkanSlangCompiler::init(
-    const std::vector<std::filesystem::path>& shaderDirs)
+    const std::vector<std::filesystem::path>& shaderDirs,
+    const std::filesystem::path& cacheDirectory)
 /**********************************************************/
 {
   m_shaderDirs = shaderDirs;
+  m_cacheDirectory = cacheDirectory;
+  m_binaryCacheMap.clear();
+  m_slangContext.clearSearchPaths();
+  m_slangContext.clearTargets();
+  m_slangContext.clearOptions();
   // Setting up the Slang compiler for hot reload shader
   m_slangContext.addSearchPaths(shaderDirs);
   m_slangContext.defaultTarget();
@@ -103,20 +112,44 @@ VulkanSlangCompiler::compile(const std::filesystem::path& filename,
   // --- Find and Compile if not cached ---
   std::filesystem::path shaderSource = core::findFile(filename, m_shaderDirs);
 
-  if (!shaderSource.empty() && m_slangContext.compileFile(shaderSource))
+  if (!shaderSource.empty())
   {
-    const uint32_t* rawData = m_slangContext.getSpirv();
-    size_t dwordCount = m_slangContext.getSpirvSize() / sizeof(uint32_t);
+    shaderSource = std::filesystem::absolute(shaderSource).lexically_normal();
+    // Bump this version whenever the runtime target or compiler options change.
+    std::ostringstream cacheKey;
+    cacheKey << "vulkan-slang-v1\n"
+             << m_slangContext.getBuildTag() << '\n'
+             << core::utf8FromPath(shaderSource);
+    for (const auto& dir : m_shaderDirs)
+      cacheKey << '\n'
+               << core::utf8FromPath(
+                      std::filesystem::absolute(dir).lexically_normal());
+    ShaderCache cache(m_cacheDirectory);
+    std::vector<uint32_t> code;
+    if (useCache && cache.load(cacheKey.str(), code))
+    {
+      auto& cachedData = m_binaryCacheMap[key];
+      cachedData = std::move(code);
+      m_slangContext.notifyCompile(shaderSource, cachedData.data(),
+                                   cachedData.size() * sizeof(uint32_t));
+      LOGI(": Loaded cached shader", key.c_str());
+      return getShaderModuleCreateInfo(cachedData);
+    }
 
-    // Store in map
-    std::vector<uint32_t>& cachedData = m_binaryCacheMap[key];
-    cachedData.assign(rawData, rawData + dwordCount);
+    if (m_slangContext.compileFile(shaderSource))
+    {
+      const uint32_t* rawData = m_slangContext.getSpirv();
+      size_t dwordCount = m_slangContext.getSpirvSize() / sizeof(uint32_t);
 
-    VkShaderModuleCreateInfo shaderCode{
-        VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
-    shaderCode.codeSize = cachedData.size() * sizeof(uint32_t);
-    shaderCode.pCode = cachedData.data();
-    return shaderCode;
+      std::vector<uint32_t>& cachedData = m_binaryCacheMap[key];
+      cachedData.assign(rawData, rawData + dwordCount);
+
+      auto dependencies = m_slangContext.getDependencies();
+      dependencies.push_back(shaderSource);
+      if (!cache.store(cacheKey.str(), dependencies, cachedData))
+        LOGW("Could not cache shader: %s\n", key.c_str());
+      return getShaderModuleCreateInfo(cachedData);
+    }
   }
 
   // --- Fallback logic ---
@@ -172,10 +205,10 @@ void detail::VulkanSlangCompiler::addSearchPaths(
     m_searchPaths.push_back(str);  // For core::findFile()
     m_searchPathsUtf8.push_back(
         core::utf8FromPath(str));  // Need to keep the UTF-8 allocation alive
-    // Slang expects const char* to UTF-8; see implementation of Slang's
-    // FileStream::_init().
-    m_searchPathsUtf8Pointers.push_back(m_searchPathsUtf8.back().c_str());
   }
+  m_searchPathsUtf8Pointers.clear();
+  for (const auto& path : m_searchPathsUtf8)
+    m_searchPathsUtf8Pointers.push_back(path.c_str());
 }
 
 /**********************************************************/
@@ -232,6 +265,40 @@ slang::IModule* detail::VulkanSlangCompiler::getSlangModule() const
 }
 
 /**********************************************************/
+std::vector<std::filesystem::path>
+detail::VulkanSlangCompiler::getDependencies() const
+/**********************************************************/
+{
+  std::set<std::filesystem::path> paths;
+  auto collect = [&](slang::IModule* module)
+  {
+    if (!module)
+      return;
+    for (SlangInt32 i = 0; i < module->getDependencyFileCount(); ++i)
+    {
+      const char* path = module->getDependencyFilePath(i);
+      if (path && *path)
+        paths.insert(std::filesystem::absolute(core::pathFromUtf8(path))
+                         .lexically_normal());
+    }
+  };
+  collect(m_module);
+  for (SlangInt i = 0; i < m_session->getLoadedModuleCount(); ++i)
+    collect(m_session->getLoadedModule(i));
+  return {paths.begin(), paths.end()};
+}
+
+/**********************************************************/
+void detail::VulkanSlangCompiler::notifyCompile(
+    const std::filesystem::path& sourceFile, const uint32_t* spirvCode,
+    size_t spirvSize) const
+/**********************************************************/
+{
+  if (m_callback)
+    m_callback(sourceFile, spirvCode, spirvSize);
+}
+
+/**********************************************************/
 bool detail::VulkanSlangCompiler::compileFile(
     const std::filesystem::path& filename)
 /**********************************************************/
@@ -245,13 +312,11 @@ bool detail::VulkanSlangCompiler::compileFile(
     return false;
   }
   bool success = loadFromSourceString(core::utf8FromPath(sourceFile.stem()),
-                                      core::loadFile(sourceFile));
+                                      core::loadFile(sourceFile),
+                                      core::utf8FromPath(sourceFile));
   if (success)
   {
-    if (m_callback)
-    {
-      m_callback(sourceFile, getSpirv(), getSpirvSize());
-    }
+    notifyCompile(sourceFile, getSpirv(), getSpirvSize());
   }
 
   return success;
@@ -280,7 +345,8 @@ void detail::VulkanSlangCompiler::logAndAppendDiagnostics(
 
 /**********************************************************/
 bool detail::VulkanSlangCompiler::loadFromSourceString(
-    const std::string& moduleName, const std::string& slangSource)
+    const std::string& moduleName, const std::string& slangSource,
+    const std::string& sourcePath)
 /**********************************************************/
 {
   createSession();
@@ -292,7 +358,8 @@ bool detail::VulkanSlangCompiler::loadFromSourceString(
   Slang::ComPtr<slang::IBlob> diagnostics;
   // From source code to Slang module
   m_module = m_session->loadModuleFromSourceString(
-      moduleName.c_str(), nullptr, slangSource.c_str(), diagnostics.writeRef());
+      moduleName.c_str(), sourcePath.empty() ? nullptr : sourcePath.c_str(),
+      slangSource.c_str(), diagnostics.writeRef());
   logAndAppendDiagnostics(diagnostics);
   if (!m_module)
   {
