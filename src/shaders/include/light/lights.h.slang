@@ -4,8 +4,11 @@
 #include "envmap.h.slang"
 #include "include/bsdf/ibsdf.h.slang"
 #include "include/core/math.h.slang"
+#include "include/light/sky_functions.h.slang"
+#include "include/raytrace/trace.h.slang"
 
-struct LightSample {
+struct LightSample
+{
   float3 position;
   float intensity;
   float3 direction;
@@ -100,6 +103,47 @@ LightSample sampleLight(SceneInfo* sceneInfo, float3 worldPos,
   }
 
   return result;
+}
+
+/**********************************************************/
+float3 evaluateEnvironmentLighting(SceneInfo* sceneInfo, float3 worldPos,
+                                   float3 N, float2 pixelPos, IBSDF bsdf)
+/**********************************************************/
+{
+  int count = pushConst.rasterParams.environmentSamples;
+  if (count <= 0 || (sceneInfo->useEnv == 0 && sceneInfo->useSky == 0 &&
+                     all(sceneInfo->backgroundColor == float3(0.0f))))
+    return float3(0.0f);
+
+  float3 tangent, bitangent;
+  orthonormalBasis(N, tangent, bitangent);
+  float2 jitter = hash22(uint2(pixelPos), 0x9e3779b9u);
+  float3 lighting = float3(0.0f);
+  for (int i = 0; i < count; ++i)
+  {
+    float2 samplePoint = float2((float(i) + jitter.x) / float(count),
+                                frac(float(i) * 0.61803398875f + jitter.y));
+    float3 localDir = cosineSampleHemisphere(samplePoint.x, samplePoint.y);
+    float3 direction =
+        localDir.x * tangent + localDir.y * bitangent + localDir.z * N;
+    float pdf = localDir.z * M_1_PI;
+    if (pdf <= 0.0f ||
+        traceShadowQuery(worldPos, N, direction, INFINITE) == 0.0f)
+      continue;
+
+    float3 radiance = sceneInfo->backgroundColor;
+    if (sceneInfo->useEnv == 1)
+    {
+      EnvmapSampler env;
+      radiance = env.evalRadiance(sceneInfo->envmapLight, direction, textures);
+    }
+    else if (sceneInfo->useSky == 1)
+    {
+      radiance = evalSimpleSkyBackground(sceneInfo->skySimpleParam, direction);
+    }
+    lighting += bsdf.eval(direction, N) * radiance / pdf;
+  }
+  return lighting / float(count);
 }
 
 /**********************************************************/
@@ -211,8 +255,23 @@ sampleDirectLightingPowerCDF(SceneInfo *sceneInfo, float3 worldPos,
   float wAnalytic = sceneInfo->totalAnalyticalPower;
   float wArea = areaLight.totalSum;
   float wEnv = envLight.totalSum * sceneInfo->useEnv;
+  float wSky = 0.0f;
+  if (sceneInfo->useSky != 0 && sceneInfo->useEnv == 0)
+  {
+    SkySimpleParameters sky = sceneInfo->skySimpleParam;
+    float3 background = max(max(sky.skyColor, sky.horizonColor),
+                            sky.groundColor) * max(0.0f, sky.brightness);
+    float3 sun = sky.lightRadiance * max(0.0f, sky.glowIntensity);
+    float radius = clamp(sky.angularSizeOfLight * 0.5f + sky.glowSize,
+                         0.001f, M_PI);
+    float sinHalfRadius = sin(radius * 0.5f);
+    float sunSolidAngle = 4.0f * M_PI * sinHalfRadius * sinHalfRadius;
+    float backgroundPower = max(0.0f, max(background.x, max(background.y, background.z)));
+    float sunPower = max(0.0f, max(sun.x, max(sun.y, sun.z)));
+    wSky = 4.0f * M_PI * backgroundPower + sunSolidAngle * sunPower;
+  }
 
-  float totalWeight = wAnalytic + wArea + wEnv;
+  float totalWeight = wAnalytic + wArea + wEnv + wSky;
 
   if (totalWeight <= 0.0f)
     return sample;
@@ -220,9 +279,11 @@ sampleDirectLightingPowerCDF(SceneInfo *sceneInfo, float3 worldPos,
   float pAnalytic = wAnalytic / totalWeight;
   float pArea = wArea / totalWeight;
   float pEnv = wEnv / totalWeight;
+  float pSky = wSky / totalWeight;
 
   float cdf0 = pAnalytic;
   float cdf1 = cdf0 + pArea;
+  float cdf2 = cdf1 + pEnv;
 
   float xi = rnd(seed);
 
@@ -235,6 +296,12 @@ sampleDirectLightingPowerCDF(SceneInfo *sceneInfo, float3 worldPos,
   } else if (xi < cdf1 && pArea > 0.0f) {
     selectedStrategy = 1;
     strategyPdf = pArea;
+  } else if (xi < cdf2 && pEnv > 0.0f) {
+    selectedStrategy = 2;
+    strategyPdf = pEnv;
+  } else if (pSky > 0.0f) {
+    selectedStrategy = 3;
+    strategyPdf = pSky;
   } else if (pEnv > 0.0f) {
     selectedStrategy = 2;
     strategyPdf = pEnv;
@@ -281,6 +348,17 @@ sampleDirectLightingPowerCDF(SceneInfo *sceneInfo, float3 worldPos,
       validSample = true;
     }
   }
+  else if (selectedStrategy == 3)
+  {
+    SkySamplingResult sky = sampleSimpleSky(sceneInfo->skySimpleParam,
+                                            float2(rnd(seed), rnd(seed)));
+    ls.direction = sky.direction;
+    ls.color = sky.radiance;
+    ls.intensity = 1.0f;
+    ls.pdf = sky.pdf;
+    ls.position = worldPos + sky.direction * 1e7f;
+    validSample = ls.pdf > 0.0f;
+  }
 
   if (validSample) {
     float nDotL = dot(worldNormal, ls.direction);
@@ -295,8 +373,9 @@ sampleDirectLightingPowerCDF(SceneInfo *sceneInfo, float3 worldPos,
 
         float combinedPdf = ls.pdf * strategyPdf;
 
+        // IBSDF::eval already includes the incident cosine.
         sample.light =
-            (brdf * ls.color * ls.intensity * nDotL * visibility) / combinedPdf;
+            (brdf * ls.color * ls.intensity * visibility) / combinedPdf;
       }
     }
   }
@@ -329,27 +408,30 @@ float3 sampleDirectLighting(SceneInfo *sceneInfo, float3 worldPos,
 }
 
 /**********************************************************/
-float3 sampleAreaLight(SceneInfo *sceneInfo, float3 worldPos,
+float3 sampleAreaLight(SceneInfo* sceneInfo, float3 worldPos,
                        float3 worldNormal, IBSDF bsdf, inout int seed)
 /**********************************************************/
 {
 
   float3 directLighting = float3(0.0f);
-  if (sceneInfo->areaLight.nTriangles > 0) {
+  if (sceneInfo->areaLight.nTriangles > 0)
+  {
     LightSample areaLight = sampleAreaLight(sceneInfo, worldPos, seed);
 
     float nDotL = dot(worldNormal, areaLight.direction);
 
-    if (nDotL > 0.0 && areaLight.pdf > 0.0) {
+    if (nDotL > 0.0 && areaLight.pdf > 0.0)
+    {
       float visibility =
           testShadow(worldPos, areaLight.direction,
                      length(areaLight.position - worldPos) - 0.001f);
 
-      if (visibility > 0.0) {
+      if (visibility > 0.0)
+      {
         float3 brdf = bsdf.eval(areaLight.direction, worldNormal);
 
         float3 contribution =
-            (brdf * areaLight.color * nDotL * visibility) / areaLight.pdf;
+            (brdf * areaLight.color * visibility) / areaLight.pdf;
 
         directLighting += contribution;
       }
@@ -357,6 +439,65 @@ float3 sampleAreaLight(SceneInfo *sceneInfo, float3 worldPos,
   }
 
   return directLighting;
+}
+
+/**********************************************************/
+float3 evaluateDirectLightSample(LightSample ls, float3 worldPos,
+                                 float3 worldNormal, IBSDF bsdf)
+/**********************************************************/
+{
+  if (ls.pdf <= 0.0f || ls.intensity <= 0.0f ||
+      dot(worldNormal, ls.direction) <= 0.0f)
+    return float3(0.0f);
+  float distToLight = length(ls.position - worldPos);
+  float visibility = testShadow(worldPos, ls.direction, distToLight - 0.001f);
+  if (visibility <= 0.0f)
+    return float3(0.0f);
+  // IBSDF::eval already includes the incident cosine factor.
+  return bsdf.eval(ls.direction, worldNormal) * ls.color * ls.intensity *
+         visibility / ls.pdf;
+}
+
+LightRaySample
+/**********************************************************/
+sampleDirectLightingCategories(SceneInfo* sceneInfo, float3 worldPos,
+                               float3 worldNormal, IBSDF bsdf, inout int seed)
+/**********************************************************/
+{
+  LightRaySample sample;
+  sample.light = float3(0.0f);
+  sample.valid = false;
+  if (sceneInfo->numLights > 0 && sceneInfo->totalAnalyticalPower > 0.0f)
+  {
+    sample.valid = true;
+    int lightIdx = clamp(int(rnd(seed) * sceneInfo->numLights), 0,
+                         sceneInfo->numLights - 1);
+    LightSample ls = sampleLight(sceneInfo, worldPos, lightIdx);
+    ls.pdf *= 1.0f / float(sceneInfo->numLights);
+    sample.light += evaluateDirectLightSample(ls, worldPos, worldNormal, bsdf);
+  }
+  AreaLight areaLight = sceneInfo->areaLight;
+  if (areaLight.nTriangles > 0 && areaLight.totalSum > 0.0f)
+  {
+    sample.valid = true;
+    LightSample ls = sampleAreaLight(sceneInfo, worldPos, seed);
+    sample.light += evaluateDirectLightSample(ls, worldPos, worldNormal, bsdf);
+  }
+  EnvmapLight envLight = sceneInfo->envmapLight;
+  if (sceneInfo->useEnv != 0 && envLight.totalSum > 0.0f &&
+      envLight.scale > 0.0f)
+  {
+    sample.valid = true;
+    EnvmapSampler envSampler;
+    float2 randomSample = float2(rnd(seed), rnd(seed));
+    LightSample ls = {};
+    envSampler.sample(envLight, randomSample, ls.direction, ls.pdf, ls.color,
+                      textures);
+    ls.intensity = 1.0f;
+    ls.position = worldPos + ls.direction * 1e7f;
+    sample.light += evaluateDirectLightSample(ls, worldPos, worldNormal, bsdf);
+  }
+  return sample;
 }
 
 #endif

@@ -28,7 +28,7 @@
 > Returns the radiance of the simple sky model in a given view direction.
 -------------------------------------------------------------------------------------------------*/
 /**********************************************************/
-inline float3 evalSimpleSky(SkySimpleParameters params, float3 direction)
+inline float3 evalSimpleSkyBackground(SkySimpleParameters params, float3 direction)
 /**********************************************************/
 {
   float3 skyColor     = params.skyColor * params.brightness;
@@ -39,7 +39,14 @@ inline float3 evalSimpleSky(SkySimpleParameters params, float3 direction)
   float  elevation   = asin(clamp(dot(direction, params.directionUp), -1.0F, 1.0F));
   float  top         = smoothstep(0.F, params.horizonSize, elevation);
   float  bottom      = smoothstep(0.F, params.horizonSize, -elevation);
-  float3 environment = lerp(lerp(horizonColor, groundColor, bottom), skyColor, top);
+  return lerp(lerp(horizonColor, groundColor, bottom), skyColor, top);
+}
+
+/**********************************************************/
+inline float3 evalSimpleSky(SkySimpleParameters params, float3 direction)
+/**********************************************************/
+{
+  float3 environment = evalSimpleSkyBackground(params, direction);
 
   // Sun
   float angleToLight    = acos(clamp(dot(direction, params.sunDirection), 0.0F, 1.0F));
@@ -62,63 +69,37 @@ inline SkySamplingResult sampleSimpleSky(SkySimpleParameters params, float2 rand
 /**********************************************************/
 {
   SkySamplingResult result;
+  float3 sunDirection = normalize(params.sunDirection);
+  float radius = clamp(params.angularSizeOfLight * 0.5f + params.glowSize,
+                       0.001f, M_PI);
+  float sinHalfRadius = sin(radius * 0.5f);
+  float oneMinusCosRadius = 2.0f * sinHalfRadius * sinHalfRadius;
+  float phi = M_TWO_PI * randVal.y;
 
-  // Constants
-  const float sunWeight = 0.95f;  // 95.0% weight for the sun
-  const float skyWeight = 1.0f - sunWeight;
-
-  // Decide whether to sample the sun or the sky
-  if(randVal.x < sunWeight)
+  if(randVal.x < 0.5f)
   {
-    float sunAngularRadius = params.angularSizeOfLight * 0.5f;
-
-    // Sample the sun
-    float theta = sunAngularRadius * sqrt(randVal.y);
-    float phi   = 2.0f * M_PI * randVal.x;
-
-    float3 sunLocalDir;
-    float  sinTheta = sin(theta);
-    sunLocalDir.x   = sinTheta * cos(phi);
-    sunLocalDir.y   = sinTheta * sin(phi);
-    sunLocalDir.z   = cos(theta);
-
-    // Transform sun_local_dir to world space
-    float3 up    = float3(0, 0, 1);
-    float3 right = cross(up, params.sunDirection);
-    up           = cross(params.sunDirection, right);
-
-    result.direction = sunLocalDir.x * right + sunLocalDir.y * up + sunLocalDir.z * params.sunDirection;
-
-    // Compute the PDF
-    result.pdf = sunWeight;  // / (M_TWO_PI * (1.0f - cos(angular_size)));
-
-    // Compute the light intensity (assuming uniform sun disk)
-    result.radiance = params.lightRadiance;
+    float cosTheta = 1.0f - (randVal.x * 2.0f) * oneMinusCosRadius;
+    float sinTheta = sqrt(max(0.0f, 1.0f - cosTheta * cosTheta));
+    float3 axis = abs(sunDirection.y) < 0.999f ? float3(0, 1, 0)
+                                                : float3(1, 0, 0);
+    float3 tangent = normalize(cross(axis, sunDirection));
+    float3 bitangent = cross(sunDirection, tangent);
+    result.direction = cosTheta * sunDirection +
+                       sinTheta * (cos(phi) * tangent + sin(phi) * bitangent);
   }
   else
   {
-    // Sample the sky (simple uniform sampling of the upper hemisphere)
-    float cosTheta = sqrt(1.0f - randVal.y);
-    float sinTheta = sqrt(randVal.y);
-    float phi      = 2.0f * M_PI * randVal.x;
-
-    result.direction = float3(sinTheta * cos(phi), cosTheta, sinTheta * sin(phi));
-
-    // Ensure the sampled direction is in the upper hemisphere
-    if(dot(result.direction, params.directionUp) < 0.0f)
-    {
-      result.direction.y = -result.direction.y;
-    }
-
-    // Compute the PDF (uniform sampling of hemisphere)
-    result.pdf = skyWeight;  // / M_TWO_PI;
-
-    // Compute sky color (simplified version of proceduralSky function)
-    float elevation = asin(clamp(dot(result.direction, params.directionUp), -1.0f, 1.0f));
-    float t         = smoothstep(0.0f, params.horizonSize, elevation);
-    result.radiance = lerp(params.horizonColor, params.skyColor, t);
+    float cosTheta = 1.0f - 2.0f * ((randVal.x - 0.5f) * 2.0f);
+    float sinTheta = sqrt(max(0.0f, 1.0f - cosTheta * cosTheta));
+    result.direction = float3(sinTheta * cos(phi), cosTheta,
+                              sinTheta * sin(phi));
   }
 
+  // Both components can generate directions inside the sun cone.
+  result.pdf = 0.5f / (4.0f * M_PI);
+  if(dot(result.direction, sunDirection) >= 1.0f - oneMinusCosRadius)
+    result.pdf += 0.5f / (M_TWO_PI * oneMinusCosRadius);
+  result.radiance = evalSimpleSky(params, result.direction);
   return result;
 }
 
