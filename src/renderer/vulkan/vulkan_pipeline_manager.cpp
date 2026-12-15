@@ -191,8 +191,9 @@ void VulkanPipelineManager::logAvailableGraphs(const std::string& mode) const
     valid_list += "'" + m_availableGraphsCache[i] + "'" +
                   (i < m_availableGraphsCache.size() - 1 ? ", " : "");
   }
-  LOGE("Attempted to set invalid render mode: '%s'. Available modes are: [%s]",
-       mode.c_str(), valid_list.c_str());
+  LOGE(
+      "Attempted to set invalid render mode: '%s'. Available modes are: [%s]\n",
+      mode.c_str(), valid_list.c_str());
 }
 
 }  // namespace vkb
