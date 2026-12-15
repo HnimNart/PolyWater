@@ -70,6 +70,70 @@ TEST(ShaderCompilerTest, CompilesAndCachesRendererShader)
   std::filesystem::remove_all(dir);
 }
 
+TEST(ShaderCompilerTest, CompilesPathTracingMisShaders)
+{
+  detail::VulkanSlangCompiler compiler;
+  const auto shaderDirs = core::getShaderDirs();
+  compiler.addSearchPaths(shaderDirs);
+  compiler.defaultTarget();
+  compiler.defaultOptions();
+  for (const char* name : {"raygen.slang", "bake_lightmap.slang",
+                           "diffuse.slang", "gltf.slang", "emissive.slang",
+                           "miss.slang", "mirror.slang", "dielectric.slang",
+                           "volumetric.slang"})
+  {
+    const auto source = core::findFile(name, shaderDirs);
+    ASSERT_FALSE(source.empty()) << name;
+    EXPECT_TRUE(compiler.compileFile(source)) << name;
+  }
+}
+
+TEST(ShaderCompilerTest, CompilesSkySamplers)
+{
+  const auto dir =
+      std::filesystem::temp_directory_path() /
+      ("polywater-slang-test-" + std::to_string(std::random_device{}()));
+  ASSERT_TRUE(std::filesystem::create_directories(dir));
+  const auto source = dir / "sky_samplers.slang";
+  std::ofstream(source) << R"(
+#include "include/light/simple_sky.h.slang"
+#include "include/light/physical_sky.h.slang"
+RWStructuredBuffer<float4> output;
+[shader("compute")]
+[numthreads(1,1,1)]
+void main()
+{
+  SkySimpleParameters simpleParams = {};
+  SkyPhysicalParameters physicalParams = {};
+  SimpleSkySampler simple = SimpleSkySampler(simpleParams);
+  PhysicalSkySampler physical = PhysicalSkySampler(physicalParams);
+  float3 origin = float3(0.0f);
+  float3 direction = float3(0.0f, 1.0f, 0.0f);
+  float2 randomSample = float2(0.25f, 0.5f);
+  LightSample a = simple.sample(origin, randomSample);
+  LightSample b = physical.sample(origin, randomSample);
+  LightSample c = simple.eval(origin, direction);
+  LightSample d = physical.eval(origin, direction);
+  output[0] = float4(a.color + b.color + c.color + d.color,
+                     simple.pdf(direction) + physical.pdf(direction));
+}
+)";
+
+  detail::VulkanSlangCompiler compiler;
+  compiler.addSearchPaths(core::getShaderDirs());
+  compiler.defaultTarget();
+  compiler.defaultOptions();
+  EXPECT_TRUE(compiler.compileFile(source));
+  for (const char* name : {"sky_simple.slang", "gltf_fragment.slang"})
+  {
+    const auto shader = core::findFile(name, core::getShaderDirs());
+    ASSERT_FALSE(shader.empty()) << name;
+    EXPECT_TRUE(compiler.compileFile(shader)) << name;
+  }
+  std::filesystem::remove(source);
+  std::filesystem::remove(dir);
+}
+
 TEST(ShaderCompilerTest, RendererReusesAndInvalidatesDiskCache)
 {
   const auto dir =

@@ -166,14 +166,14 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
   VkRenderingAttachmentInfo colorAttachments[3] = {
       DEFAULT_VkRenderingAttachmentInfo, DEFAULT_VkRenderingAttachmentInfo,
       DEFAULT_VkRenderingAttachmentInfo};
-  colorAttachments[0].loadOp = scene_info.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
+  colorAttachments[0].loadOp = scene_info.light.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
                                                  : VK_ATTACHMENT_LOAD_OP_CLEAR;
   colorAttachments[0].imageView =
       gBuffers->getColorImageView(RenderOutput::Linear);
   colorAttachments[0].clearValue = {
-      .color = VkClearColorValue{scene_info.backgroundColor.x,
-                                 scene_info.backgroundColor.y,
-                                 scene_info.backgroundColor.z, 1.0f}};
+      .color = VkClearColorValue{scene_info.light.backgroundColor.x,
+                                 scene_info.light.backgroundColor.y,
+                                 scene_info.light.backgroundColor.z, 1.0f}};
 
   colorAttachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
   colorAttachments[1].imageView =

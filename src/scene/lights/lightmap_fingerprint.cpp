@@ -204,15 +204,15 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
     f.image(resources.textureImageMap().at(name));
   }
   const auto& info = scene.sceneInfo;
-  f.scalar(info.useSky);
-  f.scalar(info.useEnv);
-  f.vec(info.backgroundColor);
-  if (info.numLights < 0 || info.numLights > MAX_LIGHTS)
+  f.scalar(info.light.useSky);
+  f.scalar(info.light.useEnv);
+  f.vec(info.light.backgroundColor);
+  if (info.light.numLights < 0 || info.light.numLights > MAX_LIGHTS)
     throw std::runtime_error("Lightmap fingerprint: invalid light count");
-  f.scalar(info.numLights);
-  for (int i = 0; i < info.numLights; ++i)
+  f.scalar(info.light.numLights);
+  for (int i = 0; i < info.light.numLights; ++i)
   {
-    const auto& l = info.punctualLights[i];
+    const auto& l = info.light.punctualLights[i];
     f.vec(l.position);
     f.real(l.intensity);
     f.vec(l.direction);
@@ -220,7 +220,7 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
     f.vec(l.color);
     f.real(l.coneAngle);
   }
-  const auto& sky = info.skySimpleParam;
+  const auto& sky = info.light.skySimpleParam;
   f.vec(sky.sunDirection);
   f.real(sky.angularSizeOfLight);
   f.vec(sky.sunColor);
@@ -235,10 +235,10 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
   f.real(sky.sunIntensity);
   f.vec(sky.lightRadiance);
   f.real(sky.brightness);
-  if (info.useEnv)
+  if (info.light.useEnv)
   {
-    f.real(info.envmapLight.rotationAzimuthDegree);
-    f.real(info.envmapLight.scale);
+    f.real(info.light.envmapLight.rotationAzimuthDegree);
+    f.real(info.light.envmapLight.scale);
     f.image(resources.getEnvmap());
   }
   return f.finish();

@@ -66,6 +66,7 @@ struct HitPayload
   int seed;
   int emit;
   bool bakeIndirect;
+  float previousBsdfPdf;
   float3 nextRayOrigin;
   float3 nextRayDir;
   bool stop;
@@ -174,7 +175,8 @@ enum LightType
   ePoint = 0,
   eSpot = 1,
   eDirectional = 2,
-  eAreaLight = 3
+  eAreaLight = 3,
+  eEnvironment = 4
 };
 
 struct PunctualLight
@@ -192,6 +194,8 @@ struct TriangleLight
   float3 v0, v1, v2;
   float3 emission;
   float area;
+  uint instanceIndex;
+  uint primitiveIndex;
   uint pad;
 };
 CHECK_STRUCT_ALIGNMENT(TriangleLight)
@@ -229,6 +233,7 @@ struct RenderParams
   int maxBounces = 16;
   int nBouncesRR = 3;
   uint frameIdx;
+  uint misEnabled = 1;
   float lightmapMaxIrradiance = 10.0f;
 
   // TODO Remove this
@@ -262,6 +267,21 @@ struct SceneResources
   Material* materials;
 };
 
+struct Light
+{
+  int useSky;
+  int useEnv;
+  float3 backgroundColor;
+  float totalAnalyticalPower = 0.0;
+  int numLights;
+  PunctualLight punctualLights[MAX_LIGHTS];
+  SkySimpleParameters skySimpleParam;
+
+  AreaLight areaLight;
+  EnvmapLight envmapLight;
+};
+CHECK_STRUCT_ALIGNMENT(Light)
+
 struct SceneInfo
 {
   float4x4 viewMatrix;
@@ -273,16 +293,7 @@ struct SceneInfo
   float nearZ;
   float4 frustumPlanes[6];
 
-  int useSky;
-  int useEnv;
-  float3 backgroundColor;
-  float totalAnalyticalPower = 0.0;
-  int numLights;
-  PunctualLight punctualLights[MAX_LIGHTS];
-  SkySimpleParameters skySimpleParam;
-
-  AreaLight areaLight;
-  EnvmapLight envmapLight;
+  Light light;
 };
 CHECK_STRUCT_ALIGNMENT(SceneInfo)
 

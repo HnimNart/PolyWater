@@ -510,16 +510,16 @@ void SceneResourcesManager::uploadLights(LightChangedBitMask mask)
   // 1. Handle Environment Map Changes
   if ((mask & LightChangedBitMask::EnvmapChanged) && m_pendingEnvmap)
   {
-    TextureID oldId = sceneInfo.envmapLight.envTextureIdx;
+    TextureID oldId = sceneInfo.light.envmapLight.envTextureIdx;
     const EnvmapInfo& envmapInfo =
         m_lights.loadEnvmap(m_pendingEnvmap->filepath, m_pendingEnvmap->scale,
                             m_pendingEnvmap->rotation);
 
     m_lights.uploadEnvmap(envmapInfo, m_device_resources,
-                          sceneInfo.envmapLight);
+                          sceneInfo.light.envmapLight);
 
     m_envmapImage = envmapInfo.image;
-    m_envmapImage.textureId = sceneInfo.envmapLight.envTextureIdx;
+    m_envmapImage.textureId = sceneInfo.light.envmapLight.envTextureIdx;
     m_pendingEnvmap.reset();
   }
 
@@ -527,13 +527,13 @@ void SceneResourcesManager::uploadLights(LightChangedBitMask mask)
   if (mask & LightChangedBitMask::AreaLightChanged)
   {
     m_lights.uploadAreaLights(m_scene_resources, m_device_resources,
-                              sceneInfo.areaLight);
+                              sceneInfo.light.areaLight);
   }
 
   // 3. Recalculate Analytical Power
   if (mask != LightChangedBitMask::NoneChanged)
   {
-    sceneInfo.totalAnalyticalPower =
+    sceneInfo.light.totalAnalyticalPower =
         m_lights.computeAnalyticalLightContribution(m_scene_resources);
   }
 }

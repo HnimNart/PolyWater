@@ -146,7 +146,7 @@ void bsdfSampleSimple(inout BsdfSampleData data, PbrBaseMaterial mat)
   bsdfEvaluateSimple(evalData, mat);
   data.pdf          = evalData.pdf;
   float3 bsdf_total = evalData.bsdf_diffuse + evalData.bsdf_glossy;
-  if(data.pdf <= 0.00001F || any(isnan(bsdf_total)))
+  if(data.pdf <= 0.0F || any(isnan(bsdf_total)))
   {
     data.bsdf_over_pdf = float3(0.0f);
     data.event_type    = BSDF_EVENT_ABSORB;
@@ -210,8 +210,31 @@ struct PbrEvaluator : IBSDF {
   // The required function from IBSDF interface
   float3 eval(float3 L, float3 N)
   {
-    // Calls your existing PBR math function
-    return pbrMetallicRoughness(albedo, metallic, roughness, N, V, L);
+    BsdfEvaluateData data = {};
+    data.k1 = V;
+    data.k2 = L;
+    bsdfEvaluateSimple(data, material(N));
+    return data.bsdf_diffuse + data.bsdf_glossy;
+  }
+
+  PbrBaseMaterial material(float3 N)
+  {
+    PbrBaseMaterial mat = {};
+    mat.baseColor = albedo;
+    mat.metallic = metallic;
+    mat.roughness = float2(max(roughness, 0.001f));
+    mat.N = N;
+    orthonormalBasis(N, mat.T, mat.B);
+    return mat;
+  }
+
+  float pdf(float3 L, float3 N)
+  {
+    BsdfEvaluateData data = {};
+    data.k1 = V;
+    data.k2 = L;
+    bsdfEvaluateSimple(data, material(N));
+    return data.pdf;
   }
 
   float3 sample(float3 viewDir, float3 worldNormal, inout int seed,
@@ -219,38 +242,12 @@ struct PbrEvaluator : IBSDF {
   {
 
 
-    // Deciding where to go next (Specular vs Diffuse)
-    // A. Fresnel Calculation
-    float3 F0 = lerp(float3(0.04), albedo, metallic);
-    float3 F =
-        F0 + (1.0 - F0) * pow(1.0 - max(0.0, dot(worldNormal, viewDir)), 5.0);
-    float probSpecular = (F.r + F.g + F.b) / 3.0;
-    if (metallic > 0.9) {
-      probSpecular = 1.0;
-    }
-
-    float3 weight = float3(1);
-    // B. Russian Roulette
-    float rndVal = rnd(seed);
-    bool isSpecular = rndVal < probSpecular;
-    if (isSpecular) {
-      // Specular Reflection
-      float3 reflectDir = reflect(-viewDir, worldNormal);
-      float3 jitter = normalize(
-          float3(rnd(seed), rnd(seed), rnd(seed)) *
-              2.0 -
-          1.0);
-      bounceDir = normalize(reflectDir + jitter * roughness * roughness);
-
-      if (dot(bounceDir, worldNormal) < 0)
-        bounceDir = reflectDir;
-      weight *= safe_div(F, probSpecular);
-    } else {
-      bounceDir = sampleCosineWeightedHemisphere(worldNormal, seed);
-      weight *= safe_div(albedo, 1.0 - probSpecular);
-    }
-
-    return weight;
+    BsdfSampleData data = {};
+    data.k1 = viewDir;
+    data.xi = float3(rnd(seed), rnd(seed), rnd(seed));
+    bsdfSampleSimple(data, material(worldNormal));
+    bounceDir = data.k2;
+    return data.bsdf_over_pdf;
   }
 }
 

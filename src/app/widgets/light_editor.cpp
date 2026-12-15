@@ -30,24 +30,24 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   // Environment Type Selection (Radio Buttons)
   if (PE::begin("EnvTypeTable"))
   {
-    if (PE::RadioButton("Physical Sky", sceneInfo.useSky))
+    if (PE::RadioButton("Physical Sky", sceneInfo.light.useSky))
     {
-      sceneInfo.useSky = true;
-      sceneInfo.useEnv = false;
+      sceneInfo.light.useSky = true;
+      sceneInfo.light.useEnv = false;
       mask |= LightChangedBitMask::EnvmapChanged;
     }
-    if (sceneInfo.envmapLight.totalSum > 0 &&
-        PE::RadioButton("HDR Environment", sceneInfo.useEnv))
+    if (sceneInfo.light.envmapLight.totalSum > 0 &&
+        PE::RadioButton("HDR Environment", sceneInfo.light.useEnv))
     {
-      sceneInfo.useEnv = true;
-      sceneInfo.useSky = false;
+      sceneInfo.light.useEnv = true;
+      sceneInfo.light.useSky = false;
       mask |= LightChangedBitMask::EnvmapChanged;
     }
-    bool useSolid = !sceneInfo.useSky && !sceneInfo.useEnv;
+    bool useSolid = !sceneInfo.light.useSky && !sceneInfo.light.useEnv;
     if (PE::RadioButton("Solid Color", useSolid))
     {
-      sceneInfo.useSky = false;
-      sceneInfo.useEnv = false;
+      sceneInfo.light.useSky = false;
+      sceneInfo.light.useEnv = false;
       mask |= LightChangedBitMask::EnvmapChanged;
     }
     PE::end();
@@ -56,16 +56,16 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   ImGui::Separator();
 
   // Specific Settings based on selection
-  if (sceneInfo.useSky)
+  if (sceneInfo.light.useSky)
   {
-    if (m_skyEditor.renderSimpleParameters(sceneInfo.skySimpleParam))
+    if (m_skyEditor.renderSimpleParameters(sceneInfo.light.skySimpleParam))
     {
       mask |= LightChangedBitMask::EnvmapChanged;
     }
   }
-  else if (sceneInfo.useEnv)
+  else if (sceneInfo.light.useEnv)
   {
-    auto& env = sceneInfo.envmapLight;
+    auto& env = sceneInfo.light.envmapLight;
     if (PE::begin("EnvParamsTable"))
     {
       const core::Image& envmapImage = resources.getEnvmap();
@@ -153,8 +153,8 @@ LightEditor::render(scene::SceneResourcesManager& resources,
         else
         {
           env.totalSum = 0;
-          sceneInfo.useEnv = false;
-          sceneInfo.useSky = true;
+          sceneInfo.light.useEnv = false;
+          sceneInfo.light.useSky = true;
         }
         mask |= LightChangedBitMask::EnvmapChanged;
       }
@@ -165,7 +165,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     if (PE::begin("SolidColorTable"))
     {
       if (PE::ColorEdit3("Background Color",
-                         (float*) &sceneInfo.backgroundColor))
+                         (float*) &sceneInfo.light.backgroundColor))
       {
         mask |= LightChangedBitMask::EnvmapChanged;
       }
@@ -174,7 +174,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   }
 
   // Punctual Lights Section
-  int lightCount = std::clamp(sceneInfo.numLights, 0, MAX_LIGHTS);
+  int lightCount = std::clamp(sceneInfo.light.numLights, 0, MAX_LIGHTS);
   char punctualHeader[64];
   std::snprintf(punctualHeader, sizeof(punctualHeader),
                 "Punctual Lights (%d/%d)##PunctualLights", lightCount,
@@ -186,7 +186,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     if (lightCount < MAX_LIGHTS && ImGui::Button("+ Add Light"))
     {
-      auto& newLight = sceneInfo.punctualLights[lightCount];
+      auto& newLight = sceneInfo.light.punctualLights[lightCount];
       newLight = {};
       newLight.type = shaderio::LightType::ePoint;
       newLight.position = glm::vec3(0.0f, 3.0f, 0.0f);
@@ -194,8 +194,8 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       newLight.color = glm::vec3(1.0f);
       newLight.intensity = 10.0f;
       newLight.coneAngle = glm::radians(45.0f);
-      sceneInfo.numLights = lightCount + 1;
-      lightCount = sceneInfo.numLights;
+      sceneInfo.light.numLights = lightCount + 1;
+      lightCount = sceneInfo.light.numLights;
       mask |= LightChangedBitMask::PunctualLightChanged;
     }
 
@@ -214,7 +214,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     for (int i = 0; i < lightCount; ++i)
     {
       ImGui::PushID(i);
-      auto& light = sceneInfo.punctualLights[i];
+      auto& light = sceneInfo.light.punctualLights[i];
       int typeIdx = std::clamp(static_cast<int>(light.type), 0, 3);
 
       char lightLabel[64];
@@ -281,9 +281,9 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     {
       for (int i = removeIndex; i < lightCount - 1; ++i)
       {
-        sceneInfo.punctualLights[i] = sceneInfo.punctualLights[i + 1];
+        sceneInfo.light.punctualLights[i] = sceneInfo.light.punctualLights[i + 1];
       }
-      sceneInfo.numLights = std::max(0, lightCount - 1);
+      sceneInfo.light.numLights = std::max(0, lightCount - 1);
       mask |= LightChangedBitMask::PunctualLightChanged;
     }
 
@@ -294,13 +294,13 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   char areaHeader[64];
   std::snprintf(areaHeader, sizeof(areaHeader),
                 "Area Lights (%u tris)##AreaLights",
-                sceneInfo.areaLight.nTriangles);
+                sceneInfo.light.areaLight.nTriangles);
   if (ImGui::TreeNodeEx(areaHeader))
   {
     if (PE::begin("AreaLightSummaryTable"))
     {
-      PE::Text("Triangles", "%u", sceneInfo.areaLight.nTriangles);
-      PE::Text("Total Power", "%.2f", sceneInfo.areaLight.totalSum);
+      PE::Text("Triangles", "%u", sceneInfo.light.areaLight.nTriangles);
+      PE::Text("Total Power", "%.2f", sceneInfo.light.areaLight.totalSum);
       PE::end();
     }
 

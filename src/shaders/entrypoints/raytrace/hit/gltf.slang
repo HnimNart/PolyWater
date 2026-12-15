@@ -35,15 +35,17 @@ rchit_gltf(inout HitPayload payload,
 
   PbrEvaluator bsdf = PbrEvaluator(viewDir, albedo, roughness, metallic);
   SceneInfo *sceneInfo = pushConst.sceneInfoAddress.get();
-  LightRaySample sample = sampleDirectLightingPowerCDF(
-      sceneInfo, worldPos, worldNormal, bsdf, payload.seed);
+  LightRaySample sample = estimateDirectLightingPowerCDF(
+      sceneInfo, worldPos, worldNormal, bsdf, payload.seed,
+      payload.depth + 1 < pushConst.renderParams.maxBounces);
   payload.color += sample.light * payload.weight;
 
   float3 bounceDir;
   payload.weight *= bsdf.sample(viewDir, worldNormal, payload.seed, bounceDir);
+  payload.previousBsdfPdf = bsdf.pdf(bounceDir, worldNormal);
 
   payload.nextRayOrigin = worldPos;
   payload.nextRayDir = bounceDir;
-  payload.stop = false;
-  payload.emit = !sample.valid;
+  payload.stop = payload.previousBsdfPdf <= 0.0f;
+  payload.emit = true;
 }

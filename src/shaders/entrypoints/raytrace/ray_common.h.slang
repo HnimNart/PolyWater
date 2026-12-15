@@ -18,7 +18,7 @@
 #include "include/core/rnd.h.slang"
 #include "include/core/sampler.h.slang"
 #include "include/geometry/vertex_fetch.h.slang"
-#include "include/light/lights.h.slang"
+#include "include/light/light_sampling.h.slang"
 #include "include/raytrace/trace.h.slang"
 
 

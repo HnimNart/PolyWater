@@ -1,41 +1,44 @@
 #pragma once
 
 #include "shared/tonemapper_io.h.slang"
+#include "shared/cdf.h.slang"
+#include "include/light/light_sample.h.slang"
 
-// Helper: Binary search to find the lower bound index in a float array
-/**********************************************************/
-int findLowerBound(float *cdf, int size, float u)
-/**********************************************************/
+struct EnvmapSampler
 {
-  int low = 0;
-  int high = size - 1;
-  while (low < high) {
-    int mid = (low + high) / 2;
-    if (cdf[mid] < u)
-      low = mid + 1;
-    else
-      high = mid;
-  }
-  return max(0, low - 1);
-}
+  EnvmapLight light;
+  Sampler2D envTexture;
 
-struct EnvmapSampler {
-  // 1. Pick a direction based on two random numbers [0, 1)
-  void sample(EnvmapLight light, float2 randomSample, out float3 wi,
-              out float pdf, out float3 radiance, Sampler2D envTextures[])
+  __init(EnvmapLight envLight, Sampler2D envTextures[])
   {
+    light = envLight;
+    envTexture = envTextures[envLight.envTextureIdx];
+  }
 
-    // A. Find Row (V) using Marginal CDF
+  // Pick a direction based on two random numbers [0, 1)
+  /**********************************************************/
+  LightSample sample(float3 worldPos, float2 randomSample)
+  /**********************************************************/
+  {
+    randomSample = min(randomSample, float2(0.99999994f));
+
+    // Find Row (V) using Marginal CDF
     int vIdx =
-        findLowerBound(light.cdfCols.get(), light.dims.y + 1, randomSample.y);
-    float v = (float(vIdx) + 0.5f) / float(light.dims.y);
+        findCdfInterval(light.cdfCols.get(), light.dims.y + 1, randomSample.y);
+    float rowStart = light.cdfCols.get()[vIdx];
+    float rowProbability = light.cdfCols.get()[vIdx + 1] - rowStart;
+    float v = (float(vIdx) + (randomSample.y - rowStart) / rowProbability) /
+              float(light.dims.y);
 
-    // B. Find Column (U) using Conditional CDF
-    float *rowCDF = light.cdfRows.at((vIdx * (light.dims.x + 1)));
-    int uIdx = findLowerBound(rowCDF, light.dims.x + 1, randomSample.x);
-    float u = (float(uIdx) + 0.5f) / float(light.dims.x);
+    // Find Column (U) using Conditional CDF
+    float* rowCDF = light.cdfRows.at((vIdx * (light.dims.x + 1)));
+    int uIdx = findCdfInterval(rowCDF, light.dims.x + 1, randomSample.x);
+    float colStart = rowCDF[uIdx];
+    float colProbability = rowCDF[uIdx + 1] - colStart;
+    float u = (float(uIdx) + (randomSample.x - colStart) / colProbability) /
+              float(light.dims.x);
 
-    // C. Convert UV to Spherical Coordinates (Y-up)
+    // Convert UV to Spherical Coordinates (Y-up)
     float phi = u * 2.0f * M_PI;
     float theta = v * M_PI;
 
@@ -45,18 +48,16 @@ struct EnvmapSampler {
     float3 localDir =
         float3(sinTheta * sin(phi), cosTheta, sinTheta * cos(phi));
 
-    // D. Transform to World Space
-    wi = normalize(mul((float3x3)light.rotation, localDir));
-
-    // E. Evaluate Radiance and PDF
-    radiance = evalRadiance(light, wi, envTextures);
-    pdf = evalPdf(light, wi, radiance);
+    float3 direction = normalize(mul((float3x3) light.rotation, localDir));
+    return eval(worldPos, direction);
   }
 
-  // 2. Evaluate radiance for a given world-space direction
-  float3 evalRadiance(EnvmapLight light, float3 wi, Sampler2D envTextures[])
+  // Evaluate the environment in a normalized world-space direction.
+  /**********************************************************/
+  LightSample eval(float3 worldPos, float3 wi)
+  /**********************************************************/
   {
-    float3 localDir = normalize(mul((float3x3)transpose(light.rotation), wi));
+    float3 localDir = normalize(mul((float3x3) transpose(light.rotation), wi));
 
     float theta = acos(clamp(localDir.y, -1.0f, 1.0f));
     float phi = atan2(localDir.x, localDir.z);
@@ -67,21 +68,29 @@ struct EnvmapSampler {
     float u = phi / (2.0f * M_PI);
     float v = theta / M_PI;
 
-    // Using your Sampler2D interface
-    float3 color =
-        envTextures[light.envTextureIdx].SampleLevel(float2(u, v), 0).rgb;
-
-    return color * light.scale;
+    LightSample result;
+    result.direction = wi;
+    result.position = worldPos + wi * 1e7f;
+    result.color = envTexture.SampleLevel(float2(u, v), 0).rgb * light.scale;
+    result.intensity = 1.0f;
+    result.pdf = pdf(wi);
+    result.isDelta = false;
+    result.type = LightType::eEnvironment;
+    return result;
   }
 
-  // 3. Evaluate PDF for MIS
-  float evalPdf(EnvmapLight light, float3 wi, float3 radiance)
+  // Evaluate PDF for MIS
+  /**********************************************************/
+  float pdf(float3 wi)
+  /**********************************************************/
   {
 
     uint width = light.dims.x;
     uint height = light.dims.y;
+    if (width == 0 || height == 0 || light.totalSum <= 0.0f)
+      return 0.0f;
 
-    float3 localDir = normalize(mul((float3x3)transpose(light.rotation), wi));
+    float3 localDir = normalize(mul((float3x3) transpose(light.rotation), wi));
 
     float theta = acos(clamp(localDir.y, -1.0f, 1.0f));
     float sinTheta = sin(theta);
@@ -90,14 +99,15 @@ struct EnvmapSampler {
     if (sinTheta <= 1e-6f)
       return 0.0f;
 
-    // Importance is luminance (scale is cancelled out in the ratio)
-    float luminance = bt709Luminance(radiance) / light.scale;
-
-    // Standard PDF for Equirectangular Importance Sampling:
-    // pdf = luminance / (totalIntegral * 2 * PI^2)
-    // We don't divide by sinTheta here because the sampling logic
-    // already accounts for the solid angle Jacobian.
-    return (luminance * width * height) /
-           (light.totalSum * (2.0f * M_PI * M_PI));
+    float phi = atan2(localDir.x, localDir.z);
+    if (phi < 0.0f)
+      phi += 2.0f * M_PI;
+    uint x = min(uint(phi / (2.0f * M_PI) * width), width - 1);
+    uint y = min(uint(theta / M_PI * height), height - 1);
+    float* rowCDF = light.cdfRows.at(y * (width + 1));
+    float rowProbability = light.cdfCols.get()[y + 1] - light.cdfCols.get()[y];
+    float colProbability = rowCDF[x + 1] - rowCDF[x];
+    return rowProbability * colProbability * float(width * height) /
+           (2.0f * M_PI * M_PI * sinTheta);
   }
 };

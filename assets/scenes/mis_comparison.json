@@ -1,0 +1,122 @@
+{
+  "sceneInfo": {
+    "backgroundColor": [0.0, 0.0, 0.0],
+    "useSky": false,
+    "camera": {
+      "eye": [0.0, 2.3, 8.5],
+      "center": [0.0, 0.1, 0.0],
+      "up": [0.0, 1.0, 0.0],
+      "clip": [0.01, 100.0]
+    },
+    "lights": []
+  },
+  "assets": {
+    "meshes": {
+      "plane": "models/plane.gltf",
+      "sphere": "models/sphere.gltf"
+    }
+  },
+  "materials": [
+    {
+      "id": "mat_floor",
+      "baseColor": [0.55, 0.58, 0.62, 1.0],
+      "metallic": 0.0,
+      "roughness": 0.8
+    },
+    {
+      "id": "mat_wall",
+      "baseColor": [0.32, 0.35, 0.4, 1.0],
+      "metallic": 0.0,
+      "roughness": 1.0
+    },
+    {
+      "id": "mat_diffuse",
+      "baseColor": [0.75, 0.25, 0.12, 1.0],
+      "metallic": 0.0,
+      "roughness": 0.8
+    },
+    {
+      "id": "mat_glossy",
+      "baseColor": [0.9, 0.75, 0.45, 1.0],
+      "metallic": 1.0,
+      "roughness": 0.06
+    },
+    {
+      "id": "mat_rough",
+      "baseColor": [0.5, 0.7, 0.9, 1.0],
+      "metallic": 1.0,
+      "roughness": 0.2
+    },
+    {
+      "id": "mat_large_emitter",
+      "emission": [5.0, 5.0, 5.0]
+    },
+    {
+      "id": "mat_small_emitter",
+      "emission": [90.0, 65.0, 40.0]
+    }
+  ],
+  "instances": [
+    {
+      "name": "Floor",
+      "meshId": "Plane",
+      "materialId": "mat_floor",
+      "transform": { "translate": [0.0, -1.0, 0.0], "scale": [1.2, 1.0, 1.2] },
+      "hitGroup": "Diffuse"
+    },
+    {
+      "name": "Backdrop",
+      "meshId": "Plane",
+      "materialId": "mat_wall",
+      "transform": {
+        "translate": [0.0, 3.0, -5.0],
+        "rotate": [90.0, 0.0, 0.0],
+        "scale": [1.2, 1.0, 0.8]
+      },
+      "hitGroup": "Diffuse"
+    },
+    {
+      "name": "Diffuse sphere",
+      "meshId": "Sphere",
+      "materialId": "mat_diffuse",
+      "transform": { "translate": [-2.7, 0.0, 0.0] },
+      "hitGroup": "Diffuse"
+    },
+    {
+      "name": "Glossy sphere",
+      "meshId": "Sphere",
+      "materialId": "mat_glossy",
+      "transform": { "translate": [0.0, 0.0, 0.0] },
+      "hitGroup": "Gltf"
+    },
+    {
+      "name": "Rough metallic sphere",
+      "meshId": "Sphere",
+      "materialId": "mat_rough",
+      "transform": { "translate": [2.7, 0.0, 0.0] },
+      "hitGroup": "Gltf"
+    },
+    {
+      "name": "Large area light",
+      "meshId": "Plane",
+      "materialId": "mat_large_emitter",
+      "transform": {
+        "translate": [1.0, 5.0, 0.0],
+        "rotate": [180.0, 0.0, 0.0],
+        "scale": [0.55, 1.0, 0.4]
+      },
+      "hitGroup": "Emissive"
+    },
+    {
+      "name": "Small area light",
+      "meshId": "Plane",
+      "materialId": "mat_small_emitter",
+      "transform": {
+        "translate": [-3.3, 4.0, 1.0],
+        "rotate": [180.0, 0.0, 0.0],
+        "scale": [0.055, 1.0, 0.055]
+      },
+      "hitGroup": "Emissive"
+    }
+  ]
+}

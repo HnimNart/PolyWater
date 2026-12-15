@@ -86,8 +86,10 @@ LightManager::extractAreaLights(const Scene& scene)
   std::vector<float> lightWeights;
   std::vector<shaderio::TriangleLight> sceneAreaLights;
 
-  for (const auto& instance : scene.instances)
+  for (size_t instanceIndex = 0; instanceIndex < scene.instances.size();
+       ++instanceIndex)
   {
+    const auto& instance = scene.instances[instanceIndex];
     // Validation
     if (instance.materialIndex < 0 ||
         instance.materialIndex >= scene.materials.size())
@@ -132,7 +134,8 @@ LightManager::extractAreaLights(const Scene& scene)
       {
         // Power approximation for MIS/Sampling weights
         float power = area * emissionLum * M_PI;
-        sceneAreaLights.push_back({v0, v1, v2, mat.emission, area});
+        sceneAreaLights.push_back({v0, v1, v2, mat.emission, area,
+                                   static_cast<uint32_t>(instanceIndex), t});
         lightWeights.push_back(power);
       }
     }
@@ -320,7 +323,7 @@ float LightManager::computeAnalyticalLightContribution(const Scene& scene)
   const shaderio::SceneInfo& sceneInfo = scene.sceneInfo;
 
   float totalAnalyticalPower{0.0f};
-  for (const auto& l : sceneInfo.punctualLights)
+  for (const auto& l : sceneInfo.light.punctualLights)
   {
 
     // Calculate base Luminance

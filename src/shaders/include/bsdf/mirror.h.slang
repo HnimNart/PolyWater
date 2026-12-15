@@ -10,6 +10,8 @@ struct MirrorBSDF : IBSDF {
       return 0.0f;
     }
 
+    float pdf(float3 L, float3 N) { return 0.0f; }
+
     float3 sample(float3 vDir, float3 worldNormal, inout uint seed, inout float3 outDir)
     {
         if (dot(vDir, worldNormal) < 0) {

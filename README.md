@@ -28,7 +28,7 @@ Parts of this framework were written with help from AI.
 - Area lights with triangle-mesh emitters and CDF-based importance sampling
 - Environment map (HDR) with 2D CDF importance sampling
 - Procedural sky with configurable sun direction, color, and intensity
-- Baked indirect lightmaps for diffuse and glTF PBR receivers, with optional chart-aware denoising
+- Baked indirect lightmaps for diffuse and glTF PBR receivers, with optional MIS and chart-aware denoising
 
 **Post-Processing**
 - HDR tonemapping compute pipeline
@@ -69,9 +69,10 @@ Parts of this framework were written with help from AI.
 - Russian Roulette path termination
 - Per-pixel multi-sample anti-aliasing with stratified jitter
 - Temporal accumulation across frames
+- Optional maximum accumulated frames (0 is unlimited); raising the limit resumes accumulation, while scene changes reset it
 - Per-material closest-hit shaders (PBR/glTF, Diffuse, Mirror, Dielectric, Volumetric, Emissive)
 - Shadow visibility rays
-- Power-CDF direct-light sampling (analytical + area + environment map, proportional to emitted power)
+- Power-CDF direct-light sampling with optional MIS between BSDF and area/environment/sky samples
 - First-hit albedo and world-space normal G-buffers for denoiser input
 
 **Acceleration Structures**

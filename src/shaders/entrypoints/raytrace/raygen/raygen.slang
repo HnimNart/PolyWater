@@ -52,6 +52,7 @@
     payload.stop = true;
     payload.emit = true;
     payload.bakeIndirect = false;
+    payload.previousBsdfPdf = 0.0f;
     payload.albedo = float3(0, 0, 0);
     payload.normal = float3(0, 0, 0);
 

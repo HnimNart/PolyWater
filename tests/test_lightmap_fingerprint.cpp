@@ -47,7 +47,7 @@ TEST(LightmapFingerprint, UvsTrackGeometryAndReceiversButNotLighting)
 
   scene.instances[0].transform[3].x = 2;
   scene.materials[0].emission.x = 3;
-  scene.sceneInfo.backgroundColor.x = 1;
+  scene.sceneInfo.light.backgroundColor.x = 1;
   EXPECT_EQ(scene::lightmapUvFingerprint(resources), original);
 
   scene.instances[0].hit_group = MaterialType::eDiffuse;

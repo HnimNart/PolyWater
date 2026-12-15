@@ -91,7 +91,7 @@ void VulkanSkyPass::execute(IRenderContext& ctx)
   const auto& vkCtx = VulkanRenderContext::get(ctx);
   const auto& sceneInfo = vkCtx.sceneResources->sceneInfo;
 
-  if (!sceneInfo.useSky)
+  if (!sceneInfo.light.useSky)
     return;
 
 #ifdef PROFILE_APP
@@ -117,7 +117,7 @@ void VulkanSkyPass::execute(IRenderContext& ctx)
   // Push Constants
   vkCmdPushConstants(
       vkCtx.cmdBuffer, m_pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0,
-      sizeof(shaderio::SkySimpleParameters), &sceneInfo.skySimpleParam);
+      sizeof(shaderio::SkySimpleParameters), &sceneInfo.light.skySimpleParam);
   vkCmdPushConstants(
       vkCtx.cmdBuffer, m_pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT,
       sizeof(shaderio::SkySimpleParameters), sizeof(glm::mat4), &invMvp);

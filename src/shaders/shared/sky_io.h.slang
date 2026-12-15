@@ -44,19 +44,6 @@ enum SkyBindings
 #endif
 
 /*-------------------------------------------------------------------------------------------------
-# Struct `SkySamplingResult`
-> Contains the resulting direction, probability density function, and radiance
-> from sampling the procedural sky.
--------------------------------------------------------------------------------------------------*/
-struct SkySamplingResult
-{
-  float3 direction;  // Direction to the sampled light
-  float  pdf;        // Probability Density Function value
-  float3 radiance;   // Light intensity
-};
-
-
-/*-------------------------------------------------------------------------------------------------
 # Struct `SkySimpleParameters`
 > Parameters for the simple sky model.
 -------------------------------------------------------------------------------------------------*/

@@ -113,21 +113,21 @@ scene::SceneData currentSceneData(const scene::SceneData& source,
   }
 
   const auto& info = resources.sceneInfo();
-  data.backgroundColor = info.backgroundColor;
-  data.useSky = info.useSky;
-  data.envmap.useEnvMap = info.useEnv;
+  data.backgroundColor = info.light.backgroundColor;
+  data.useSky = info.light.useSky;
+  data.envmap.useEnvMap = info.light.useEnv;
   if (!resources.envmapSourcePath().empty())
   {
     data.envmap.path = resources.envmapSourcePath().string();
   }
-  data.envmap.scale = info.envmapLight.scale;
-  data.envmap.rotation = info.envmapLight.rotationAzimuthDegree;
+  data.envmap.scale = info.light.envmapLight.scale;
+  data.envmap.rotation = info.light.envmapLight.rotationAzimuthDegree;
 
   data.lights.clear();
-  const int lightCount = std::clamp(info.numLights, 0, MAX_LIGHTS);
+  const int lightCount = std::clamp(info.light.numLights, 0, MAX_LIGHTS);
   for (int i = 0; i < lightCount; ++i)
   {
-    const auto& light = info.punctualLights[i];
+    const auto& light = info.light.punctualLights[i];
     data.lights.push_back(
         {light.type, light.position, light.color, light.intensity});
   }
@@ -190,6 +190,7 @@ const char* lightTypeName(shaderio::LightType type)
     case shaderio::LightType::eDirectional:
       return "Directional";
     case shaderio::LightType::eAreaLight:
+    case shaderio::LightType::eEnvironment:
       break;
   }
   return "Point";

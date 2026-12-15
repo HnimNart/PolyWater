@@ -120,34 +120,34 @@ void SceneManager::buildSceneFromData(
 
   // Fill SceneInfo (Lights & Globals)
   shaderio::SceneInfo sceneInfo = m_scene_resources.sceneInfo();
-  sceneInfo.useSky = data.useSky;
-  sceneInfo.backgroundColor = data.backgroundColor;
-  sceneInfo.numLights = 0;
+  sceneInfo.light.useSky = data.useSky;
+  sceneInfo.light.backgroundColor = data.backgroundColor;
+  sceneInfo.light.numLights = 0;
 
   for (const auto& l : data.lights)
   {
-    if (sceneInfo.numLights >= MAX_LIGHTS)
+    if (sceneInfo.light.numLights >= MAX_LIGHTS)
     {
       break;
     }
 
-    auto& light = sceneInfo.punctualLights[sceneInfo.numLights];
+    auto& light = sceneInfo.light.punctualLights[sceneInfo.light.numLights];
     light.position = l.position;
     light.color = l.color;
     light.intensity = l.intensity;
     light.type = l.type;
 
-    sceneInfo.numLights++;
+    sceneInfo.light.numLights++;
   }
-  sceneInfo.numLights = std::max(1, sceneInfo.numLights);
+  sceneInfo.light.numLights = std::max(1, sceneInfo.light.numLights);
 
   if (data.envmap.useEnvMap)
   {
     m_scene_resources.addEnvmap(
         core::findFile(data.envmap.path, searchDirs).string(),
         data.envmap.scale, data.envmap.rotation);
-    sceneInfo.useEnv = true;
-    sceneInfo.useSky = false;
+    sceneInfo.light.useEnv = true;
+    sceneInfo.light.useSky = false;
   }
   m_scene_resources.setSceneInfo(sceneInfo);
 

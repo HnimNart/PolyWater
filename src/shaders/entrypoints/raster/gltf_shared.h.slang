@@ -6,7 +6,6 @@
 
 #include "include/bsdf/pbr.h.slang"
 #include "include/geometry/vertex_fetch.h.slang"
-#include "include/light/lights.h.slang"
 #include "include/core/color.h.slang"
 
 [[vk::binding(BindRaster::eHiZTexture, 1)]] Texture2D<float> hiZTexture;

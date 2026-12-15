@@ -24,6 +24,7 @@ void rchit_mirror(inout HitPayload payload, in BuiltInTriangleIntersectionAttrib
     payload.nextRayDir = normalize(bounceDir);
     payload.stop = false;
     payload.emit = true;
+    payload.previousBsdfPdf = 0.0f;
 }
 
 

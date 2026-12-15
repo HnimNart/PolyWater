@@ -93,6 +93,12 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       hasChanged |= PE::DragInt("Samples", &params.nSamples, 1.0F, 0, 1024);
       hasChanged |=
           PE::DragInt("Max Bounces", &params.maxBounces, 1.0F, 0, 1024);
+      bool misEnabled = params.misEnabled != 0;
+      if (PE::Checkbox("Multiple Importance Sampling", &misEnabled))
+      {
+        params.misEnabled = misEnabled ? 1 : 0;
+        hasChanged = true;
+      }
       int maxFrames = renderer->maxFrames();
       if (PE::InputIntClamped("Max Frames", &maxFrames, 0, INT_MAX, 1, 100, 0,
                               "0 means unlimited. Changing the limit preserves "
@@ -100,6 +106,7 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       {
         renderer->setMaxFrames(maxFrames);
       }
+
       bool denoiseEnabled = renderer->denoise();
       if (PE::Checkbox("Denoise", &denoiseEnabled))
       {

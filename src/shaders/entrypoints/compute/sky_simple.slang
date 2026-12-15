@@ -19,7 +19,7 @@
 
 #define WORKGROUP_SIZE 16
 
-#include "include/light/sky_functions.h.slang"
+#include "include/light/simple_sky.h.slang"
 
 struct PushConstants
 {
@@ -49,7 +49,8 @@ void main(uint3 globalThreadID: SV_DispatchThreadID)
     float4 transformed = mul(float4(screenPos, 1.0F, 1.0F), pushConst.transformMatrix);
     float3 rayDir = normalize(transformed.xyz);
 
-    float3 skyColor = evalSimpleSky(pushConst.skyParams, rayDir);
+    SimpleSkySampler sky = SimpleSkySampler(pushConst.skyParams);
+    float3 skyColor = sky.eval(float3(0.0f), rayDir).color;
 
     outImage[int2(globalThreadID.xy)] = float4(skyColor, 1);
 }

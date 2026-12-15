@@ -48,6 +48,7 @@ void rchit_volumetric(inout HitPayload payload,
             payload.nextRayDir = normalize(scatteredDir);
             payload.stop = false;
             payload.emit = true;
+            payload.previousBsdfPdf = 0.0f;
             
             return; 
         } else {
@@ -70,4 +71,5 @@ void rchit_volumetric(inout HitPayload payload,
     payload.nextRayDir = normalize(nextDir);
     payload.stop = false;
     payload.emit = true;
+    payload.previousBsdfPdf = 0.0f;
 }

@@ -33,4 +33,5 @@ rchit_dielectric(inout HitPayload payload,
 
   payload.stop = false;
   payload.emit = true;
+  payload.previousBsdfPdf = 0.0f;
 }

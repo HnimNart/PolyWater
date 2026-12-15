@@ -18,6 +18,8 @@ struct DielectricEvaluator : IBSDF {
     return float3(0.0);
   }
 
+  float pdf(float3 L, float3 N) { return 0.0f; }
+
   float3 sample(float3 viewDir, float3 worldNormal, inout int seed,
                 inout float3 outDir)
   {

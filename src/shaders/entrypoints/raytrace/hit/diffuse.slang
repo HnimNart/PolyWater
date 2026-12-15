@@ -32,15 +32,17 @@ rchit_diffuse(inout HitPayload payload,
 
   SceneInfo *sceneInfo = pushConst.sceneInfoAddress.get();
   DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-  LightRaySample sample = sampleDirectLightingPowerCDF(
-      sceneInfo, worldPos, worldNormal, bsdf, payload.seed);
+  LightRaySample sample = estimateDirectLightingPowerCDF(
+      sceneInfo, worldPos, worldNormal, bsdf, payload.seed,
+      payload.depth + 1 < pushConst.renderParams.maxBounces);
   payload.color += sample.light * payload.weight;
 
   float3 bounceDir;
   payload.weight *= bsdf.sample(viewDir, worldNormal, payload.seed, bounceDir);
+  payload.previousBsdfPdf = bsdf.pdf(bounceDir, worldNormal);
 
   payload.nextRayOrigin = worldPos;
   payload.nextRayDir = normalize(bounceDir);
   payload.stop = false;
-  payload.emit = !sample.valid;
+  payload.emit = true;
 }

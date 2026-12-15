@@ -1,4 +1,4 @@
-#include "include/light/sky_functions.h.slang"
+#include "include/light/simple_sky.h.slang"
 #include "include/light/envmap.h.slang"
 #include "entrypoints/raytrace/ray_common.h.slang"
 
@@ -15,19 +15,30 @@
     return;
   }
 
-  if (sceneInfo.useEnv == 1) {
-      EnvmapSampler env;
-      payload.color += env.evalRadiance(sceneInfo.envmapLight, WorldRayDirection(), textures) * payload.weight;
-  }
-  else if (sceneInfo.useSky == 1)
+  LightStrategySampler strategySampler = LightStrategySampler(sceneInfo);
+  bool useMis = pushConst.renderParams.misEnabled != 0;
+  float3 rayDirection = WorldRayDirection();
+
+  if (sceneInfo.light.useEnv == 1)
   {
-    float3 skyColor =
-        evalSimpleSky(sceneInfo.skySimpleParam, WorldRayDirection());
-    payload.color += skyColor * payload.weight;
+    EnvmapSampler env = EnvmapSampler(sceneInfo.light.envmapLight, textures);
+    LightSample light = env.eval(WorldRayOrigin(), rayDirection);
+    float env_pdf = light.pdf;
+    payload.color += bsdfDirectLightWeight(payload.previousBsdfPdf,
+                                           strategySampler.pdf(LightStrategy::eEnvironment) * env_pdf, useMis) *
+                     light.color * light.intensity * payload.weight;
+  }
+  else if (sceneInfo.light.useSky == 1)
+  {
+    SimpleSkySampler sky = SimpleSkySampler(sceneInfo->light.skySimpleParam);
+    LightSample light = sky.eval(WorldRayOrigin(), rayDirection);
+    payload.color += bsdfDirectLightWeight(payload.previousBsdfPdf,
+                                           strategySampler.pdf(LightStrategy::eSky) * light.pdf, useMis) *
+                     light.color * light.intensity * payload.weight;
   }
   else
   {
-    payload.color += sceneInfo.backgroundColor * payload.weight;
+    payload.color += sceneInfo.light.backgroundColor * payload.weight;
   }
 
   payload.stop = true;

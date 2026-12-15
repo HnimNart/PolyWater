@@ -5,7 +5,6 @@
 
 #include "gltf_shared.h.slang"
 #include "include/bsdf/pbr.h.slang"
-#include "include/light/lights.h.slang"
 #include "shared/bindings.h"
 #include "shared/slang_types.h"
 #include "shared/structs.h"

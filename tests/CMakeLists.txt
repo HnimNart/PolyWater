@@ -103,6 +103,8 @@ if(TESTS_STANDALONE)
     )
 else()
     target_sources(unit_tests PRIVATE test_lightmap_mesh.cpp
+                                      test_light_manager.cpp
+                                      test_physical_sky.cpp
                                       test_render_graph.cpp
                                       test_lightmap_invalidation.cpp
                                       test_lightmap_fingerprint.cpp
@@ -123,6 +125,7 @@ else()
         PRIVATE
             ${CORE_SRC_DIR}
             ${CORE_SRC_DIR}/..
+            ${CMAKE_CURRENT_SOURCE_DIR}/../src/shaders
     )
 endif()
 

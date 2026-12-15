@@ -96,13 +96,13 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   resources.addInstance(std::move(instance), "object");
 
   auto& info = resources.sceneInfo();
-  info.backgroundColor = {0.2f, 0.3f, 0.4f};
-  info.useSky = true;
-  info.numLights = 1;
-  info.punctualLights[0].type = shaderio::LightType::eDirectional;
-  info.punctualLights[0].position = {2.0f, 3.0f, 4.0f};
-  info.punctualLights[0].color = {1.0f, 1.0f, 1.0f};
-  info.punctualLights[0].intensity = 5.0f;
+  info.light.backgroundColor = {0.2f, 0.3f, 0.4f};
+  info.light.useSky = true;
+  info.light.numLights = 1;
+  info.light.punctualLights[0].type = shaderio::LightType::eDirectional;
+  info.light.punctualLights[0].position = {2.0f, 3.0f, 4.0f};
+  info.light.punctualLights[0].color = {1.0f, 1.0f, 1.0f};
+  info.light.punctualLights[0].intensity = 5.0f;
 
   core::CameraManipulator camera;
   camera.setLookat({5.0f, 6.0f, 7.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
