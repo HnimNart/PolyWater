@@ -103,6 +103,7 @@ if(TESTS_STANDALONE)
     )
 else()
     target_sources(unit_tests PRIVATE test_lightmap_mesh.cpp
+                                      test_render_graph.cpp
                                       test_lightmap_invalidation.cpp
                                       test_lightmap_fingerprint.cpp
                                       test_lightmap_cache.cpp
@@ -115,6 +116,7 @@ else()
             scene_lib
             glm
             vk_backend
+            render_interfaces
     )
 
     target_include_directories(unit_tests

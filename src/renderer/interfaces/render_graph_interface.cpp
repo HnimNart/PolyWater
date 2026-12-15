@@ -33,6 +33,7 @@ void RenderGraph::compile()
   m_barriers.resize(m_passes.size());
   m_finalBarriers.clear();
   m_finalStates.clear();
+  m_endStates.clear();
 
   // Assign one unique command buffer index per pass (index == pass position).
   m_passCmdIndex.resize(m_passes.size());
@@ -125,20 +126,41 @@ void RenderGraph::compile()
 
         m_finalBarriers.push_back(barrier);
       }
+      it->second.state = finalIntent.first;
+      it->second.stage = finalIntent.second;
     }
   }
+  for (const auto& [resource, state] : globalState)
+    m_endStates[resource] = {state.state, state.stage};
 }
 
-void RenderGraph::execute(IRenderContext& ctx) const
+void RenderGraph::execute(IRenderContext& ctx, bool skipFirstPass,
+                          bool preserveFirstPassOutputs) const
 {
   for (size_t i = 0; i < m_passes.size(); ++i)
   {
     ctx.activatePass(m_passCmdIndex[i]);
     if (!m_barriers[i].empty())
     {
-      ctx.submitBarriers(m_barriers[i]);
+      if (preserveFirstPassOutputs && i == 0)
+      {
+        auto barriers = m_barriers[i];
+        for (auto& barrier : barriers)
+        {
+          auto it = m_endStates.find(barrier.resource);
+          if (it != m_endStates.end())
+          {
+            barrier.oldState = it->second.first;
+            barrier.srcStage = it->second.second;
+          }
+        }
+        ctx.submitBarriers(barriers);
+      }
+      else
+        ctx.submitBarriers(m_barriers[i]);
     }
-    m_passes[i]->execute(ctx);
+    if (!skipFirstPass || i != 0)
+      m_passes[i]->execute(ctx);
   }
 
   // Submit Final Export Barriers into the last active command buffer.

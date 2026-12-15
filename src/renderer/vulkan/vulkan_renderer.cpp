@@ -104,6 +104,7 @@ void VulkanRenderer::reload()
   m_lightmapBaker.reset();
   VulkanSlangCompiler::instance().clearCache();
   buildGraph(m_graph->name());
+  reset();
 }
 
 /**********************************************************/
@@ -257,9 +258,12 @@ void VulkanRenderer::render(IRenderContext& ctx)
   }
 
   // 5. Execute Render Graph
-  m_graph->execute(ctx);
+  const bool pathTracing = m_graph->name() == "PathTracing";
+  const bool limited = pathTracing && frameLimitReached();
+  m_graph->execute(ctx, limited, pathTracing && m_frameIndex > 0);
 
-  m_frameIndex++;
+  if (!limited)
+    m_frameIndex++;
 }
 
 /**********************************************************/
@@ -271,6 +275,7 @@ void VulkanRenderer::onResize(const WindowSize& size)
   NVVK_CHECK(m_gBuffers->update(cmd, {size.width, size.height}));
   initHiZBuffer(cmd, {size.width, size.height});
   m_context->endSingleTimeCmd(cmd);
+  reset();
 }
 
 // ---------------------------------------------------------------------------

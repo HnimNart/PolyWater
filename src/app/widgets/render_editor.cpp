@@ -2,6 +2,8 @@
 
 #include <imgui.h>
 
+#include <climits>
+
 #include "property_editor.hpp"
 #include "shaders/shared/structs.h"
 
@@ -91,6 +93,13 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       hasChanged |= PE::DragInt("Samples", &params.nSamples, 1.0F, 0, 1024);
       hasChanged |=
           PE::DragInt("Max Bounces", &params.maxBounces, 1.0F, 0, 1024);
+      int maxFrames = renderer->maxFrames();
+      if (PE::InputIntClamped("Max Frames", &maxFrames, 0, INT_MAX, 1, 100, 0,
+                              "0 means unlimited. Changing the limit preserves "
+                              "the current accumulation."))
+      {
+        renderer->setMaxFrames(maxFrames);
+      }
       bool denoiseEnabled = renderer->denoise();
       if (PE::Checkbox("Denoise", &denoiseEnabled))
       {

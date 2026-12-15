@@ -56,6 +56,13 @@ public:
   shaderio::RasterParams& rasterParams() { return m_rasterParams; }
   const ShaderManager& getShaderManager() const { return m_shaderManager; }
   uint32_t getFrameCount() const { return m_frameIndex; }
+  int maxFrames() const { return m_maxFrames; }
+  void setMaxFrames(int value) { m_maxFrames = value > 0 ? value : 0; }
+  bool frameLimitReached() const
+  {
+    return m_maxFrames > 0 &&
+           m_frameIndex >= static_cast<uint32_t>(m_maxFrames);
+  }
 
   // -------------------------------------------------------------------------
   // Output / IO
@@ -75,6 +82,7 @@ protected:
   shaderio::RasterParams m_rasterParams;
   ShaderManager m_shaderManager;
   uint32_t m_frameIndex = 0;
+  int m_maxFrames = 0;
 
   bool m_denoise{false};
 };

@@ -58,7 +58,9 @@ public:
   // -----------------------------------------------------------------------
   // EXECUTE: Delegates to the Context
   // -----------------------------------------------------------------------
-  void execute(IRenderContext& ctx) const;
+  // When preserving outputs, the graph must already have executed once.
+  void execute(IRenderContext& ctx, bool skipFirstPass = false,
+               bool preserveFirstPassOutputs = false) const;
 
 private:
   std::vector<std::unique_ptr<IRenderPass>> m_passes;
@@ -73,6 +75,8 @@ private:
   std::unordered_map<RenderOutput, std::pair<ResourceState, PipelineStage>>
       m_finalStates;
   std::vector<BarrierInfo> m_finalBarriers;
+  std::unordered_map<RenderOutput, std::pair<ResourceState, PipelineStage>>
+      m_endStates;
 
   std::string m_name = "";
 #ifdef PROFILE_APP
