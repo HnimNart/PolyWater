@@ -9,34 +9,34 @@
 #include "shared/structs.h"
 
 /**********************************************************/
-float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
-                             float3 albedo, float2 pixelPos, IBSDF bsdf,
-                             bool useLightmap)
+float3 evaluateDirectSceneLighting(Light light, float3 worldPos, float3 N,
+                                   float3 albedo, float2 pixelPos, IBSDF bsdf,
+                                   bool useLightmap)
 /**********************************************************/
 {
   float3 color = float3(0.0f);
-  float3 ambient = sceneInfo->light.backgroundColor;
+  float3 ambient = light.backgroundColor;
 
   int shadowSamples = pushConst.rasterParams.shadowSamples;
 
-  if (sceneInfo->light.useSky == 1)
-    color += estimateRasterSunLightingShadow(sceneInfo->light.skySimpleParam,
-                                             worldPos, N, bsdf, shadowSamples);
+  if (light.useSky == 1)
+    color += estimateRasterSunLightingShadow(light.skySimpleParam, worldPos, N,
+                                             bsdf, shadowSamples);
 
-  AnalyticalLightSampler analyticalSampler = AnalyticalLightSampler(
-      &sceneInfo->light.punctualLights[0], sceneInfo->light.numLights);
+  AnalyticalLightSampler analyticalSampler =
+      AnalyticalLightSampler(&light.punctualLights[0], light.numLights);
   color += analyticalSampler.estimateRasterLightingShadow(worldPos, N, pixelPos,
                                                           bsdf, shadowSamples);
-  AreaLightSampler areaSampler = AreaLightSampler(sceneInfo->light.areaLight);
+  AreaLightSampler areaSampler = AreaLightSampler(light.areaLight);
   color += areaSampler.estimateRasterLightingShadow(worldPos, N, pixelPos, bsdf,
                                                     shadowSamples);
 
   if (pushConst.rasterParams.environmentSamples > 0)
     return color + estimateEnvironmentLightingCosineShadow(
-                       sceneInfo, worldPos, N, pixelPos, bsdf,
+                       light, worldPos, N, pixelPos, bsdf,
                        pushConst.rasterParams.environmentSamples);
-  if (sceneInfo->light.useSky == 1)
-    ambient = estimateRasterSkyAmbient(sceneInfo->light.skySimpleParam, N);
+  if (light.useSky == 1)
+    ambient = estimateRasterSkyAmbient(light.skySimpleParam, N);
 
   return color + (useLightmap ? float3(0.0f) : ambient * albedo * 0.025);
 }
@@ -74,9 +74,9 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
       }
 
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-      finalColor =
-          evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
-                                stage.sv_position.xy, bsdf, useLightmap);
+      finalColor = evaluateDirectSceneLighting(sceneInfo->light, stage.worldPos,
+                                               N, albedo, stage.sv_position.xy,
+                                               bsdf, useLightmap);
       if (useLightmap)
         finalColor += textures[instance.lightmapTextureIndex]
                           .Sample(stage.lightmapTexCoord)
@@ -118,15 +118,17 @@ float3 evaluateSceneLighting(SceneInfo* sceneInfo, float3 worldPos, float3 N,
 
       PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
                                        material.metallicFactor);
-      finalColor =
-          evaluateSceneLighting(sceneInfo, stage.worldPos, N, albedo,
-                                stage.sv_position.xy, bsdf, useLightmap);
+      finalColor = evaluateDirectSceneLighting(sceneInfo->light, stage.worldPos,
+                                               N, albedo, stage.sv_position.xy,
+                                               bsdf, useLightmap);
       if (useLightmap)
+      {
         finalColor += textures[instance.lightmapTextureIndex]
                           .Sample(stage.lightmapTexCoord)
                           .rgb *
                       albedo * (1.0f - material.metallicFactor) *
                       (0.96f * M_1_PI);
+      }
       outNormal = N;
       outAlbedo = albedo;
       break;
