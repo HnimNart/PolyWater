@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../scene_resources.hpp"
+#include "lightmap_bake.hpp"
 #include "lightmap_surface.hpp"
 #include "lightmap_uv.hpp"
 
@@ -25,10 +26,7 @@ public:
   {
     std::function<size_t()> availableTextures;
     std::function<void()> waitForIdle;
-    std::function<std::vector<glm::vec4>(uint32_t, uint32_t,
-                                         std::span<const LightmapSurfaceSample>,
-                                         int, int, uint32_t, float)>
-        bake;
+    std::function<std::vector<glm::vec4>(const LightmapBakeParams&)> bake;
   };
 
   struct Settings
@@ -38,6 +36,7 @@ public:
     int bounces = 4;
     int rowsPerStep = 1024;
     float maxIrradiance = 1.0f;
+    bool misEnabled = true;
     bool denoise = false;
     float denoiseStrength = 0.5f;
   };
@@ -111,7 +110,9 @@ public:
   bool bakeStale() const
   /**********************************************************/
   {
-    return m_bakedRevision && *m_bakedRevision != m_resources.contentRevision();
+    return m_bakedRevision &&
+           (*m_bakedRevision != m_resources.contentRevision() ||
+            (m_bakedMisEnabled && *m_bakedMisEnabled != m_settings.misEnabled));
   }
   /**********************************************************/
   bool bakedUvsCurrent() const
@@ -144,6 +145,7 @@ private:
     int bounces = 4;
     uint32_t rowsPerStep = 32;
     float maxIrradiance = 1.0f;
+    bool misEnabled = true;
     bool denoise = false;
     float denoiseStrength = 0.5f;
     uint32_t padding = 4;
@@ -186,6 +188,7 @@ private:
   bool m_changed = false;
   std::string m_bakeStatus;
   std::optional<uint64_t> m_bakedRevision;
+  std::optional<bool> m_bakedMisEnabled;
   std::optional<uint64_t> m_bakedUvsRevision;
   std::filesystem::path m_lightmapCachePath;
   std::filesystem::path m_lightmapUvCachePath;

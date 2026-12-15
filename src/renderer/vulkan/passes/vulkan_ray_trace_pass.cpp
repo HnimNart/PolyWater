@@ -325,14 +325,12 @@ void VulkanRayTracePass::execute(IRenderContext& ctx)
 
 /**********************************************************/
 void VulkanRayTracePass::recordLightmapBake(
-    VkCommandBuffer cmd, const shaderio::PushConstant& constants,
-    VkExtent2D size, VkImageView output, VkImageView positions,
-    VkImageView normals, VkImageView geometricNormals)
+    const LightmapBakeRecordParams& params)
 /**********************************************************/
 {
   assert(m_lightmapBake);
-  recordRays(cmd, constants, size, output, geometricNormals, positions,
-             normals);
+  recordRays(params.cmd, params.constants, params.size, params.output,
+             params.geometricNormals, params.positions, params.normals);
 }
 
 /**********************************************************/

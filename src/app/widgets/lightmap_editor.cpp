@@ -69,7 +69,8 @@ bool LightmapEditor::render(scene::LightmapController& lightmaps,
     {
       ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.7f, 0.2f, 1.0f));
       ImGui::TextWrapped(
-          "Scene changed: baked lighting is out of date; rebake to update.");
+          "Scene or bake settings changed: baked lighting is out of date; "
+          "rebake to update.");
       ImGui::PopStyleColor();
     }
     auto& settings = lightmaps.settings();
@@ -99,6 +100,10 @@ bool LightmapEditor::render(scene::LightmapController& lightmaps,
 
     ImGui::SliderInt("Bake samples", &settings.samples, 1, 4096);
     ImGui::SliderInt("Bake bounces", &settings.bounces, 1, 16);
+    ImGui::Checkbox("Use MIS for lightmap bake", &settings.misEnabled);
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip(
+          "Use multiple importance sampling for indirect lightmap bounces.");
     if (ImGui::InputInt("Bake rows per step", &settings.rowsPerStep))
       settings.rowsPerStep = std::clamp(settings.rowsPerStep, 1, 8192);
     if (ImGui::IsItemHovered())

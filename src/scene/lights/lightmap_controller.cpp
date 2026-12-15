@@ -125,6 +125,7 @@ void LightmapController::reset()
   m_uvRequested = false;
   m_bakeRequested = false;
   m_bakedRevision.reset();
+  m_bakedMisEnabled.reset();
   m_bakedUvsRevision.reset();
   m_bakeTiming.reset();
   m_bakeStatus.clear();
@@ -337,6 +338,7 @@ void LightmapController::prepareLightmapBake(BakeJob& job)
   job.bounces = m_settings.bounces;
   job.rowsPerStep = static_cast<uint32_t>(m_settings.rowsPerStep);
   job.maxIrradiance = m_settings.maxIrradiance;
+  job.misEnabled = m_settings.misEnabled;
   job.denoise = m_settings.denoise;
   job.denoiseStrength = m_settings.denoiseStrength;
   job.textures.reserve(job.receivers.size());
@@ -498,9 +500,16 @@ void LightmapController::stepLightmapBake()
                     [](const auto& sample) { return sample.covered; }))
     {
       const auto stepStart = std::chrono::steady_clock::now();
-      auto texels = m_backend.bake(mesh.uv.width, rows, surface, job.samples,
-                                   job.bounces, job.nextRow,
-                                   job.maxIrradiance);
+      auto texels = m_backend.bake({.scene = m_resources,
+                                    .width = mesh.uv.width,
+                                    .height = rows,
+                                    .surface = surface,
+                                    .samples = job.samples,
+                                    .bounces = job.bounces,
+                                    .padding = 0,
+                                    .rowOffset = job.nextRow,
+                                    .maxIrradiance = job.maxIrradiance,
+                                    .misEnabled = job.misEnabled});
       const double stepSeconds =
           std::chrono::duration<double>(std::chrono::steady_clock::now() -
                                         stepStart)
@@ -543,6 +552,7 @@ void LightmapController::stepLightmapBake()
       cache.samples = uint32_t(job.samples);
       cache.bounces = uint32_t(job.bounces);
       cache.maxIrradiance = job.maxIrradiance;
+      cache.misEnabled = job.misEnabled;
       cache.padding = job.padding;
       for (const auto& [meshId, mesh] : job.meshes)
         cache.meshes.push_back(
@@ -562,6 +572,7 @@ void LightmapController::stepLightmapBake()
         meshes.push_back({meshId, std::move(mesh.payload)});
       resources.installLightmaps(std::move(meshes), std::move(job.textures));
       const auto skippedUvTriangles = job.skippedUvTriangles;
+      m_bakedMisEnabled = job.misEnabled;
       finishBakeTiming();
       m_bakeJob.reset();
       m_bakedRevision = resources.contentRevision();
@@ -649,10 +660,13 @@ void LightmapController::restoreLightmapCache()
     m_bakedUvsRevision = m_preparedUvsRevision;
     m_uvPreviewRevision.reset();
     m_bakedRevision = resources.contentRevision();
+    m_bakedMisEnabled = cache->misEnabled;
     m_settings.resolution = int(cache->resolution);
     m_settings.samples = int(cache->samples);
     m_settings.bounces = int(cache->bounces);
     m_settings.maxIrradiance = cache->maxIrradiance;
+    if (cache->misEnabled)
+      m_settings.misEnabled = *cache->misEnabled;
     m_bakeStatus = "Loaded cached lightmaps";
     LOGI("Loaded cached lightmaps from %s\n",
          m_lightmapCachePath.string().c_str());

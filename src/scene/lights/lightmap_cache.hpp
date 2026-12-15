@@ -35,6 +35,7 @@ struct LightmapCache
   uint32_t samples = 0;
   uint32_t bounces = 0;
   float maxIrradiance = 10.0f;
+  std::optional<bool> misEnabled;
   uint32_t padding = 0;
   std::vector<CachedLightmapMesh> meshes;
   std::vector<CachedLightmapInstance> instances;
@@ -42,10 +43,12 @@ struct LightmapCache
 
 void saveLightmapCache(const std::filesystem::path& path,
                        const LightmapCache& cache);
-std::optional<LightmapCache> loadLightmapCache(
-    const std::filesystem::path& path, const std::string& fingerprint);
+std::optional<LightmapCache>
+loadLightmapCache(const std::filesystem::path& path,
+                  const std::string& fingerprint);
 void saveLightmapUvCache(const std::filesystem::path& path,
                          const LightmapUvCache& cache);
-std::optional<LightmapUvCache> loadLightmapUvCache(
-    const std::filesystem::path& path, const std::string& fingerprint);
+std::optional<LightmapUvCache>
+loadLightmapUvCache(const std::filesystem::path& path,
+                    const std::string& fingerprint);
 }  // namespace scene

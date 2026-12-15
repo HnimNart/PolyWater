@@ -61,12 +61,19 @@ public:
   // -------------------------------------------------------------------------
   // Execution
   // -------------------------------------------------------------------------
+  struct LightmapBakeRecordParams
+  {
+    VkCommandBuffer cmd;
+    const shaderio::PushConstant& constants;
+    VkExtent2D size;
+    VkImageView output;
+    VkImageView positions;
+    VkImageView normals;
+    VkImageView geometricNormals;
+  };
+
   void execute(IRenderContext& ctx) override;
-  void recordLightmapBake(VkCommandBuffer cmd,
-                          const shaderio::PushConstant& constants,
-                          VkExtent2D size, VkImageView output,
-                          VkImageView positions, VkImageView normals,
-                          VkImageView geometricNormals);
+  void recordLightmapBake(const LightmapBakeRecordParams& params);
   std::string_view name() const override { return "PathTracing"; }
 #ifdef PROFILE_APP
   void setGpuTimer(nvvk::ProfilerGpuTimer* t) { m_gpuTimer = t; }

@@ -54,14 +54,9 @@ void VulkanRendererElement::onAttach(app::Application* app)
       scene::LightmapController::Backend{
           [this] { return m_renderer->availableLightmapTextures(); },
           [this] { m_renderer->waitForIdle(); },
-          [this](uint32_t width, uint32_t height,
-                 std::span<const scene::LightmapSurfaceSample> surface,
-                 int samples, int bounces, uint32_t rowOffset,
-                 float maxIrradiance)
+          [this](const scene::LightmapBakeParams& params)
           {
-            return m_renderer->bakeIndirectLightmap(
-                m_sceneManager.sceneResourceManager(), width, height, surface,
-                samples, bounces, 0, rowOffset, maxIrradiance);
+            return m_renderer->bakeIndirectLightmap(params);
           }});
 
   loadScene(m_sceneFile);

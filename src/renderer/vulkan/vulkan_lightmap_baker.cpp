@@ -99,12 +99,12 @@ VulkanLightmapBaker::~VulkanLightmapBaker()
 }
 
 /**********************************************************/
-std::vector<glm::vec4> VulkanLightmapBaker::bake(
-    const scene::SceneResourcesManager& scene, uint32_t width, uint32_t height,
-    std::span<const scene::LightmapSurfaceSample> surface, int samples,
-    int bounces, uint32_t padding, uint32_t rowOffset, float maxIrradiance)
+std::vector<glm::vec4>
+VulkanLightmapBaker::bake(const scene::LightmapBakeParams& params)
 /**********************************************************/
 {
+  const auto& [scene, width, height, surface, samples, bounces, padding,
+               rowOffset, maxIrradiance, misEnabled] = params;
   if (width == 0 || height == 0 || width > 8192 || height > 8192 ||
       surface.size() != size_t(width) * height || samples <= 0 ||
       samples > 65536 || bounces <= 0 || bounces > 64 || padding > 32 ||
@@ -212,6 +212,7 @@ std::vector<glm::vec4> VulkanLightmapBaker::bake(
   constants.renderParams.nBouncesRR = 3;
   constants.renderParams.frameIdx = rowOffset;
   constants.renderParams.lightmapMaxIrradiance = maxIrradiance;
+  constants.renderParams.misEnabled = misEnabled ? 1u : 0u;
   VkMemoryBarrier2 sceneBarrier{
       .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
       .srcStageMask = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
@@ -222,11 +223,14 @@ std::vector<glm::vec4> VulkanLightmapBaker::bake(
                               .memoryBarrierCount = 1,
                               .pMemoryBarriers = &sceneBarrier};
   vkCmdPipelineBarrier2(cmd, &dependency);
-  m_pipeline->recordLightmapBake(cmd, constants, {width, height},
-                                resources.output.descriptor.imageView,
-                                resources.positions.descriptor.imageView,
-                                resources.normals.descriptor.imageView,
-                                resources.geometricNormals.descriptor.imageView);
+  m_pipeline->recordLightmapBake(
+      {.cmd = cmd,
+       .constants = constants,
+       .size = {width, height},
+       .output = resources.output.descriptor.imageView,
+       .positions = resources.positions.descriptor.imageView,
+       .normals = resources.normals.descriptor.imageView,
+       .geometricNormals = resources.geometricNormals.descriptor.imageView});
   nvvk::cmdImageMemoryBarrier(
       cmd, resources.output,
       {.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,

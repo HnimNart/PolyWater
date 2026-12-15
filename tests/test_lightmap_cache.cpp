@@ -18,6 +18,7 @@ TEST(LightmapCache, RoundTripsHdrAndRejectsStaleAndCorruptData)
   cache.samples = 8;
   cache.bounces = 3;
   cache.maxIrradiance = 6.5f;
+  cache.misEnabled = false;
   cache.padding = 2;
   scene::CachedLightmapMesh mesh;
   mesh.name = "mesh";
@@ -40,8 +41,15 @@ TEST(LightmapCache, RoundTripsHdrAndRejectsStaleAndCorruptData)
   ASSERT_TRUE(loaded);
   ASSERT_EQ(loaded->instances.size(), 1u);
   EXPECT_FLOAT_EQ(loaded->maxIrradiance, cache.maxIrradiance);
+  ASSERT_TRUE(loaded->misEnabled.has_value());
+  EXPECT_FALSE(*loaded->misEnabled);
   EXPECT_EQ(loaded->instances[0].image.pixels, instance.image.pixels);
   EXPECT_EQ(loaded->meshes[0].uv.indices, mesh.uv.indices);
+  cache.misEnabled.reset();
+  scene::saveLightmapCache(path, cache);
+  loaded = scene::loadLightmapCache(path, cache.fingerprint);
+  ASSERT_TRUE(loaded);
+  EXPECT_FALSE(loaded->misEnabled.has_value());
   EXPECT_FALSE(scene::loadLightmapCache(path, std::string(32, 'b')));
   cache.meshes[0].uv.indices[0] = 9;
   EXPECT_THROW(scene::saveLightmapCache(path, cache), std::runtime_error);

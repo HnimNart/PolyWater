@@ -1,17 +1,11 @@
 #pragma once
 
 #include <memory>
-#include <span>
 #include <vector>
 
 #include <glm/glm.hpp>
 
-#include "scene/lights/lightmap_surface.hpp"
-
-namespace scene
-{
-class SceneResourcesManager;
-}
+#include "scene/lights/lightmap_bake.hpp"
 
 class ShaderManager;
 
@@ -34,11 +28,7 @@ public:
   VulkanLightmapBaker(const VulkanLightmapBaker&) = delete;
   VulkanLightmapBaker& operator=(const VulkanLightmapBaker&) = delete;
 
-  std::vector<glm::vec4> bake(
-      const scene::SceneResourcesManager& scene, uint32_t width, uint32_t height,
-      std::span<const scene::LightmapSurfaceSample> surface, int samples,
-      int bounces, uint32_t padding, uint32_t rowOffset,
-      float maxIrradiance);
+  std::vector<glm::vec4> bake(const scene::LightmapBakeParams& params);
 
 private:
   VulkanContextManager& m_context;

@@ -423,17 +423,24 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   };
   int bakedTiles = 0;
   std::vector<float> bakedMaxIrradiance;
+  std::vector<bool> bakedMis;
   std::vector<std::pair<uint32_t, uint32_t>> bakedRows;
+  const scene::SceneResourcesManager* expectedScene = nullptr;
   bool invalidTile = true;
   bool noisyBake = false;
   scene::LightmapController::Backend backend{
       [] { return size_t(16); },
       [] {},
-      [&](uint32_t width, uint32_t height,
-          std::span<const scene::LightmapSurfaceSample> surface,
-          int, int, uint32_t firstRow, float maxIrradiance) {
+      [&](const scene::LightmapBakeParams& params) {
+        const auto& [scene, width, height, surface, samples, bounces, padding,
+                     firstRow, maxIrradiance, misEnabled] = params;
         ++bakedTiles;
+        EXPECT_EQ(&scene, expectedScene);
+        EXPECT_EQ(samples, 1);
+        EXPECT_EQ(bounces, 4);
+        EXPECT_EQ(padding, 0u);
         bakedMaxIrradiance.push_back(maxIrradiance);
+        bakedMis.push_back(misEnabled);
         bakedRows.emplace_back(firstRow, height);
         EXPECT_EQ(surface.size(), size_t(width) * height);
         if (invalidTile)
@@ -450,8 +457,10 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
         return std::vector<glm::vec4>(surface.size(), glm::vec4(0.25f));
       }};
   auto resources = makeResources();
+  expectedScene = resources.get();
   scene::LightmapController controller(*resources, backend);
   EXPECT_FALSE(controller.settings().denoise);
+  EXPECT_TRUE(controller.settings().misEnabled);
   EXPECT_FALSE(controller.bakedUvsCurrent());
   controller.settings().resolution = 32;
   controller.settings().samples = 1;
@@ -512,11 +521,14 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   EXPECT_EQ(controller.status(), "Bake cancelled");
 
   controller.settings().rowsPerStep = 7;
+  controller.settings().misEnabled = false;
   bakedRows.clear();
+  bakedMis.clear();
   controller.requestBake();
   controller.update();
   ASSERT_TRUE(controller.active());
   controller.settings().rowsPerStep = 1;
+  controller.settings().misEnabled = true;
   while (controller.active() && std::chrono::steady_clock::now() < deadline)
     controller.update();
   ASSERT_FALSE(controller.active());
@@ -532,6 +544,11 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
     EXPECT_GE(height, 1u);
     EXPECT_LE(height, 7u);
   }
+  ASSERT_FALSE(bakedMis.empty());
+  EXPECT_TRUE(std::none_of(bakedMis.begin(), bakedMis.end(),
+                           [](bool enabled) { return enabled; }));
+  EXPECT_TRUE(controller.bakeStale());
+  controller.settings().misEnabled = false;
   controller.settings().rowsPerStep = 32;
   EXPECT_GT(bakedTiles, 0);
   ASSERT_FALSE(bakedMaxIrradiance.empty());
@@ -549,7 +566,20 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   EXPECT_TRUE(restored.uvsCurrent());
   EXPECT_TRUE(restored.bakedUvsCurrent());
   EXPECT_FLOAT_EQ(restored.settings().maxIrradiance, 6.5f);
+  EXPECT_FALSE(restored.settings().misEnabled);
   EXPECT_GT(reloaded->data().instances[0].lightmapTextureIndex, 0u);
+
+  auto legacyCache = scene::loadLightmapCache(
+      lightmapPath, scene::lightmapFingerprint(*resources));
+  ASSERT_TRUE(legacyCache);
+  legacyCache->misEnabled.reset();
+  scene::saveLightmapCache(lightmapPath, *legacyCache);
+  auto legacyResources = makeResources();
+  scene::LightmapController legacy(*legacyResources, backend);
+  legacy.load(scenePath);
+  EXPECT_TRUE(legacy.settings().misEnabled);
+  EXPECT_FALSE(legacy.bakeStale());
+  EXPECT_GT(legacyResources->data().instances[0].lightmapTextureIndex, 0u);
 
   const auto bakedTexture = resources->data().instances[0].lightmapTextureIndex;
   resources->onLightChange(NoneChanged);
@@ -567,6 +597,8 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
 
   invalidTile = false;
   noisyBake = true;
+  controller.settings().misEnabled = true;
+  bakedMis.clear();
   controller.settings().denoise = true;
   controller.settings().denoiseStrength = 1.0f;
   const auto instance = resources->data().instances[0];
@@ -592,12 +624,17 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   while (controller.active() && std::chrono::steady_clock::now() < rebakeDeadline)
     controller.update();
   ASSERT_FALSE(controller.active());
+  ASSERT_FALSE(bakedMis.empty());
+  EXPECT_TRUE(std::all_of(bakedMis.begin(), bakedMis.end(),
+                          [](bool enabled) { return enabled; }));
   EXPECT_FALSE(controller.bakeStale());
   EXPECT_FALSE(resources->requireRebuild());
   EXPECT_NE(resources->data().instances[0].lightmapTextureIndex, bakedTexture);
   const auto cache = scene::loadLightmapCache(
       lightmapPath, scene::lightmapFingerprint(*resources));
   ASSERT_TRUE(cache);
+  ASSERT_TRUE(cache->misEnabled.has_value());
+  EXPECT_TRUE(*cache->misEnabled);
   ASSERT_EQ(cache->instances.size(), 1u);
   ASSERT_EQ(cache->instances[0].image.pixels.size(),
             expected.size() * sizeof(glm::vec4));

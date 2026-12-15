@@ -130,16 +130,13 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
 
 /**********************************************************/
 std::vector<glm::vec4> VulkanRenderer::bakeIndirectLightmap(
-    const scene::SceneResourcesManager& scene, uint32_t width, uint32_t height,
-    std::span<const scene::LightmapSurfaceSample> surface, int samples,
-    int bounces, uint32_t padding, uint32_t rowOffset, float maxIrradiance)
+    const scene::LightmapBakeParams& params)
 /**********************************************************/
 {
   if (!m_lightmapBaker)
     m_lightmapBaker = std::make_unique<VulkanLightmapBaker>(
         *m_context, *m_resources, *m_accel, m_shaderManager);
-  return m_lightmapBaker->bake(scene, width, height, surface, samples, bounces,
-                               padding, rowOffset, maxIrradiance);
+  return m_lightmapBaker->bake(params);
 }
 
 /**********************************************************/

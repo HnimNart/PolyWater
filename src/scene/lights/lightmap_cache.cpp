@@ -270,6 +270,8 @@ void saveLightmapCache(const std::filesystem::path& path, const LightmapCache& c
                {"bounces", c.bounces},
                {"maxIrradiance", c.maxIrradiance}, {"padding", c.padding},
                {"meshes", encodeMeshes(c.meshes)}, {"instances", Json::array()}};
+  if (c.misEnabled)
+    root["misEnabled"] = *c.misEnabled;
   for (const auto& i : c.instances)
     root["instances"].push_back(
         {{"name", i.name}, {"mesh", i.meshName}, {"width", i.image.width},
@@ -298,6 +300,8 @@ std::optional<LightmapCache> loadLightmapCache(
     c.samples = root.at("samples").get<uint32_t>();
     c.bounces = root.at("bounces").get<uint32_t>();
     c.maxIrradiance = root.value("maxIrradiance", 10.0f);
+    if (root.contains("misEnabled"))
+      c.misEnabled = root.at("misEnabled").get<bool>();
     c.padding = root.at("padding").get<uint32_t>();
     c.meshes = decodeMeshes(root.at("meshes"));
     for (const auto& item : root.at("instances"))

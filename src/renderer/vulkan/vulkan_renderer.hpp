@@ -6,6 +6,7 @@
 #include "renderer/interfaces/renderer_interface.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_preview_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ray_trace_pass.hpp"
+#include "scene/lights/lightmap_bake.hpp"
 #include "scene/lights/lightmap_controller.hpp"
 #include "scene/lights/lightmap_surface.hpp"
 #include "scene/scene_manager.hpp"
@@ -52,11 +53,7 @@ public:
   void reload() override;
   bool update(const scene::SceneResourcesManager& scene) override;
   std::vector<glm::vec4>
-  bakeIndirectLightmap(const scene::SceneResourcesManager& scene,
-                       uint32_t width, uint32_t height,
-                       std::span<const scene::LightmapSurfaceSample> surface,
-                       int samples, int bounces, uint32_t padding,
-                       uint32_t rowOffset, float maxIrradiance);
+  bakeIndirectLightmap(const scene::LightmapBakeParams& params);
   void waitForIdle();
   size_t availableLightmapTextures() const;
   void updateLightmapPreview(const scene::LightmapController& lightmaps);
