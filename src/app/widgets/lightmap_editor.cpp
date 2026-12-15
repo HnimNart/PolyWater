@@ -2,6 +2,7 @@
 
 #include <fmt/format.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <cmath>
@@ -29,6 +30,7 @@ void LightmapEditor::reset()
 /**********************************************************/
 {
   m_showLightmapUvs = false;
+  m_focusLightmapUvs = false;
   m_showLightmapTexelGrid = false;
   m_texelGridError.clear();
   m_uvPreviewMesh.reset();
@@ -83,9 +85,11 @@ bool LightmapEditor::render(scene::LightmapController& lightmaps,
 
     ImGui::BeginDisabled(!preparedUvs || preparedUvs->meshes.empty());
     if (ImGui::Button("View UV maps"))
+    {
       m_showLightmapUvs = true;
-    if (ImGui::Checkbox("Show lightmap texels in viewport",
-                        &m_showLightmapTexelGrid))
+      m_focusLightmapUvs = true;
+    }
+    if (ImGui::Checkbox("Overlay lightmap texels", &m_showLightmapTexelGrid))
     {
       m_texelGridError.clear();
       changed = true;
@@ -167,6 +171,31 @@ void LightmapEditor::renderWindow(scene::LightmapController& lightmaps,
     return;
 
   ImGui::SetNextWindowSize(ImVec2(720, 740), ImGuiCond_FirstUseEver);
+  if (m_focusLightmapUvs)
+  {
+    constexpr const char* windowName = "Lightmap UV maps";
+    const ImGuiWindow* window = ImGui::FindWindowByName(windowName);
+    const ImGuiWindowSettings* settings =
+        ImGui::FindWindowSettingsByID(ImHashStr(windowName));
+    const ImGuiID dockId =
+        window ? window->DockId : settings ? settings->DockId : 0;
+    const ImGuiDockNode* node = ImGui::DockBuilderGetNode(dockId);
+    // A saved tabless dock can hide the preview with no way to select it.
+    if (node && node->IsNoTabBar())
+    {
+      const ImGuiViewport* viewport = ImGui::GetMainViewport();
+      ImGui::SetNextWindowDockID(0, ImGuiCond_Always);
+      ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always,
+                              ImVec2(0.5f, 0.5f));
+      ImGui::SetNextWindowSize(
+          ImVec2(std::min(720.0f, viewport->WorkSize.x),
+                 std::min(740.0f, viewport->WorkSize.y)),
+          ImGuiCond_Always);
+    }
+    ImGui::SetNextWindowFocus();
+    ImGui::SetNextWindowCollapsed(false);
+    m_focusLightmapUvs = false;
+  }
   if (ImGui::Begin("Lightmap UV maps", &m_showLightmapUvs))
   {
     const auto* preparedUvs = lightmaps.preparedUvs();

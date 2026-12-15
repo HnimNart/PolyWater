@@ -21,6 +21,7 @@ public:
 
 private:
   bool m_showLightmapUvs = false;
+  bool m_focusLightmapUvs = false;
   bool m_showLightmapTexelGrid = false;
   std::string m_texelGridError;
   std::optional<MeshID> m_uvPreviewMesh;
