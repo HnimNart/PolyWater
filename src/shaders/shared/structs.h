@@ -189,6 +189,14 @@ struct PunctualLight
   float coneAngle;
 };
 
+struct PunctualLights
+{
+  float totalPower = 0.0f;
+  int numLights;
+  PunctualLight lights[MAX_LIGHTS];
+};
+CHECK_STRUCT_ALIGNMENT(PunctualLights)
+
 struct TriangleLight
 {
   float3 v0, v1, v2;
@@ -272,9 +280,8 @@ struct Light
   int useSky;
   int useEnv;
   float3 backgroundColor;
-  float totalAnalyticalPower = 0.0;
-  int numLights;
-  PunctualLight punctualLights[MAX_LIGHTS];
+  PunctualLights punctual;
+  float totalSkyPower = 0.0f;
   SkySimpleParameters skySimpleParam;
 
   AreaLight areaLight;

@@ -124,10 +124,10 @@ scene::SceneData currentSceneData(const scene::SceneData& source,
   data.envmap.rotation = info.light.envmapLight.rotationAzimuthDegree;
 
   data.lights.clear();
-  const int lightCount = std::clamp(info.light.numLights, 0, MAX_LIGHTS);
+  const int lightCount = std::clamp(info.light.punctual.numLights, 0, MAX_LIGHTS);
   for (int i = 0; i < lightCount; ++i)
   {
-    const auto& light = info.light.punctualLights[i];
+    const auto& light = info.light.punctual.lights[i];
     data.lights.push_back(
         {light.type, light.position, light.color, light.intensity});
   }

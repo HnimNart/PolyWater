@@ -174,7 +174,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   }
 
   // Punctual Lights Section
-  int lightCount = std::clamp(sceneInfo.light.numLights, 0, MAX_LIGHTS);
+  int lightCount = std::clamp(sceneInfo.light.punctual.numLights, 0, MAX_LIGHTS);
   char punctualHeader[64];
   std::snprintf(punctualHeader, sizeof(punctualHeader),
                 "Punctual Lights (%d/%d)##PunctualLights", lightCount,
@@ -186,7 +186,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     if (lightCount < MAX_LIGHTS && ImGui::Button("+ Add Light"))
     {
-      auto& newLight = sceneInfo.light.punctualLights[lightCount];
+      auto& newLight = sceneInfo.light.punctual.lights[lightCount];
       newLight = {};
       newLight.type = shaderio::LightType::ePoint;
       newLight.position = glm::vec3(0.0f, 3.0f, 0.0f);
@@ -194,8 +194,8 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       newLight.color = glm::vec3(1.0f);
       newLight.intensity = 10.0f;
       newLight.coneAngle = glm::radians(45.0f);
-      sceneInfo.light.numLights = lightCount + 1;
-      lightCount = sceneInfo.light.numLights;
+      sceneInfo.light.punctual.numLights = lightCount + 1;
+      lightCount = sceneInfo.light.punctual.numLights;
       mask |= LightChangedBitMask::PunctualLightChanged;
     }
 
@@ -214,7 +214,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     for (int i = 0; i < lightCount; ++i)
     {
       ImGui::PushID(i);
-      auto& light = sceneInfo.light.punctualLights[i];
+      auto& light = sceneInfo.light.punctual.lights[i];
       int typeIdx = std::clamp(static_cast<int>(light.type), 0, 3);
 
       char lightLabel[64];
@@ -281,9 +281,9 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     {
       for (int i = removeIndex; i < lightCount - 1; ++i)
       {
-        sceneInfo.light.punctualLights[i] = sceneInfo.light.punctualLights[i + 1];
+        sceneInfo.light.punctual.lights[i] = sceneInfo.light.punctual.lights[i + 1];
       }
-      sceneInfo.light.numLights = std::max(0, lightCount - 1);
+      sceneInfo.light.punctual.numLights = std::max(0, lightCount - 1);
       mask |= LightChangedBitMask::PunctualLightChanged;
     }
 

@@ -507,6 +507,10 @@ void SceneResourcesManager::uploadLights(LightChangedBitMask mask)
 {
   shaderio::SceneInfo& sceneInfo = m_scene_resources.sceneInfo;
 
+  if (mask & LightChangedBitMask::EnvmapChanged)
+    sceneInfo.light.totalSkyPower =
+        LightManager::computeSkyLightContribution(sceneInfo.light.skySimpleParam);
+
   // 1. Handle Environment Map Changes
   if ((mask & LightChangedBitMask::EnvmapChanged) && m_pendingEnvmap)
   {
@@ -533,7 +537,7 @@ void SceneResourcesManager::uploadLights(LightChangedBitMask mask)
   // 3. Recalculate Analytical Power
   if (mask != LightChangedBitMask::NoneChanged)
   {
-    sceneInfo.light.totalAnalyticalPower =
+    sceneInfo.light.punctual.totalPower =
         m_lights.computeAnalyticalLightContribution(m_scene_resources);
   }
 }
@@ -652,6 +656,8 @@ void SceneResourcesManager::onInstanceChange()
 void SceneResourcesManager::setSceneInfo(shaderio::SceneInfo sceneInfo)
 /**********************************************************/
 {
+  sceneInfo.light.totalSkyPower =
+      LightManager::computeSkyLightContribution(sceneInfo.light.skySimpleParam);
   m_scene_resources.sceneInfo = sceneInfo;
 }
 

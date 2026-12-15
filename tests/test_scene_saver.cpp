@@ -98,11 +98,11 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   auto& info = resources.sceneInfo();
   info.light.backgroundColor = {0.2f, 0.3f, 0.4f};
   info.light.useSky = true;
-  info.light.numLights = 1;
-  info.light.punctualLights[0].type = shaderio::LightType::eDirectional;
-  info.light.punctualLights[0].position = {2.0f, 3.0f, 4.0f};
-  info.light.punctualLights[0].color = {1.0f, 1.0f, 1.0f};
-  info.light.punctualLights[0].intensity = 5.0f;
+  info.light.punctual.numLights = 1;
+  info.light.punctual.lights[0].type = shaderio::LightType::eDirectional;
+  info.light.punctual.lights[0].position = {2.0f, 3.0f, 4.0f};
+  info.light.punctual.lights[0].color = {1.0f, 1.0f, 1.0f};
+  info.light.punctual.lights[0].intensity = 5.0f;
 
   core::CameraManipulator camera;
   camera.setLookat({5.0f, 6.0f, 7.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});

@@ -21,7 +21,8 @@ rchit_gltf(inout HitPayload payload,
   float roughness = material.roughnessFactor;
   float3 emissive = material.emission;
 
-  if (material.baseColorTextureIndex > 0) {
+  if (material.baseColorTextureIndex > 0)
+  {
     albedo *= textures[material.baseColorTextureIndex].SampleLevel(uv, 0).xyz;
   }
   if (!payload.bakeIndirect || payload.emit != 0)
@@ -34,9 +35,9 @@ rchit_gltf(inout HitPayload payload,
   }
 
   PbrEvaluator bsdf = PbrEvaluator(viewDir, albedo, roughness, metallic);
-  SceneInfo *sceneInfo = pushConst.sceneInfoAddress.get();
+  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
   LightRaySample sample = estimateDirectLightingPowerCDF(
-      sceneInfo, worldPos, worldNormal, bsdf, payload.seed,
+      &sceneInfo->light, worldPos, worldNormal, bsdf, payload.seed,
       payload.depth + 1 < pushConst.renderParams.maxBounces);
   payload.color += sample.light * payload.weight;
 

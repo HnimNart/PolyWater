@@ -9,35 +9,35 @@
 #include "shared/structs.h"
 
 /**********************************************************/
-float3 evaluateDirectSceneLighting(Light light, float3 worldPos, float3 N,
+float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
                                    float3 albedo, float2 pixelPos, IBSDF bsdf,
                                    bool useLightmap)
 /**********************************************************/
 {
   float3 color = float3(0.0f);
-  float3 ambient = light.backgroundColor;
+  float3 ambient = light->backgroundColor;
 
   int shadowSamples = pushConst.rasterParams.shadowSamples;
 
-  if (light.useSky == 1)
-    color += estimateRasterSunLightingShadow(light.skySimpleParam, worldPos, N,
-                                             bsdf, shadowSamples);
+  if (light->useSky == 1)
+  {
+    SkyRasterLighting sky = SkyRasterLighting(light->skySimpleParam);
+    color += sky.estimateSunLighting(worldPos, N, bsdf, shadowSamples);
+    ambient = sky.estimateAmbient(N);
+  }
 
   AnalyticalLightSampler analyticalSampler =
-      AnalyticalLightSampler(&light.punctualLights[0], light.numLights);
+      AnalyticalLightSampler(&light->punctual.lights[0], light->punctual.numLights);
   color += analyticalSampler.estimateRasterLightingShadow(worldPos, N, pixelPos,
                                                           bsdf, shadowSamples);
-  AreaLightSampler areaSampler = AreaLightSampler(light.areaLight);
+  AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
   color += areaSampler.estimateRasterLightingShadow(worldPos, N, pixelPos, bsdf,
                                                     shadowSamples);
 
   if (pushConst.rasterParams.environmentSamples > 0)
-    return color + estimateEnvironmentLightingCosineShadow(
+    return color + estimateRasterBackgroundLighting(
                        light, worldPos, N, pixelPos, bsdf,
                        pushConst.rasterParams.environmentSamples);
-  if (light.useSky == 1)
-    ambient = estimateRasterSkyAmbient(light.skySimpleParam, N);
-
   return color + (useLightmap ? float3(0.0f) : ambient * albedo * 0.025);
 }
 
@@ -74,7 +74,7 @@ float3 evaluateDirectSceneLighting(Light light, float3 worldPos, float3 N,
       }
 
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-      finalColor = evaluateDirectSceneLighting(sceneInfo->light, stage.worldPos,
+      finalColor = evaluateDirectSceneLighting(&sceneInfo->light, stage.worldPos,
                                                N, albedo, stage.sv_position.xy,
                                                bsdf, useLightmap);
       if (useLightmap)
@@ -118,7 +118,7 @@ float3 evaluateDirectSceneLighting(Light light, float3 worldPos, float3 N,
 
       PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
                                        material.metallicFactor);
-      finalColor = evaluateDirectSceneLighting(sceneInfo->light, stage.worldPos,
+      finalColor = evaluateDirectSceneLighting(&sceneInfo->light, stage.worldPos,
                                                N, albedo, stage.sv_position.xy,
                                                bsdf, useLightmap);
       if (useLightmap)

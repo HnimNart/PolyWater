@@ -8,6 +8,7 @@
 /**********************************************************/
 {
   SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
+  Light light = sceneInfo->light;
 
   if (payload.emit == 0)
   {
@@ -15,30 +16,35 @@
     return;
   }
 
-  LightStrategySampler strategySampler = LightStrategySampler(sceneInfo);
+  LightStrategySampler strategySampler = LightStrategySampler(light);
   bool useMis = pushConst.renderParams.misEnabled != 0;
   float3 rayDirection = WorldRayDirection();
 
-  if (sceneInfo.light.useEnv == 1)
+  if (light.useEnv == 1)
   {
-    EnvmapSampler env = EnvmapSampler(sceneInfo.light.envmapLight, textures);
+    EnvmapSampler env = EnvmapSampler(light.envmapLight, textures);
     LightSample light = env.eval(WorldRayOrigin(), rayDirection);
     float env_pdf = light.pdf;
-    payload.color += bsdfDirectLightWeight(payload.previousBsdfPdf,
-                                           strategySampler.pdf(LightStrategy::eEnvironment) * env_pdf, useMis) *
-                     light.color * light.intensity * payload.weight;
+    payload.color +=
+        bsdfDirectLightWeight(payload.previousBsdfPdf,
+                              strategySampler.pdf(LightStrategy::eEnvironment) *
+                                  env_pdf,
+                              useMis) *
+        light.color * light.intensity * payload.weight;
   }
-  else if (sceneInfo.light.useSky == 1)
+  else if (light.useSky == 1)
   {
-    SimpleSkySampler sky = SimpleSkySampler(sceneInfo->light.skySimpleParam);
+    SimpleSkySampler sky = SimpleSkySampler(light.skySimpleParam);
     LightSample light = sky.eval(WorldRayOrigin(), rayDirection);
-    payload.color += bsdfDirectLightWeight(payload.previousBsdfPdf,
-                                           strategySampler.pdf(LightStrategy::eSky) * light.pdf, useMis) *
-                     light.color * light.intensity * payload.weight;
+    payload.color +=
+        bsdfDirectLightWeight(
+            payload.previousBsdfPdf,
+            strategySampler.pdf(LightStrategy::eSky) * light.pdf, useMis) *
+        light.color * light.intensity * payload.weight;
   }
   else
   {
-    payload.color += sceneInfo.light.backgroundColor * payload.weight;
+    payload.color += light.backgroundColor * payload.weight;
   }
 
   payload.stop = true;

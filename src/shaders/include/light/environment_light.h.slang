@@ -9,13 +9,12 @@
 
 /**********************************************************/
 // count must be positive.
-float3 estimateEnvironmentLightingCosineShadow(Light light, float3 worldPos,
-                                               float3 N, float2 pixelPos,
-                                               IBSDF bsdf, int count)
+float3 estimateRasterBackgroundLighting(Light* light, float3 worldPos, float3 N,
+                                        float2 pixelPos, IBSDF bsdf, int count)
 /**********************************************************/
 {
-  if (light.useEnv == 0 && light.useSky == 0 &&
-      all(light.backgroundColor == float3(0.0f)))
+  if (light->useEnv == 0 && light->useSky == 0 &&
+      all(light->backgroundColor == float3(0.0f)))
     return float3(0.0f);
 
   float3 tangent, bitangent;
@@ -34,16 +33,16 @@ float3 estimateEnvironmentLightingCosineShadow(Light light, float3 worldPos,
         traceShadowQuery(worldPos, N, direction, INFINITE) == 0.0f)
       continue;
 
-    float3 radiance = light.backgroundColor;
-    if (light.useEnv == 1)
+    float3 radiance = light->backgroundColor;
+    if (light->useEnv == 1)
     {
-      EnvmapSampler env = EnvmapSampler(light.envmapLight, textures);
+      EnvmapSampler env = EnvmapSampler(light->envmapLight, textures);
       LightSample light = env.eval(worldPos, direction);
       radiance = light.color * light.intensity;
     }
-    else if (light.useSky == 1)
+    else if (light->useSky == 1)
     {
-      SimpleSkySampler sky = SimpleSkySampler(light.skySimpleParam);
+      SimpleSkySampler sky = SimpleSkySampler(light->skySimpleParam);
       radiance = sky.evalBackground(direction);
     }
     lighting += bsdf.eval(direction, N) * radiance / pdf;

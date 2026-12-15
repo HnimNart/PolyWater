@@ -33,9 +33,9 @@ rchit_emissive(inout HitPayload payload,
     if (payload.previousBsdfPdf > 0.0f)
     {
       SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
-      AreaLightSampler sampler = AreaLightSampler(sceneInfo->light.areaLight);
-
-      LightStrategySampler strategySampler = LightStrategySampler(sceneInfo);
+      Light light = sceneInfo->light;
+      LightStrategySampler strategySampler = LightStrategySampler(light);
+      AreaLightSampler sampler = AreaLightSampler(light.areaLight);
       float strategy_pdf = strategySampler.pdf(LightStrategy::eArea);
       float area_pdf =
           sampler.pdf(InstanceIndex(), PrimitiveIndex(), WorldRayOrigin(),

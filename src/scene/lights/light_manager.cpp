@@ -3,6 +3,8 @@
 #include <stb_image.h>
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
 #include <numeric>
 
 #include "core/discrete_pdf.hpp"
@@ -25,6 +27,27 @@ inline float getLuminance(const glm::vec3& color)
 
 namespace scene
 {
+
+/**********************************************************/
+float LightManager::computeSkyLightContribution(
+    const shaderio::SkySimpleParameters& sky)
+/**********************************************************/
+{
+  const glm::vec3 background =
+      glm::max(glm::max(sky.skyColor, sky.horizonColor), sky.groundColor) *
+      std::max(0.0f, sky.brightness);
+  const glm::vec3 sun = sky.lightRadiance * std::max(0.0f, sky.glowIntensity);
+  constexpr float pi = std::numbers::pi_v<float>;
+  const float radius =
+      std::clamp(sky.angularSizeOfLight * 0.5f + sky.glowSize, 0.001f, pi);
+  const float sinHalfRadius = std::sin(radius * 0.5f);
+  const float sunSolidAngle = 4.0f * pi * sinHalfRadius * sinHalfRadius;
+  const float backgroundPower =
+      std::max(0.0f, std::max(background.x, std::max(background.y, background.z)));
+  const float sunPower =
+      std::max(0.0f, std::max(sun.x, std::max(sun.y, sun.z)));
+  return 4.0f * pi * backgroundPower + sunSolidAngle * sunPower;
+}
 
 /**********************************************************/
 void LightManager::uploadAreaLights(
@@ -323,7 +346,7 @@ float LightManager::computeAnalyticalLightContribution(const Scene& scene)
   const shaderio::SceneInfo& sceneInfo = scene.sceneInfo;
 
   float totalAnalyticalPower{0.0f};
-  for (const auto& l : sceneInfo.light.punctualLights)
+  for (const auto& l : sceneInfo.light.punctual.lights)
   {
 
     // Calculate base Luminance

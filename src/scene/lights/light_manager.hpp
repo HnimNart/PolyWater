@@ -53,6 +53,8 @@ public:
                     shaderio::EnvmapLight& envmapLight);
 
   float computeAnalyticalLightContribution(const Scene& scene);
+  static float computeSkyLightContribution(
+      const shaderio::SkySimpleParameters& sky);
 
 private:
   /**

@@ -7,49 +7,55 @@
 #include "include/core/sampler.h.slang"
 #include "include/raytrace/trace.h.slang"
 
-/**********************************************************/
-float3 estimateRasterSkyAmbient(SkySimpleParameters skySimpleParam, float3 N)
-/**********************************************************/
+struct SkyRasterLighting
 {
-  float3 skyUpDir = float3(0, 1, 0);
-  return lerp(skySimpleParam.groundColor, skySimpleParam.skyColor,
-              dot(N, skyUpDir) * 0.5 + 0.5);
-}
+  SkySimpleParameters params;
 
-/**********************************************************/
-LightSample evalSunSky(SkySimpleParameters skySimpleParam, float3 worldPos)
-/**********************************************************/
-{
-  LightSample result = {};
-  result.intensity = 0.0F;
-  result.direction = normalize(skySimpleParam.sunDirection);
-  result.color = skySimpleParam.sunColor;
-  result.intensity = skySimpleParam.sunIntensity;
-  result.pdf = 1.0;
-  result.isDelta = true;
-  result.type = LightType::eDirectional;
-  result.position = worldPos + result.direction * INFINITE;
-  return result;
-}
+  __init(SkySimpleParameters sky) { params = sky; }
 
-/**********************************************************/
-float3 estimateRasterSunLightingShadow(SkySimpleParameters skySimpleParams,
-                                       float3 worldPos, float3 N, IBSDF bsdf,
-                                       int shadowSamples)
-/**********************************************************/
-{
-  float3 color = float3(0.0f);
-  LightSample light = evalSunSky(skySimpleParams, worldPos);
-  float3 L = normalize(light.direction);
-  if (light.intensity > 0.0f && dot(N, L) > 0.0F)
+  /**********************************************************/
+  float3 estimateAmbient(float3 N)
+  /**********************************************************/
   {
-    float maxDist = 1e6f;
-    float visibility =
-        shadowSamples == 0 ? 1.0f : traceShadowQuery(worldPos, N, L, maxDist);
-    if (visibility > 0.0f)
-      color += bsdf.eval(L, N) * light.color * light.intensity * visibility;
+    float3 skyUpDir = float3(0, 1, 0);
+    return lerp(params.groundColor, params.skyColor,
+                dot(N, skyUpDir) * 0.5 + 0.5);
   }
-  return color;
-}
+
+  /**********************************************************/
+  LightSample evalSun(float3 worldPos)
+  /**********************************************************/
+  {
+    LightSample result = {};
+    result.intensity = 0.0F;
+    result.direction = normalize(params.sunDirection);
+    result.color = params.sunColor;
+    result.intensity = params.sunIntensity;
+    result.pdf = 1.0;
+    result.isDelta = true;
+    result.type = LightType::eDirectional;
+    result.position = worldPos + result.direction * INFINITE;
+    return result;
+  }
+
+  /**********************************************************/
+  float3 estimateSunLighting(float3 worldPos, float3 N, IBSDF bsdf,
+                             int shadowSamples)
+  /**********************************************************/
+  {
+    float3 color = float3(0.0f);
+    LightSample light = evalSun(worldPos);
+    float3 L = normalize(light.direction);
+    if (light.intensity > 0.0f && dot(N, L) > 0.0F)
+    {
+      float maxDist = 1e6f;
+      float visibility =
+          shadowSamples == 0 ? 1.0f : traceShadowQuery(worldPos, N, L, maxDist);
+      if (visibility > 0.0f)
+        color += bsdf.eval(L, N) * light.color * light.intensity * visibility;
+    }
+    return color;
+  }
+};
 
 #endif

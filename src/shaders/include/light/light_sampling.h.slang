@@ -17,16 +17,16 @@ struct LightRaySample
 
 LightRaySample
 /**********************************************************/
-estimateDirectLightingPowerCDF(SceneInfo* sceneInfo, float3 worldPos,
-                               float3 worldNormal, IBSDF bsdf, inout int seed,
+estimateDirectLightingPowerCDF(Light* light, float3 worldPos, float3 worldNormal,
+                               IBSDF bsdf, inout int seed,
                                bool traceContinuation)
 /**********************************************************/
 {
   LightRaySample sample;
   sample.light = float3(0.0f);
   sample.valid = false;
-  EnvmapLight envLight = sceneInfo->light.envmapLight;
-  LightStrategySampler strategySampler = LightStrategySampler(sceneInfo);
+  EnvmapLight envLight = light->envmapLight;
+  LightStrategySampler strategySampler = LightStrategySampler(*light);
   if (strategySampler.empty())
     return sample;
 
@@ -40,8 +40,7 @@ estimateDirectLightingPowerCDF(SceneInfo* sceneInfo, float3 worldPos,
   if (selected.strategy == LightStrategy::eAnalytical)
   {
     AnalyticalLightSampler analyticalSampler =
-        AnalyticalLightSampler(&sceneInfo->light.punctualLights[0],
-                               sceneInfo->light.numLights);
+        AnalyticalLightSampler(&light->punctual.lights[0], light->punctual.numLights);
     float randomSample = rnd(seed);
     ls = analyticalSampler.sample(worldPos, randomSample);
 
@@ -52,7 +51,7 @@ estimateDirectLightingPowerCDF(SceneInfo* sceneInfo, float3 worldPos,
   }
   else if (selected.strategy == LightStrategy::eArea)
   {
-    AreaLightSampler areaSampler = AreaLightSampler(sceneInfo->light.areaLight);
+    AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
     float3 randomSample = float3(rnd(seed), rnd(seed), rnd(seed));
     ls = areaSampler.sample(worldPos, randomSample);
     if (ls.pdf > 0.0f)
@@ -67,7 +66,7 @@ estimateDirectLightingPowerCDF(SceneInfo* sceneInfo, float3 worldPos,
   }
   else if (selected.strategy == LightStrategy::eSky)
   {
-    SimpleSkySampler sky = SimpleSkySampler(sceneInfo->light.skySimpleParam);
+    SimpleSkySampler sky = SimpleSkySampler(light->skySimpleParam);
     ls = sky.sample(worldPos, float2(rnd(seed), rnd(seed)));
     validSample = ls.pdf > 0.0f;
   }

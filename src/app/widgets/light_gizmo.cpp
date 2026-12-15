@@ -42,10 +42,10 @@ void drawLights(const shaderio::SceneInfo& sceneInfo, const glm::mat4& viewProj,
                      viewportMin.y + viewportSize.y);
   drawList->PushClipRect(viewportMin, viewportMax, true);
 
-  int lightCount = std::clamp(sceneInfo.light.numLights, 0, MAX_LIGHTS);
+  int lightCount = std::clamp(sceneInfo.light.punctual.numLights, 0, MAX_LIGHTS);
   for (int i = 0; i < lightCount; ++i)
   {
-    const auto& light = sceneInfo.light.punctualLights[i];
+    const auto& light = sceneInfo.light.punctual.lights[i];
     if (light.type == shaderio::LightType::eDirectional)
       continue;
 

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <numbers>
 
 #include "lights/light_manager.hpp"
 #include "shaders/shared/cdf.h.slang"
@@ -8,6 +9,7 @@
 
 using shaderio::AreaLight;
 using shaderio::EnvmapLight;
+using shaderio::Light;
 using shaderio::SceneInfo;
 using shaderio::SkySimpleParameters;
 using shaderio::float3;
@@ -92,7 +94,9 @@ TEST(LightManager, DirectLightingStrategiesHaveComplementaryWeights)
 TEST(LightManager, LightStrategyProbabilitiesMatchAvailableLights)
 {
   SceneInfo scene{};
-  LightStrategySampler sampler(&scene);
+  scene.light.totalSkyPower =
+      scene::LightManager::computeSkyLightContribution(scene.light.skySimpleParam);
+  LightStrategySampler sampler(scene.light);
   auto probabilities = sampler.probabilities;
   EXPECT_TRUE(sampler.empty());
   EXPECT_FLOAT_EQ(probabilities.analytical, 0.0f);
@@ -100,15 +104,15 @@ TEST(LightManager, LightStrategyProbabilitiesMatchAvailableLights)
   EXPECT_FLOAT_EQ(probabilities.environment, 0.0f);
   EXPECT_FLOAT_EQ(probabilities.sky, 0.0f);
 
-  scene.light.numLights = 2;
-  scene.light.totalAnalyticalPower = 4.0f;
+  scene.light.punctual.numLights = 2;
+  scene.light.punctual.totalPower = 4.0f;
   scene.light.areaLight.nTriangles = 1;
   scene.light.areaLight.totalSum = 2.0f;
   scene.light.useEnv = 1;
   scene.light.envmapLight.scale = 1.0f;
   scene.light.envmapLight.totalSum = 6.0f;
   scene.light.useSky = 1;
-  sampler = LightStrategySampler(&scene);
+  sampler = LightStrategySampler(scene.light);
   probabilities = sampler.probabilities;
   EXPECT_NEAR(probabilities.analytical, 1.0f / 3.0f, 1e-6f);
   EXPECT_NEAR(probabilities.area, 1.0f / 6.0f, 1e-6f);
@@ -116,7 +120,7 @@ TEST(LightManager, LightStrategyProbabilitiesMatchAvailableLights)
   EXPECT_FLOAT_EQ(probabilities.sky, 0.0f);
 
   scene.light.useEnv = 0;
-  sampler = LightStrategySampler(&scene);
+  sampler = LightStrategySampler(scene.light);
   probabilities = sampler.probabilities;
   EXPECT_FLOAT_EQ(probabilities.environment, 0.0f);
   EXPECT_GT(probabilities.sky, 0.0f);
@@ -127,18 +131,20 @@ TEST(LightManager, LightStrategyProbabilitiesMatchAvailableLights)
 TEST(LightManager, LightStrategySamplerSelectsAvailableCategories)
 {
   SceneInfo scene{};
-  LightStrategySampler empty(&scene);
+  scene.light.totalSkyPower =
+      scene::LightManager::computeSkyLightContribution(scene.light.skySimpleParam);
+  LightStrategySampler empty(scene.light);
   EXPECT_EQ(empty.sample(0.0f).strategy, LightStrategy::eNone);
   EXPECT_FLOAT_EQ(empty.sample(0.0f).pdf, 0.0f);
 
-  scene.light.numLights = 1;
-  scene.light.totalAnalyticalPower = 2.0f;
+  scene.light.punctual.numLights = 1;
+  scene.light.punctual.totalPower = 2.0f;
   scene.light.areaLight.nTriangles = 1;
   scene.light.areaLight.totalSum = 1.0f;
   scene.light.useEnv = 1;
   scene.light.envmapLight.scale = 1.0f;
   scene.light.envmapLight.totalSum = 1.0f;
-  LightStrategySampler sampler(&scene);
+  LightStrategySampler sampler(scene.light);
   EXPECT_FALSE(sampler.empty());
   for (const auto& test : {std::pair{0.0f, LightStrategy::eAnalytical},
                            std::pair{0.499f, LightStrategy::eAnalytical},
@@ -152,14 +158,34 @@ TEST(LightManager, LightStrategySamplerSelectsAvailableCategories)
   }
   EXPECT_FLOAT_EQ(sampler.pdf(LightStrategy::eSky), 0.0f);
 
-  scene.light.numLights = 0;
+  scene.light.punctual.numLights = 0;
   scene.light.areaLight.nTriangles = 0;
   scene.light.useEnv = 0;
   scene.light.useSky = 1;
-  sampler = LightStrategySampler(&scene);
+  sampler = LightStrategySampler(scene.light);
   auto sky = sampler.sample(0.0f);
   EXPECT_EQ(sky.strategy, LightStrategy::eSky);
   EXPECT_FLOAT_EQ(sky.pdf, 1.0f);
+}
+
+TEST(LightManager, SkyPowerIncludesBackgroundAndSun)
+{
+  shaderio::SkySimpleParameters sky{};
+  sky.skyColor = {0.5f, 0.0f, 0.0f};
+  sky.horizonColor = {0.0f, 1.0f, 0.0f};
+  sky.groundColor = {0.0f, 0.0f, 0.25f};
+  sky.brightness = 2.0f;
+  sky.lightRadiance = {3.0f, 1.0f, 2.0f};
+  sky.glowIntensity = 2.0f;
+  sky.angularSizeOfLight = 0.0f;
+  sky.glowSize = std::numbers::pi_v<float>;
+  constexpr float pi = std::numbers::pi_v<float>;
+  EXPECT_NEAR(scene::LightManager::computeSkyLightContribution(sky),
+              4.0f * pi * (2.0f + 6.0f), 1e-4f);
+
+  sky.brightness = -1.0f;
+  sky.glowIntensity = -1.0f;
+  EXPECT_FLOAT_EQ(scene::LightManager::computeSkyLightContribution(sky), 0.0f);
 }
 
 TEST(LightManager, LightCdfSelectsIntervalsAndSkipsZeroWeights)

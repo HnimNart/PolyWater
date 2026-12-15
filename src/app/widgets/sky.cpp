@@ -47,8 +47,10 @@ bool SkyEditor::renderSimpleParameters(shaderio::SkySimpleParameters& params,
                                "%.2f", ImGuiSliderFlags_Logarithmic);
     changed |=
         PE::SliderAngle("Angular Size", &params.angularSizeOfLight, 0.1F, 20.F);
-    params.angularSizeOfLight = glm::clamp(
+    const float angularSize = glm::clamp(
         params.angularSizeOfLight, glm::radians(0.1F), glm::radians(90.F));
+    changed |= params.angularSizeOfLight != angularSize;
+    params.angularSizeOfLight = angularSize;
 
     auto square = [](auto a) { return a * a; };
     float lightAngularSize = glm::clamp(params.angularSizeOfLight,
@@ -56,7 +58,9 @@ bool SkyEditor::renderSimpleParameters(shaderio::SkySimpleParameters& params,
     float lightSolidAngle =
         4.0F * std::numbers::pi * square(sinf(lightAngularSize * 0.5F));
     float lightRadiance = params.sunIntensity / lightSolidAngle;
-    params.lightRadiance = params.sunColor * lightRadiance;
+    const glm::vec3 radiance = params.sunColor * lightRadiance;
+    changed |= glm::any(glm::notEqual(params.lightRadiance, radiance));
+    params.lightRadiance = radiance;
 
     if (PE::treeNode("Extra"))
     {

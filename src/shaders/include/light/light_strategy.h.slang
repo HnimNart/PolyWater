@@ -30,34 +30,17 @@ struct LightStrategySampler
 {
   LightStrategyProbabilities probabilities;
 
-  __init(SceneInfo* sceneInfo)
+  __init(Light light)
   {
-    EnvmapLight envLight = sceneInfo->light.envmapLight;
-    AreaLight areaLight = sceneInfo->light.areaLight;
+    EnvmapLight envLight = light.envmapLight;
+    AreaLight areaLight = light.areaLight;
 
-    float wAnalytic =
-        sceneInfo->light.numLights > 0 ? sceneInfo->light.totalAnalyticalPower : 0.0f;
+    float wAnalytic = light.punctual.numLights > 0 ? light.punctual.totalPower : 0.0f;
     float wArea = areaLight.nTriangles > 0 ? areaLight.totalSum : 0.0f;
-    float wEnv = sceneInfo->light.useEnv != 0 && envLight.scale > 0.0f
-                     ? envLight.totalSum
-                     : 0.0f;
-    float wSky = 0.0f;
-    if (sceneInfo->light.useSky != 0 && sceneInfo->light.useEnv == 0)
-    {
-      SkySimpleParameters sky = sceneInfo->light.skySimpleParam;
-      float3 background =
-          max(max(sky.skyColor, sky.horizonColor), sky.groundColor) *
-          max(0.0f, sky.brightness);
-      float3 sun = sky.lightRadiance * max(0.0f, sky.glowIntensity);
-      float radius = clamp(sky.angularSizeOfLight * 0.5f + sky.glowSize, 0.001f,
-                           float(M_PI));
-      float sinHalfRadius = sin(radius * 0.5f);
-      float sunSolidAngle = 4.0f * M_PI * sinHalfRadius * sinHalfRadius;
-      float backgroundPower =
-          max(0.0f, max(background.x, max(background.y, background.z)));
-      float sunPower = max(0.0f, max(sun.x, max(sun.y, sun.z)));
-      wSky = 4.0f * M_PI * backgroundPower + sunSolidAngle * sunPower;
-    }
+    float wEnv =
+        light.useEnv != 0 && envLight.scale > 0.0f ? envLight.totalSum : 0.0f;
+    float wSky =
+        light.useSky != 0 && light.useEnv == 0 ? light.totalSkyPower : 0.0f;
     probabilities = {};
     float total = wAnalytic + wArea + wEnv + wSky;
     if (total > 0.0f)

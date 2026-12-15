@@ -16,7 +16,8 @@ rchit_diffuse(inout HitPayload payload,
   const Material material = hit.material;
 
   float3 albedo = material.baseColorFactor.xyz;
-  if (material.baseColorTextureIndex > 0) {
+  if (material.baseColorTextureIndex > 0)
+  {
     albedo *= textures[material.baseColorTextureIndex].SampleLevel(uv, 0).xyz;
   }
 
@@ -30,10 +31,10 @@ rchit_diffuse(inout HitPayload payload,
     payload.normal = worldNormal;
   }
 
-  SceneInfo *sceneInfo = pushConst.sceneInfoAddress.get();
+  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
   DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
   LightRaySample sample = estimateDirectLightingPowerCDF(
-      sceneInfo, worldPos, worldNormal, bsdf, payload.seed,
+      &sceneInfo->light, worldPos, worldNormal, bsdf, payload.seed,
       payload.depth + 1 < pushConst.renderParams.maxBounces);
   payload.color += sample.light * payload.weight;
 

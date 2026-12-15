@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstring>
 #include <fstream>
+#include <numbers>
 #include <random>
 #include <thread>
 
@@ -88,6 +89,32 @@ public:
 };
 
 }  // namespace
+
+/**********************************************************/
+TEST(LightmapInvalidation, SkyPowerUpdatesWithSceneAndSkyChanges)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+
+  shaderio::SceneInfo info{};
+  auto& sky = info.light.skySimpleParam;
+  sky.skyColor = sky.horizonColor = sky.groundColor = glm::vec3(1.0f);
+  sky.glowIntensity = 0.0f;
+  sky.brightness = 2.0f;
+  resources.setSceneInfo(info);
+  constexpr float pi = std::numbers::pi_v<float>;
+  EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 8.0f * pi, 1e-5f);
+
+  resources.sceneInfo().light.skySimpleParam.brightness = 0.5f;
+  resources.onLightChange(EnvmapChanged);
+  EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 2.0f * pi, 1e-5f);
+
+  resources.sceneInfo().light.skySimpleParam.brightness = 1.0f;
+  resources.finalizeSceneResources();
+  EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 4.0f * pi, 1e-5f);
+}
 
 /**********************************************************/
 TEST(LightmapInvalidation, SceneEditsPreserveLightmapAssignments)
