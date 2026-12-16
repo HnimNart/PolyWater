@@ -8,7 +8,7 @@ if(NOT TARGET xatlas)
     )
     FetchContent_GetProperties(xatlas_source)
     if(NOT xatlas_source_POPULATED)
-        FetchContent_Populate(xatlas_source)
+        FetchContent_MakeAvailable(xatlas_source)
     endif()
 
     add_library(xatlas STATIC "${xatlas_source_SOURCE_DIR}/source/xatlas/xatlas.cpp")
