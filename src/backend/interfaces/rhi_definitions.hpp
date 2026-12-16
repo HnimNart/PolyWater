@@ -42,7 +42,11 @@ enum RenderOutput : uint8_t
   Normal = 5,       // First-hit world-space normal (OIDN auxiliary input)
   DepthBuffer = 6,  // Depth (handled separately by GBuffer)
   Swapchain = 7,    // Swapchain (handled by SwapchainManager)
-  Count = 8,
+  BakePositions = 8,
+  BakeNormals = 9,
+  BakeGeometricNormals = 10,
+  BakeOutput = 11,
+  Count = 12,
 };
 
 // A Generic Barrier "Instruction" calculated by the Graph

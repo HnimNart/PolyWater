@@ -15,6 +15,7 @@
 #include "renderer/vulkan/passes/vulkan_sky_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_tone_map_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ui_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_lightmap_bake_pass.hpp"
 
 namespace vkb
 {
@@ -133,17 +134,33 @@ VulkanPipelineManager::VulkanPipelineManager()
 }
 
 /**********************************************************/
+std::unique_ptr<RenderGraph> VulkanPipelineManager::buildLightmapBakeGraph(
+    std::shared_ptr<LightmapBakePassState> state) const
+/**********************************************************/
+{
+#ifdef PROFILE_APP
+  auto graph = std::make_unique<RenderGraph>("LightmapBake", nullptr);
+#else
+  auto graph = std::make_unique<RenderGraph>("LightmapBake");
+#endif
+  graph->addPass(std::make_unique<PrepareLightmapBakePass>(state));
+  graph->addPass(std::make_unique<UploadLightmapSurfacePass>(state));
+  graph->addPass(std::make_unique<TraceLightmapRaysPass>(state));
+  graph->addPass(std::make_unique<ReadbackLightmapPass>(state));
+  return graph;
+}
+
+/**********************************************************/
 void VulkanPipelineManager::registerPipeline(const std::string& mode,
                                              PipelineFactoryFunc factory)
 /**********************************************************/
 {
   // Optional: Warn if overwriting an existing pipeline
-  std::string mode_lower = mode;
-  if (m_registry.find((mode_lower)) != m_registry.end())
+  if (m_registry.find((mode)) != m_registry.end())
   {
     LOGW("Pipeline %s already registred; overwriting", mode.c_str());
   }
-  m_registry[mode_lower] = std::move(factory);
+  m_registry[mode] = std::move(factory);
 
   // Update the cache immediately
   m_availableGraphsCache.clear();

@@ -9,15 +9,10 @@ struct ResourceUsage
   RenderOutput resource;
   ResourceState state;
   PipelineStage stage;
+  bool write;
+  bool initialTransitionHandled;
 
-  // Helper: Is this a write operation?
-  bool isWrite() const
-  {
-    return state == ResourceState::RenderTarget ||
-           state == ResourceState::DepthWrite ||
-           state == ResourceState::General ||
-           state == ResourceState::TransferDst;
-  }
+  bool isWrite() const { return write; }
 };
 
 class PassBuilder
@@ -26,13 +21,14 @@ public:
   // What resources do i need to read?
   void read(RenderOutput name, PipelineStage stage, ResourceState state)
   {
-    m_usages.push_back({name, state, stage});
+    m_usages.push_back({name, state, stage, false, false});
   }
 
-  // "I need to write to this Render Target"
-  void write(RenderOutput name, PipelineStage stage, ResourceState state)
+  // I need to write to this Render Target
+  void write(RenderOutput name, PipelineStage stage, ResourceState state,
+             bool initialTransitionHandled = false)
   {
-    m_usages.push_back({name, state, stage});
+    m_usages.push_back({name, state, stage, true, initialTransitionHandled});
   }
   // Allow a pass to declare what state a resource must be in after the
   // pass
@@ -41,15 +37,9 @@ public:
   {
     m_finalStates[resource] = {state, stage};
   }
-  const auto& getFinalStates() const
-  {
-    return m_finalStates;
-  }
+  const auto& getFinalStates() const { return m_finalStates; }
 
-  const std::vector<ResourceUsage>& getUsages() const
-  {
-    return m_usages;
-  }
+  const std::vector<ResourceUsage>& getUsages() const { return m_usages; }
 
 private:
   std::vector<ResourceUsage> m_usages;

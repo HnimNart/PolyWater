@@ -13,8 +13,8 @@ namespace vkb
 {
 class VulkanAccelerationStructures;
 class VulkanContextManager;
-class VulkanRayTracePass;
 class VulkanSceneAssetManager;
+class VulkanPipelineManager;
 
 class VulkanLightmapBaker
 {
@@ -22,7 +22,8 @@ public:
   VulkanLightmapBaker(VulkanContextManager& context,
                       VulkanSceneAssetManager& assets,
                       VulkanAccelerationStructures& acceleration,
-                      ShaderManager& shaderManager);
+                      ShaderManager& shaderManager,
+                      VulkanPipelineManager& pipelineManager);
   ~VulkanLightmapBaker();
 
   VulkanLightmapBaker(const VulkanLightmapBaker&) = delete;
@@ -35,6 +36,7 @@ private:
   VulkanSceneAssetManager& m_assets;
   VulkanAccelerationStructures& m_acceleration;
   ShaderManager& m_shaderManager;
-  std::unique_ptr<VulkanRayTracePass> m_pipeline;
+  VulkanPipelineManager& m_pipelineManager;
 };
+
 }  // namespace vkb

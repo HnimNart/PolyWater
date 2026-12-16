@@ -139,7 +139,8 @@ std::vector<glm::vec4> VulkanRenderer::bakeIndirectLightmap(
 {
   if (!m_lightmapBaker)
     m_lightmapBaker = std::make_unique<VulkanLightmapBaker>(
-        *m_context, *m_resources, *m_accel, m_shaderManager);
+        *m_context, *m_resources, *m_accel, m_shaderManager,
+        m_pipelineManager);
   return m_lightmapBaker->bake(params);
 }
 

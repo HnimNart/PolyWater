@@ -23,6 +23,7 @@ namespace vkb
 {
 
 class LightmapPreview;
+struct LightmapBakePassState;
 
 class VulkanPipelineManager
 {
@@ -62,6 +63,8 @@ public:
    */
   std::unique_ptr<RenderGraph> buildGraph(const BuildConfig& settings,
                                           const std::string& mode) const;
+  std::unique_ptr<RenderGraph> buildLightmapBakeGraph(
+      std::shared_ptr<LightmapBakePassState> state) const;
 
   /**
    * @brief Returns a list of all currently registered pipeline names.

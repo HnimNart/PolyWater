@@ -47,6 +47,7 @@ void RenderGraph::compile()
     ResourceState state = ResourceState::Undefined;
     PipelineStage stage = PipelineStage::TopOfPipe;
     bool hasBeenProduced = false;  // Track if someone has written to this
+    bool hasBeenUsed = false;
   };
 
   std::unordered_map<RenderOutput, CurrentState> globalState;
@@ -73,8 +74,11 @@ void RenderGraph::compile()
       // Logic to determine if a barrier is needed
       bool stateChange = (current.state != usage.state);
       bool hazard = usage.isWrite();
+      bool skipInitialTransition =
+          !current.hasBeenUsed && usage.isWrite() &&
+          usage.initialTransitionHandled;
 
-      if (stateChange || hazard)
+      if (!skipInitialTransition && (stateChange || hazard))
       {
         BarrierInfo barrier;
         barrier.resource = usage.resource;
@@ -89,6 +93,7 @@ void RenderGraph::compile()
       // Update the tracker
       current.state = usage.state;
       current.stage = usage.stage;
+      current.hasBeenUsed = true;
 
       // Mark as produced if this usage is a write operation
       if (usage.isWrite())
