@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <vector>
 
 #include <nvvk/check_error.hpp>
@@ -25,9 +26,9 @@ VulkanRayTracePass::VulkanRayTracePass(VulkanContextManager* contextManager,
                                        const nvvk::DescriptorPack& descPack,
                                        ShaderManager* shaderManager,
                                        VulkanAccelerationStructures* accel,
-                                       bool lightmapBake) :
+                                       RayTraceShaderNames shaderNames) :
     m_context_manager(contextManager), m_sharedDescPack(descPack),
-    m_accel(accel), m_lightmapBake(lightmapBake)
+    m_accel(accel), m_shaderNames(std::move(shaderNames))
 /**********************************************************/
 {
   m_shaderManager = shaderManager;
@@ -66,7 +67,6 @@ void VulkanRayTracePass::setup(PassBuilder& builder)
                 ResourceState::General);
 
   // Ray tracing input: The TLAS is an acceleration structure (Read)
-  // Note: If your PassBuilder supports buffer/AS tracking, add it here
 }
 
 /**********************************************************/
@@ -148,9 +148,8 @@ void VulkanRayTracePass::createPipelineSBT()
 
   // --- RAYGEN STAGE (Index 0) ---
 
-  const RaygenEntry& raygen = m_lightmapBake
-                                  ? m_shaderManager->getLightmapBaker()
-                                  : m_shaderManager->getRaygen();
+  const RaygenEntry& raygen =
+      m_shaderManager->getRaygen(m_shaderNames.raygen);
   m_shaderCode.push_back(
       VulkanSlangCompiler::instance().compile(raygen.filename, raygen.spirv));
   stages.push_back(
@@ -170,7 +169,7 @@ void VulkanRayTracePass::createPipelineSBT()
   // --- 2. MISS STAGES ---
 
   // Miss Stage 0: Radiance/Sky (Index 1)
-  const MissEntry& miss = m_shaderManager->getMiss();
+  const MissEntry& miss = m_shaderManager->getMiss(m_shaderNames.miss);
   m_shaderCode.push_back(
       VulkanSlangCompiler::instance().compile(miss.filename, miss.spirv));
   stages.push_back(
@@ -188,7 +187,8 @@ void VulkanRayTracePass::createPipelineSBT()
        .intersectionShader = VK_SHADER_UNUSED_KHR});
 
   // Miss Stage 1: Shadow (Index 2)
-  const MissEntry& missShadow = m_shaderManager->getShadowMiss();
+  const MissEntry& missShadow =
+      m_shaderManager->getMiss(m_shaderNames.shadowMiss);
   m_shaderCode.push_back(VulkanSlangCompiler::instance().compile(
       missShadow.filename, missShadow.spirv));
 
@@ -245,9 +245,9 @@ void VulkanRayTracePass::createPipelineSBT()
   pipeline_layout_create_info.setLayoutCount = uint32_t(layouts.size());
   pipeline_layout_create_info.pSetLayouts = layouts.data();
 
-  vkCreatePipelineLayout(m_context_manager->getDevice(),
-                         &pipeline_layout_create_info, nullptr,
-                         &m_pipelineLayout);
+  NVVK_CHECK(vkCreatePipelineLayout(m_context_manager->getDevice(),
+                                    &pipeline_layout_create_info, nullptr,
+                                    &m_pipelineLayout));
 
   VkRayTracingPipelineCreateInfoKHR rtPipelineInfo{
       VK_STRUCTURE_TYPE_RAY_TRACING_PIPELINE_CREATE_INFO_KHR};
@@ -259,8 +259,9 @@ void VulkanRayTracePass::createPipelineSBT()
       std::max(3U, m_properties.maxRayRecursionDepth);
   rtPipelineInfo.layout = m_pipelineLayout;
 
-  vkCreateRayTracingPipelinesKHR(m_context_manager->getDevice(), {}, {}, 1,
-                                 &rtPipelineInfo, nullptr, &m_pipeline);
+  NVVK_CHECK(vkCreateRayTracingPipelinesKHR(
+      m_context_manager->getDevice(), {}, {}, 1, &rtPipelineInfo, nullptr,
+      &m_pipeline));
 
   createShaderBindingTable(rtPipelineInfo);
 }
@@ -328,7 +329,7 @@ void VulkanRayTracePass::recordLightmapBake(
     const LightmapBakeRecordParams& params)
 /**********************************************************/
 {
-  assert(m_lightmapBake);
+  assert(m_shaderNames.raygen == "Lightmap Bake");
   recordRays(params.cmd, params.constants, params.size, params.output,
              params.geometricNormals, params.positions, params.normals);
 }

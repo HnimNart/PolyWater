@@ -1,7 +1,7 @@
 #include "entrypoints/raytrace/ray_common.h.slang"
 
 /**********************************************************/
-[shader("raygeneration")] void rgenMain()
+[shader("raygeneration")] void pathtracing()
 /**********************************************************/
 {
   RenderParams params = pushConst.renderParams;

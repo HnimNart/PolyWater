@@ -109,7 +109,7 @@ VulkanPipelineManager::VulkanPipelineManager()
 
         graph->addPass(std::make_unique<VulkanRayTracePass>(
             settings.context, descriptorPack, settings.shaderManager,
-            settings.accel));
+            settings.accel, RayTraceShaderNames{.raygen = "Path Tracing"}));
 
         if (settings.denoise)
         {

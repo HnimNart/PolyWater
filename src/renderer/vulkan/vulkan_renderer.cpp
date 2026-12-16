@@ -87,6 +87,10 @@ void VulkanRenderer::deinit()
 void VulkanRenderer::registerShaders()
 /**********************************************************/
 {
+  m_shaderManager.registerRaygen("Path Tracing", "pathtracing");
+  m_shaderManager.registerRaygen("Lightmap Bake", "bake_lightmap");
+  m_shaderManager.registerMiss("Radiance Miss", "miss");
+  m_shaderManager.registerMiss("Shadow Miss", "shadow_miss");
   m_shaderManager.registerMaterial(MaterialType::eDiffuse, "diffuse");
   m_shaderManager.registerMaterial(MaterialType::eGltfPbr, "gltf");
   m_shaderManager.registerMaterial(MaterialType::eNormals, "normals");

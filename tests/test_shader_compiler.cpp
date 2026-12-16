@@ -77,10 +77,10 @@ TEST(ShaderCompilerTest, CompilesPathTracingMisShaders)
   compiler.addSearchPaths(shaderDirs);
   compiler.defaultTarget();
   compiler.defaultOptions();
-  for (const char* name : {"raygen.slang", "bake_lightmap.slang",
+  for (const char* name : {"pathtracing.slang", "bake_lightmap.slang",
                            "diffuse.slang", "gltf.slang", "emissive.slang",
-                           "miss.slang", "mirror.slang", "dielectric.slang",
-                           "volumetric.slang"})
+                           "miss.slang", "shadow_miss.slang", "mirror.slang",
+                           "dielectric.slang", "volumetric.slang"})
   {
     const auto source = core::findFile(name, shaderDirs);
     ASSERT_FALSE(source.empty()) << name;

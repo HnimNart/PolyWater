@@ -1,7 +1,7 @@
 #include "entrypoints/raytrace/ray_common.h.slang"
 
 /**********************************************************/
-[shader("raygeneration")] void bakeLightmapMain()
+[shader("raygeneration")] void bake_lightmap()
 /**********************************************************/
 {
   uint2 pixel = DispatchRaysIndex().xy;

@@ -4,7 +4,7 @@
 
 
 /**********************************************************/
-[shader("miss")] void rmissMain(inout HitPayload payload)
+[shader("miss")] void miss(inout HitPayload payload)
 /**********************************************************/
 {
   SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();

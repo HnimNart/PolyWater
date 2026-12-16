@@ -45,6 +45,10 @@ public:
    */
   void registerMaterial(MaterialType type, const std::string& baseName,
                         std::span<const uint32_t> spirv = {});
+  void registerRaygen(const std::string& prettyName,
+                      const std::string& baseName);
+  void registerMiss(const std::string& prettyName,
+                    const std::string& baseName);
 
   uint32_t getSbtOffset(MaterialType type) const;
 
@@ -52,15 +56,11 @@ public:
   std::map<MaterialType, MaterialEntry>& getRegistry();
   const std::map<MaterialType, MaterialEntry>& getRegistry() const;
 
-  const RaygenEntry& getRaygen() const;
-  const RaygenEntry& getLightmapBaker() const;
-  const MissEntry& getMiss() const;
-  const MissEntry& getShadowMiss() const;
+  const RaygenEntry& getRaygen(const std::string& name) const;
+  const MissEntry& getMiss(const std::string& name) const;
 
 private:
   std::map<MaterialType, MaterialEntry> m_registry;
-  RaygenEntry m_raygen;
-  RaygenEntry m_lightMapBaker;
-  MissEntry m_miss;
-  MissEntry m_shadowMiss;
+  std::map<std::string, RaygenEntry> m_raygens;
+  std::map<std::string, MissEntry> m_misses;
 };

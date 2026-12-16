@@ -1,6 +1,7 @@
 #pragma once
 
 #include <volk/volk.h>
+#include <string>
 
 #include <nvvk/descriptors.hpp>
 #include <nvvk/sbt_generator.hpp>
@@ -30,6 +31,13 @@ struct PushConstant;
 namespace vkb
 {
 
+struct RayTraceShaderNames
+{
+  std::string raygen;
+  std::string miss = "Radiance Miss";
+  std::string shadowMiss = "Shadow Miss";
+};
+
 class VulkanRayTracePass final : public IRenderPass
 {
 public:
@@ -40,7 +48,7 @@ public:
                      const nvvk::DescriptorPack& descPack,
                      ShaderManager* materialManager,
                      VulkanAccelerationStructures* accel,
-                     bool lightmapBake = false);
+                     RayTraceShaderNames shaderNames);
   ~VulkanRayTracePass() = default;
 
   void init() override;
@@ -111,7 +119,7 @@ private:
 
   ShaderManager* m_shaderManager = nullptr;
   VulkanAccelerationStructures* m_accel{};
-  bool m_lightmapBake = false;
+  RayTraceShaderNames m_shaderNames;
 #ifdef PROFILE_APP
   nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
 #endif

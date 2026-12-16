@@ -174,7 +174,7 @@ VulkanLightmapBaker::bake(const scene::LightmapBakeParams& params)
   {
     auto pipeline = std::make_unique<VulkanRayTracePass>(
         &m_context, m_assets.getDesriptorPack(), &m_shaderManager,
-        &m_acceleration, true);
+        &m_acceleration, RayTraceShaderNames{.raygen = "Lightmap Bake"});
     try
     {
       pipeline->init();
