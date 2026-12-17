@@ -63,9 +63,52 @@ struct AreaLightSampler
   }
 
   /**********************************************************/
-  float3 estimateRasterLightingShadow(float3 worldPos, float3 N,
-                                      float2 pixelPos, IBSDF bsdf,
-                                      int shadowSamples)
+  float3 estimateRasterLightingSample(float3 worldPos, float3 N, IBSDF bsdf,
+                                      int shadowSamples, inout uint seed)
+  /**********************************************************/
+  {
+    if (areaLight.nTriangles == 0)
+      return float3(0.0f);
+
+    float* cdf = areaLight.cdf.get();
+    uint index = uint(findCdfInterval(cdf, int(areaLight.nTriangles) + 1,
+                                      min(rnd(seed), 0.99999994f)));
+    float selectionPdf = cdf[index + 1] - cdf[index];
+    if (selectionPdf <= 0.0f)
+      return float3(0.0f);
+
+    TriangleLight tri = areaLight.triangles.get()[index];
+    int grid = clamp(shadowSamples, 1, 8);
+    float3 color = float3(0.0f);
+    for (int y = 0; y < grid; ++y)
+    {
+      for (int x = 0; x < grid; ++x)
+      {
+        float u = rnd(seed);
+        float v = rnd(seed);
+        float2 samplePos = (float2(x, y) + float2(u, v)) / float(grid);
+        LightSample light = sampleTriangle(tri, worldPos, samplePos);
+        if (light.pdf <= 0.0f || dot(N, light.direction) <= 0.0f)
+          continue;
+
+        float distSq =
+            dot(light.position - worldPos, light.position - worldPos);
+        float visibility =
+            shadowSamples == 0
+                ? 1.0f
+                : traceShadowQuery(worldPos, N, light.direction,
+                                   max(0.0f, sqrt(distSq) - 1e-2f));
+        float geometry = distSq / (max(0.01f, distSq) * light.pdf);
+        color += bsdf.eval(light.direction, N) * light.color *
+                 (light.intensity * geometry * visibility);
+      }
+    }
+    return color / (selectionPdf * float(grid * grid));
+  }
+
+  /**********************************************************/
+  float3 estimateRasterLighting(float3 worldPos, float3 N, float2 pixelPos,
+                                IBSDF bsdf, int shadowSamples)
   /**********************************************************/
   {
     float3 color = float3(0.0f);

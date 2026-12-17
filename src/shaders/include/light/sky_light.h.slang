@@ -50,7 +50,8 @@ struct SkyRasterLighting
     {
       float maxDist = 1e6f;
       float visibility =
-          shadowSamples == 0 ? 1.0f : traceShadowQuery(worldPos, N, L, maxDist);
+          shadowSamples == 0 ? 1.0f
+                             : traceShadowQuery(worldPos, N, L, maxDist);
       if (visibility > 0.0f)
         color += bsdf.eval(L, N) * light.color * light.intensity * visibility;
     }

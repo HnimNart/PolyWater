@@ -26,13 +26,13 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
     ambient = sky.estimateAmbient(N);
   }
 
-  AnalyticalLightSampler analyticalSampler =
-      AnalyticalLightSampler(&light->punctual.lights[0], light->punctual.numLights);
+  AnalyticalLightSampler analyticalSampler = AnalyticalLightSampler(
+      &light->punctual.lights[0], light->punctual.numLights);
   color += analyticalSampler.estimateRasterLightingShadow(worldPos, N, pixelPos,
                                                           bsdf, shadowSamples);
   AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
-  color += areaSampler.estimateRasterLightingShadow(worldPos, N, pixelPos, bsdf,
-                                                    shadowSamples);
+  color += areaSampler.estimateRasterLighting(worldPos, N, pixelPos, bsdf,
+                                              shadowSamples);
 
   if (pushConst.rasterParams.environmentSamples > 0)
     return color + estimateRasterBackgroundLighting(

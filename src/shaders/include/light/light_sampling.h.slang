@@ -78,8 +78,8 @@ estimateDirectLightingPowerCDF(Light* light, float3 worldPos, float3 worldNormal
     if (nDotL > 0.0f && ls.pdf > 0.0f)
     {
       float distToLight = length(ls.position - worldPos);
-      float visibility =
-          testShadow(worldPos, ls.direction, distToLight - 0.001f);
+      float visibility = traceShadowQuery(worldPos, worldNormal, ls.direction,
+                                          distToLight - 0.001f);
 
       if (visibility > 0.0f)
       {

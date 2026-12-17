@@ -3,35 +3,22 @@
 #include "shared/structs.h"
 
 /**********************************************************/
-float testShadow(float3 worldPos, float3 dirToLight, float distance)
+float traceShadowQuery(float3 worldPos, float3 surfaceNormal, float3 L,
+                       float maxDist)
 /**********************************************************/
 {
   RayDesc shadowRay;
-  shadowRay.Origin = worldPos;
-  shadowRay.Direction = dirToLight;
-  shadowRay.TMin = EPSILON;
-  shadowRay.TMax = distance - EPSILON;
-
-  ShadowPayload shadowPayload;
-  shadowPayload.isHit = true;
-
-  TraceRay(topLevelAS,
-           RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
-               RAY_FLAG_SKIP_CLOSEST_HIT_SHADER,
-           0xff, 0, 0, 1, shadowRay, shadowPayload);
-
-  return shadowPayload.isHit ? 0.0 : 1.0;
-}
-
-/**********************************************************/
-float traceShadowQuery(float3 worldPos, float3 N, float3 L, float maxDist)
-/**********************************************************/
-{
-  RayDesc shadowRay;
-  shadowRay.Origin = worldPos + N * 1e-3f;
-  shadowRay.Direction = L;
-  shadowRay.TMin = 1e-4f;
-  shadowRay.TMax = max(1e-4f, maxDist);
+  float3 direction = normalize(L);
+  float3 normal = normalize(surfaceNormal);
+  float offsetDistance =
+      max(1e-5f,
+          max(abs(worldPos.x), max(abs(worldPos.y), abs(worldPos.z))) * 1e-6f);
+  float3 offset = normal * (dot(direction, normal) >= 0.0f ? offsetDistance
+                                                           : -offsetDistance);
+  shadowRay.Origin = worldPos + offset;
+  shadowRay.Direction = direction;
+  shadowRay.TMin = 0.0f;
+  shadowRay.TMax = max(0.0f, maxDist - dot(offset, direction));
 
   RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
            RAY_FLAG_SKIP_CLOSEST_HIT_SHADER>
@@ -113,7 +100,7 @@ float traceSoftShadowTriangle(float3 worldPos, float3 N, TriangleLight tri,
 
       if (dot(N, dir) > 0.0f)
       {
-        visSum += traceShadowQuery(worldPos, N, dir, max(0.0f, dist - 1e-2f));
+        visSum += traceShadowQuery(worldPos, N, dir, max(0.0f, dist - EPSILON));
       }
     }
   }
