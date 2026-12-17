@@ -8,10 +8,10 @@
 
 #include <glm/glm.hpp>
 
+#include "shaders/shared/structs.h"
+
 namespace scene
 {
-
-struct Scene;
 
 struct LightmapUvVertex
 {
@@ -36,7 +36,9 @@ struct LightmapGeometry
   std::vector<uint32_t> indices;
 };
 
-LightmapGeometry readLightmapGeometry(const Scene& scene, uint32_t meshIndex);
+LightmapGeometry readLightmapGeometry(
+    const std::vector<shaderio::MeshPrimitive>& meshes,
+    const std::vector<std::vector<uint8_t>>& meshData, uint32_t meshIndex);
 
 // Output vertices reference input vertices so all attributes can be remapped
 // when UV seams split a vertex. UVs are normalized to the returned atlas size.
@@ -45,7 +47,9 @@ LightmapUvMesh generateLightmapUvs(std::span<const glm::vec3> positions,
                                    uint32_t resolution, uint32_t padding,
                                    const std::function<bool(int, int)>& progress = {});
 
-LightmapUvMesh generateLightmapUvs(const Scene& scene, uint32_t meshIndex,
-                                   uint32_t resolution, uint32_t padding);
+LightmapUvMesh generateLightmapUvs(
+    const std::vector<shaderio::MeshPrimitive>& meshes,
+    const std::vector<std::vector<uint8_t>>& meshData, uint32_t meshIndex,
+    uint32_t resolution, uint32_t padding);
 
 }  // namespace scene

@@ -8,7 +8,7 @@
 
 // Shader bytecode
 #include "_autogen/sky_simple.slang.h"
-#include "scene/scene.hpp"
+#include "scene/resources/scene.hpp"
 
 namespace vkb
 {

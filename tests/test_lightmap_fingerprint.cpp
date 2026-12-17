@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 
-#include "scene/lights/lightmap_fingerprint.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/lightmap_fingerprint.hpp"
+#include "scene/resources/scene_resources.hpp"
 
 /**********************************************************/
 TEST(LightmapFingerprint, TracksSceneInputsButNotCameraOrRuntimeLightmap)

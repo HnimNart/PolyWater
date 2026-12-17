@@ -1,4 +1,4 @@
-#include "scene_data.hpp"
+#include "scene_definition.hpp"
 
 #include <iomanip>
 #include <iostream>
@@ -20,7 +20,7 @@ namespace scene
 {
 
 /**********************************************************/
-void SceneData::clear()
+void SceneDefinition::clear()
 /**********************************************************/
 {
   meshPaths.clear();
@@ -31,7 +31,7 @@ void SceneData::clear()
 }
 
 /**********************************************************/
-int SceneData::addMesh(const std::string& name, const std::string& path)
+int SceneDefinition::addMesh(const std::string& name, const std::string& path)
 /**********************************************************/
 {
   meshPaths.push_back({name, path});
@@ -39,7 +39,7 @@ int SceneData::addMesh(const std::string& name, const std::string& path)
 }
 
 /**********************************************************/
-int SceneData::addTexture(const std::string& name, const std::string& path)
+int SceneDefinition::addTexture(const std::string& name, const std::string& path)
 /**********************************************************/
 {
   texturePaths.push_back({name, path});
@@ -47,7 +47,7 @@ int SceneData::addTexture(const std::string& name, const std::string& path)
 }
 
 /**********************************************************/
-void SceneData::dump() const
+void SceneDefinition::dump() const
 /**********************************************************/
 {
   std::cout << "\n================= SCENE DATA DUMP =================\n";

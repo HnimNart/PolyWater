@@ -2,10 +2,10 @@
 
 #include <cstring>
 
-#include "lights/lightmap_uv.hpp"
-#include "lights/lightmap_mesh.hpp"
+#include "scene/lightmap/lightmap_uv.hpp"
+#include "scene/lightmap/lightmap_mesh.hpp"
 #include "models/optimizer.hpp"
-#include "scene.hpp"
+#include "scene/resources/scene.hpp"
 
 /**********************************************************/
 TEST(LightmapMesh, RemapsMaterialAttributesAndBuildsMeshlets)
@@ -41,8 +41,10 @@ TEST(LightmapMesh, RemapsMaterialAttributesAndBuildsMeshlets)
   primitive.indexType = IndexType32;
   scene.meshes.push_back(primitive);
 
-  const auto uv = scene::generateLightmapUvs(scene, 0, 128, 2);
-  const auto payload = scene::buildLightmapMesh(scene, 0, uv);
+  const auto uv = scene::generateLightmapUvs(scene.meshes, scene.meshData, 0,
+                                             128, 2);
+  const auto payload =
+      scene::buildLightmapMesh(scene.meshes, scene.meshData, 0, uv);
   ASSERT_EQ(payload.primitives.size(), 1u);
   const auto& mesh = payload.primitives[0];
   EXPECT_GT(mesh.meshlet.meshlets.count, 0u);

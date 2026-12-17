@@ -3,7 +3,7 @@
 #include <map>
 
 #include "renderer/shader_manager.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 
 namespace app
 {

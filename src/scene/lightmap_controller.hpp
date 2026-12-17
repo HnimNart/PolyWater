@@ -11,10 +11,11 @@
 #include <string>
 #include <vector>
 
-#include "../scene_resources.hpp"
-#include "lightmap_bake.hpp"
-#include "lightmap_surface.hpp"
-#include "lightmap_uv.hpp"
+#include "lightmap/lightmap_params.hpp"
+#include "lightmap/lightmap_surface.hpp"
+#include "lightmap/lightmap_uv.hpp"
+#include "resources/light_resource_manager.hpp"
+#include "resources/scene_resources.hpp"
 
 namespace scene
 {
@@ -165,8 +166,22 @@ private:
     bool cancelled = false;
   };
 
-  void beginLightmapBake(bool generateUvs);
+  void beginUvGeneration();
+  void beginBake();
+  BakeJob createBakeJob() const;
   void stepLightmapBake();
+  void stepUvGeneration(BakeJob& job);
+  void startUvGenerationTask(BakeJob& job);
+  void collectUvGenerationTask(BakeJob& job);
+  void finishUvGeneration(BakeJob& job);
+  void stepCurrentLightmapInstance(BakeJob& job);
+  void prepareLightmapSurface(BakeJob& job, InstanceID instanceId,
+                              const shaderio::Instance& instance,
+                              const PreparedMesh& mesh);
+  bool bakeLightmapRows(BakeJob& job, const PreparedMesh& mesh);
+  void finishLightmapInstance(BakeJob& job, InstanceID instanceId,
+                              const PreparedMesh& mesh);
+  void finishLightmapBake(BakeJob& job);
   void prepareLightmapBake(BakeJob& job);
   void finishBakeTiming();
   void saveLightmapUvs(const BakeJob& job);

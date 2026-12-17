@@ -10,7 +10,7 @@
 #include "app/app_element_interface.hpp"
 #include "core/math.hpp"
 #include "scene/scene_picker.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 
 // Forward Declarations
 namespace shaderio

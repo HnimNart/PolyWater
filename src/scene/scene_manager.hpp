@@ -5,8 +5,8 @@
 #include <core/camera.hpp>
 #include <glm/glm.hpp>
 
-#include "scene_data.hpp"
-#include "scene_resources.hpp"
+#include "scene_definition.hpp"
+#include "resources/scene_resources.hpp"
 #include "core/camera.hpp"
 
 namespace shaderio
@@ -27,8 +27,9 @@ public:
   void init(std::shared_ptr<IDeviceAssets> deviceResources);
   void clear();
 
-  void buildSceneFromData(const SceneData& data,
-                          const std::vector<std::filesystem::path>& searchDirs);
+  void buildSceneFromDefinition(
+      const SceneDefinition& data,
+      const std::vector<std::filesystem::path>& searchDirs);
   // --------------------------------------------------
   // Scene / Resources
   // --------------------------------------------------

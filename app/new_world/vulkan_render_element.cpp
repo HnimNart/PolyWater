@@ -55,9 +55,7 @@ void VulkanRendererElement::onAttach(app::Application* app)
           [this] { return m_renderer->availableLightmapTextures(); },
           [this] { m_renderer->waitForIdle(); },
           [this](const scene::LightmapBakeParams& params)
-          {
-            return m_renderer->bakeIndirectLightmap(params);
-          }});
+          { return m_renderer->bakeIndirectLightmap(params); }});
 
   loadScene(m_sceneFile);
 }
@@ -158,7 +156,8 @@ void VulkanRendererElement::saveScene()
   }
 
   scene::SceneSaver saver;
-  if (saver.save(filepath, m_sceneData, m_sceneManager.sceneResourceManager(),
+  if (saver.save(filepath, m_sceneDefinition,
+                 m_sceneManager.sceneResourceManager(),
                  *m_sceneManager.camera()))
   {
     m_currentSceneFile = filepath;
@@ -176,20 +175,20 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
   }
   SCOPED_TIMER_FUNC();
   scene::SceneLoader loader;
-  scene::SceneData sceneData;
+  scene::SceneDefinition sceneDefinition;
   auto filepath = core::findFile(filePath, core::getSceneDir());
   m_currentSceneFile.clear();
-  m_sceneData.clear();
+  m_sceneDefinition.clear();
   try
   {
-    bool ok = loader.load(filepath, sceneData);
+    bool ok = loader.load(filepath, sceneDefinition);
     assert(ok);
     if (!ok)
     {
       return;
     }
     LOGI("Successfully loaded: %s\n", filepath.c_str());
-    m_sceneData = sceneData;
+    m_sceneDefinition = sceneDefinition;
     m_currentSceneFile = filepath;
   }
   catch (const std::exception& e)
@@ -198,7 +197,8 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
     return;
   }
 
-  m_sceneManager.buildSceneFromData(sceneData, core::getAssetDirs());
+  m_sceneManager.buildSceneFromDefinition(sceneDefinition,
+                                          core::getAssetDirs());
 
   // Procedural "Spiral" Generation for default scene
   if (filePath.filename() == "default_scene.json")
@@ -548,7 +548,7 @@ void VulkanRendererElement::processPendingResources()
   if (!m_envFileToLoad.empty())
   {
     resourceMgr.addEnvmap(m_envFileToLoad);
-    resourceMgr.onLightChange(LightChangedBitMask::EnvmapChanged);
+    resourceMgr.onLightChange(scene::LightChangedBitMask::EnvmapChanged);
     m_envFileToLoad.clear();
   }
 

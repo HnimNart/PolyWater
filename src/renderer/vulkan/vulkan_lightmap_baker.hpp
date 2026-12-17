@@ -5,7 +5,7 @@
 
 #include <glm/glm.hpp>
 
-#include "scene/lights/lightmap_bake.hpp"
+#include "scene/lightmap/lightmap_params.hpp"
 
 class ShaderManager;
 
@@ -15,6 +15,7 @@ class VulkanAccelerationStructures;
 class VulkanContextManager;
 class VulkanSceneAssetManager;
 class VulkanPipelineManager;
+class VulkanRayTracePass;
 
 class VulkanLightmapBaker
 {
@@ -37,6 +38,7 @@ private:
   VulkanAccelerationStructures& m_acceleration;
   ShaderManager& m_shaderManager;
   VulkanPipelineManager& m_pipelineManager;
+  std::unique_ptr<VulkanRayTracePass> m_rayTracePass;
 };
 
 }  // namespace vkb

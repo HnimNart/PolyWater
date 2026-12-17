@@ -2,7 +2,7 @@
 
 #include "backend/interfaces/rhi_definitions.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 
 namespace app
 {

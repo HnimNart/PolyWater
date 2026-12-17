@@ -35,7 +35,6 @@ struct MeshBuildInput
 
 OptimizedPayload buildOptimizedPayload(const MeshBuildInput& mesh);
 
-// Main Entry Point
 OptimizedPayload processAndOptimizeGltf(const std::string& name,
                                         const tinygltf::Model& model,
                                         const std::filesystem::path& path);

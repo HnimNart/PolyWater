@@ -3,7 +3,7 @@
 #include <cstring>
 #include <numbers>
 
-#include "lights/light_manager.hpp"
+#include "lights/light_data_processor.hpp"
 #include "shaders/shared/cdf.h.slang"
 #include "shaders/shared/mis.h.slang"
 
@@ -52,7 +52,7 @@ public:
 };
 }  // namespace
 
-TEST(LightManager, MisWeightsCoverUnequalAndMissingStrategies)
+TEST(LightDataProcessor, MisWeightsCoverUnequalAndMissingStrategies)
 {
   EXPECT_FLOAT_EQ(misWeight(1.0f, 1.0f), 0.5f);
   EXPECT_NEAR(misWeight(2.0f, 1.0f), 0.8f, 1e-6f);
@@ -62,7 +62,7 @@ TEST(LightManager, MisWeightsCoverUnequalAndMissingStrategies)
   EXPECT_FLOAT_EQ(misWeight(0.0f, 0.0f), 0.0f);
 }
 
-TEST(LightManager, DisablingMisKeepsOnlySampledDirectLight)
+TEST(LightDataProcessor, DisablingMisKeepsOnlySampledDirectLight)
 {
   EXPECT_NEAR(bsdfDirectLightWeight(1.0f, 2.0f, true), 0.2f, 1e-6f);
   EXPECT_FLOAT_EQ(bsdfDirectLightWeight(1.0f, 2.0f, false), 0.0f);
@@ -70,7 +70,7 @@ TEST(LightManager, DisablingMisKeepsOnlySampledDirectLight)
   EXPECT_FLOAT_EQ(bsdfDirectLightWeight(0.0f, 2.0f, false), 1.0f);
 }
 
-TEST(LightManager, LightSampleMisRespectsProbabilityMeasure)
+TEST(LightDataProcessor, LightSampleMisRespectsProbabilityMeasure)
 {
   EXPECT_FLOAT_EQ(lightSampleMisWeight(0.25f, 1.0f, true, true), 1.0f);
   EXPECT_NEAR(lightSampleMisWeight(0.25f, 1.0f, false, true), 1.0f / 17.0f,
@@ -79,7 +79,7 @@ TEST(LightManager, LightSampleMisRespectsProbabilityMeasure)
   EXPECT_FLOAT_EQ(lightSampleMisWeight(0.25f, 0.0f, false, true), 1.0f);
 }
 
-TEST(LightManager, DirectLightingStrategiesHaveComplementaryWeights)
+TEST(LightDataProcessor, DirectLightingStrategiesHaveComplementaryWeights)
 {
   const float lightPdf = 0.25f * 2.0f;
   const float bsdfPdf = 1.0f;
@@ -91,11 +91,11 @@ TEST(LightManager, DirectLightingStrategiesHaveComplementaryWeights)
   EXPECT_FLOAT_EQ(bsdfDirectLightWeight(bsdfPdf, 0.0f, false), 1.0f);
 }
 
-TEST(LightManager, LightStrategyProbabilitiesMatchAvailableLights)
+TEST(LightDataProcessor, LightStrategyProbabilitiesMatchAvailableLights)
 {
   SceneInfo scene{};
   scene.light.totalSkyPower =
-      scene::LightManager::computeSkyLightContribution(scene.light.skySimpleParam);
+      scene::LightDataProcessor::computeSkyLightContribution(scene.light.skySimpleParam);
   LightStrategySampler sampler(scene.light);
   auto probabilities = sampler.probabilities;
   EXPECT_TRUE(sampler.empty());
@@ -128,11 +128,11 @@ TEST(LightManager, LightStrategyProbabilitiesMatchAvailableLights)
               1.0f, 1e-6f);
 }
 
-TEST(LightManager, LightStrategySamplerSelectsAvailableCategories)
+TEST(LightDataProcessor, LightStrategySamplerSelectsAvailableCategories)
 {
   SceneInfo scene{};
   scene.light.totalSkyPower =
-      scene::LightManager::computeSkyLightContribution(scene.light.skySimpleParam);
+      scene::LightDataProcessor::computeSkyLightContribution(scene.light.skySimpleParam);
   LightStrategySampler empty(scene.light);
   EXPECT_EQ(empty.sample(0.0f).strategy, LightStrategy::eNone);
   EXPECT_FLOAT_EQ(empty.sample(0.0f).pdf, 0.0f);
@@ -168,7 +168,7 @@ TEST(LightManager, LightStrategySamplerSelectsAvailableCategories)
   EXPECT_FLOAT_EQ(sky.pdf, 1.0f);
 }
 
-TEST(LightManager, SkyPowerIncludesBackgroundAndSun)
+TEST(LightDataProcessor, SkyPowerIncludesBackgroundAndSun)
 {
   shaderio::SkySimpleParameters sky{};
   sky.skyColor = {0.5f, 0.0f, 0.0f};
@@ -180,15 +180,15 @@ TEST(LightManager, SkyPowerIncludesBackgroundAndSun)
   sky.angularSizeOfLight = 0.0f;
   sky.glowSize = std::numbers::pi_v<float>;
   constexpr float pi = std::numbers::pi_v<float>;
-  EXPECT_NEAR(scene::LightManager::computeSkyLightContribution(sky),
+  EXPECT_NEAR(scene::LightDataProcessor::computeSkyLightContribution(sky),
               4.0f * pi * (2.0f + 6.0f), 1e-4f);
 
   sky.brightness = -1.0f;
   sky.glowIntensity = -1.0f;
-  EXPECT_FLOAT_EQ(scene::LightManager::computeSkyLightContribution(sky), 0.0f);
+  EXPECT_FLOAT_EQ(scene::LightDataProcessor::computeSkyLightContribution(sky), 0.0f);
 }
 
-TEST(LightManager, LightCdfSelectsIntervalsAndSkipsZeroWeights)
+TEST(LightDataProcessor, LightCdfSelectsIntervalsAndSkipsZeroWeights)
 {
   float cdf[] = {0.0f, 0.0f, 0.25f, 0.25f, 1.0f};
   EXPECT_EQ(findCdfInterval(cdf, 5, 0.0f), 1);
@@ -197,7 +197,7 @@ TEST(LightManager, LightCdfSelectsIntervalsAndSkipsZeroWeights)
   EXPECT_EQ(findCdfInterval(cdf, 5, 0.99999994f), 3);
 }
 
-TEST(LightManager, AreaLightsRetainInstanceAndPrimitiveIdentity)
+TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
 {
   const std::vector<glm::vec3> vertices = {
       {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {2, 0, 0}};
@@ -227,9 +227,9 @@ TEST(LightManager, AreaLightsRetainInstanceAndPrimitiveIdentity)
   scene.instances.push_back(instance);
 
   auto assets = std::make_shared<CapturingAssets>();
-  scene::LightManager manager;
+  scene::LightDataProcessor processor;
   shaderio::AreaLight light{};
-  manager.uploadAreaLights(scene, assets, light);
+  processor.uploadAreaLights(scene, assets, light);
   ASSERT_EQ(light.nTriangles, 2u);
   ASSERT_EQ(assets->buffers.size(), 2u);
   ASSERT_EQ(assets->buffers[0].size(), 2 * sizeof(shaderio::TriangleLight));

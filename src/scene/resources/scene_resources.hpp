@@ -9,45 +9,23 @@
 #include <unordered_map>
 
 #include "core/camera.hpp"
-#include "lights/light_manager.hpp"
+#include "light_resource_manager.hpp"
 #include "models/optimizer.hpp"
 #include "renderer/interfaces/device_assets_interface.hpp"
 #include "scene.hpp"
-
-using InstanceID = uint32_t;
-using MaterialID = uint32_t;
-using MeshID = IDeviceAssets::MeshID;
-using TextureID = IDeviceAssets::TextureID;
-
-enum LightChangedBitMask
-{
-  NoneChanged = 0,
-  EnvmapChanged = (1 << 0),
-  AreaLightChanged = (1 << 1),
-  PunctualLightChanged = (1 << 2),
-  All = (EnvmapChanged | AreaLightChanged | PunctualLightChanged)
-};
+#include "scene_resource_types.hpp"
 
 namespace scene
 {
 
-struct LightmapMeshUpload
-{
-  MeshID meshIndex;
-  OptimizedPayload payload;
-};
-
-struct LightmapTextureUpload
-{
-  InstanceID instanceIndex;
-  core::Image image;
-};
+class LightResourceManager;
 
 class SceneResourcesManager
 {
 public:
   // --- Lifecycle ---
-  SceneResourcesManager() = default;
+  SceneResourcesManager();
+  ~SceneResourcesManager();
   void init(std::shared_ptr<IDeviceAssets> deviceResources);
   void clear();
 
@@ -75,8 +53,8 @@ public:
   void onLightChange(LightChangedBitMask mask);
   void onTextureChange();
   void onInstanceChange();
-  void installLightmaps(std::vector<LightmapMeshUpload> meshes,
-                        std::vector<LightmapTextureUpload> textures);
+  void installLightmapMeshes(std::vector<LightmapMeshUpload> meshes);
+  void installLightmapTextures(std::vector<LightmapTextureUpload> textures);
   const shaderio::MeshPrimitive& lightmapSourceMesh(MeshID index) const;
 
   // --- State Management ---
@@ -154,11 +132,7 @@ public:
     return m_scene_resources.sceneInfo;
   }
   /**********************************************************/
-  const core::Image& getEnvmap() const
-  /**********************************************************/
-  {
-    return m_envmapImage;
-  }
+  const core::Image& getEnvmap() const;
 
   /**********************************************************/
   const std::vector<shaderio::Instance>& getInstances() const
@@ -217,11 +191,7 @@ public:
     return m_textureSourcePaths;
   }
   /**********************************************************/
-  const std::filesystem::path& envmapSourcePath() const
-  /**********************************************************/
-  {
-    return m_envmapSourcePath;
-  }
+  const std::filesystem::path& envmapSourcePath() const;
   /**********************************************************/
   const std::unordered_map<std::string, core::Image>& textureImageMap() const
   /**********************************************************/
@@ -243,7 +213,6 @@ private:
                               const std::string& filename);
 
   void uploadOptimizedMesh(const OptimizedPayload& payload);
-  void uploadLights(LightChangedBitMask mask);
   void uploadPendingTextures(bool immediate);
   MeshID getNextFreeMeshID();
 
@@ -258,13 +227,6 @@ private:
     size_t index;
   };
 
-  struct PendingEnvMap
-  {
-    std::filesystem::path filepath;
-    float scale = 1.0f;
-    float rotation = 0.0f;
-  };
-
   struct PendingTexture
   {
     std::string name;
@@ -275,7 +237,7 @@ private:
   // Scene State
   Scene m_scene_resources{};
   std::shared_ptr<IDeviceAssets> m_device_resources = nullptr;
-  LightManager m_lights;
+  std::unique_ptr<LightResourceManager> m_lightResources;
   bool m_dirty = false;
   bool m_rebuild = false;
   bool m_accelerationUpdate = false;
@@ -284,8 +246,6 @@ private:
   // Queues
   std::vector<OptimizedPayload> m_pendingOptimizedMesh;
   std::vector<PendingTexture> m_pendingTextures;
-  std::optional<PendingEnvMap> m_pendingEnvmap;
-  std::filesystem::path m_envmapSourcePath;
 
   // Deduplication and Naming Maps
   std::unordered_map<std::string, MaterialID> m_materialMap;
@@ -297,17 +257,6 @@ private:
   std::unordered_map<std::string, core::Image> m_textureImageMap;
   std::unordered_map<std::filesystem::path, TextureID> m_fileToTextureMap;
   uint m_pendingMeshes{0};
-  core::Image m_envmapImage{};
-  struct GeneratedMesh
-  {
-    uint32_t rawBufferIndex;
-    IDeviceAssets::BufferID bufferId;
-  };
-
-  // Lightmaps
-  std::unordered_map<MeshID, GeneratedMesh> m_lightmapMeshes;
-  std::unordered_map<MeshID, shaderio::MeshPrimitive> m_lightmapSourceMeshes;
-  std::vector<TextureID> m_lightmapTextures;
 };
 
 }  // namespace scene

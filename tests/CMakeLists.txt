@@ -49,8 +49,8 @@ if(TESTS_STANDALONE)
         ${CORE_SRC_DIR}/frustum.cpp
         ${CORE_SRC_DIR}/bounding_box.cpp
         ${CORE_SRC_DIR}/discrete_pdf.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lights/lightmap_uv.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lights/lightmap_surface.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lightmap/lightmap_uv.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lightmap/lightmap_surface.cpp
     )
 endif()
 
@@ -103,7 +103,7 @@ if(TESTS_STANDALONE)
     )
 else()
     target_sources(unit_tests PRIVATE test_lightmap_mesh.cpp
-                                      test_light_manager.cpp
+                                      test_light_data_processor.cpp
                                       test_physical_sky.cpp
                                       test_render_graph.cpp
                                       test_lightmap_invalidation.cpp

@@ -71,7 +71,7 @@ struct DataCamera
 // --------------------------------------------------------
 // The Intermediate Representation
 // --------------------------------------------------------
-struct SceneData
+struct SceneDefinition
 {
   // Assets to be loaded (files)
   std::vector<DataMesh> meshPaths;

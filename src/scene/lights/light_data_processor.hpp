@@ -6,7 +6,7 @@
 #include <glm/glm.hpp>
 
 #include "renderer/interfaces/device_assets_interface.hpp"
-#include "scene/scene.hpp"
+#include "scene/resources/scene.hpp"
 #include "shaders/shared/structs.h"
 
 
@@ -29,10 +29,10 @@ struct EnvmapInfo
   float totalIntegral;
 };
 
-class LightManager
+class LightDataProcessor
 {
 public:
-  LightManager() = default;
+  LightDataProcessor() = default;
 
   /**
    * Loads envmap buffer to CPU on disk

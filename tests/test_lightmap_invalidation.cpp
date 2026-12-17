@@ -9,10 +9,10 @@
 #include <thread>
 
 #include "core/path_utils.hpp"
-#include "scene/lights/lightmap_cache.hpp"
-#include "scene/lights/lightmap_controller.hpp"
-#include "scene/scene_resources.hpp"
-#include "scene/lights/lightmap_fingerprint.hpp"
+#include "scene/lightmap/lightmap_cache.hpp"
+#include "scene/lightmap_controller.hpp"
+#include "scene/resources/scene_resources.hpp"
+#include "scene/lightmap_fingerprint.hpp"
 
 namespace
 {
@@ -108,7 +108,7 @@ TEST(LightmapInvalidation, SkyPowerUpdatesWithSceneAndSkyChanges)
   EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 8.0f * pi, 1e-5f);
 
   resources.sceneInfo().light.skySimpleParam.brightness = 0.5f;
-  resources.onLightChange(EnvmapChanged);
+  resources.onLightChange(scene::EnvmapChanged);
   EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 2.0f * pi, 1e-5f);
 
   resources.sceneInfo().light.skySimpleParam.brightness = 1.0f;
@@ -135,7 +135,7 @@ TEST(LightmapInvalidation, SceneEditsPreserveLightmapAssignments)
         resources.onTextureChange();
         break;
       case 1:
-        resources.onLightChange(NoneChanged);
+        resources.onLightChange(scene::NoneChanged);
         break;
       case 2:
         resources.onMaterialChange();
@@ -189,7 +189,8 @@ TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
     image.width = image.height = 1;
     image.format = core::ImageFormat::RGBA32_SFLOAT;
     image.pixels.resize(4 * sizeof(float));
-    resources.installLightmaps({mesh}, {{0, image}, {1, image}});
+    resources.installLightmapMeshes({mesh});
+    resources.installLightmapTextures({{0, image}, {1, image}});
   };
   install();
   ASSERT_EQ(resources.data().meshData.size(), 2u);
@@ -252,7 +253,8 @@ TEST(LightmapInvalidation, RebuildsOnlyWhenGeometryMayHaveChanged)
   const auto camera = std::make_shared<core::CameraManipulator>();
   auto install = [&]
   {
-    resources.installLightmaps({mesh}, {{0, image}});
+    resources.installLightmapMeshes({mesh});
+    resources.installLightmapTextures({{0, image}});
   };
 
   install();
@@ -298,7 +300,7 @@ TEST(LightmapInvalidation, OnlyInstanceChangesRequireAccelerationUpdate)
   resources.init(device);
   auto camera = std::make_shared<core::CameraManipulator>();
 
-  resources.onLightChange(NoneChanged);
+  resources.onLightChange(scene::NoneChanged);
   EXPECT_TRUE(resources.dirty());
   EXPECT_FALSE(resources.requireAccelerationUpdate());
   resources.update(camera);
@@ -337,12 +339,13 @@ TEST(LightmapInvalidation, PendingSceneRebuildSurvivesLightmapInstall)
   image.format = core::ImageFormat::RGBA32_SFLOAT;
   image.pixels.resize(16);
   ASSERT_TRUE(resources.requireRebuild());
-  resources.installLightmaps({mesh}, {{0, image}});
+  resources.installLightmapMeshes({mesh});
+  resources.installLightmapTextures({{0, image}});
   EXPECT_TRUE(resources.requireRebuild());
 }
 
 /**********************************************************/
-TEST(LightmapInvalidation, RestoresOriginalMetadataWhenUploadFails)
+TEST(LightmapInvalidation, RestoresOriginalInstancesWhenTextureUploadFails)
 /**********************************************************/
 {
   auto device = std::make_shared<TestDeviceAssets>();
@@ -361,19 +364,19 @@ TEST(LightmapInvalidation, RestoresOriginalMetadataWhenUploadFails)
   image.width = image.height = 1;
   image.format = core::ImageFormat::RGBA32_SFLOAT;
   image.pixels.resize(16);
+  resources.installLightmapMeshes({mesh});
   device->failNextInstanceUpdate = true;
-  EXPECT_THROW(resources.installLightmaps({mesh}, {{0, image}}),
+  EXPECT_THROW(resources.installLightmapTextures({{0, image}}),
                std::runtime_error);
   ASSERT_EQ(device->uploadedInstances.size(), 1u);
   EXPECT_EQ(device->uploadedInstances[0].lightmapTextureIndex, 42u);
   EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 42u);
-  EXPECT_EQ(device->uploadedMeshes[0].triMesh.lightmapUvs.count, 0u);
-  EXPECT_EQ(resources.data().meshData.size(), 1u);
+  EXPECT_EQ(device->uploadedMeshes[0].triMesh.lightmapUvs.count, 1u);
+  EXPECT_EQ(resources.data().meshData.size(), 2u);
   EXPECT_EQ(device->begins, device->ends);
   EXPECT_EQ(device->destroyedTextures,
             (std::vector<IDeviceAssets::TextureID>{1}));
-  EXPECT_EQ(device->destroyedBuffers,
-            (std::vector<IDeviceAssets::BufferID>{0}));
+  EXPECT_TRUE(device->destroyedBuffers.empty());
 }
 
 /**********************************************************/
@@ -395,7 +398,7 @@ TEST(LightmapInvalidation, DoesNotRepeatFailedUploadCompletion)
   image.pixels.resize(16);
   device->failNextUploadEnd = true;
 
-  EXPECT_THROW(resources.installLightmaps({mesh}, {{0, image}}),
+  EXPECT_THROW(resources.installLightmapMeshes({mesh}),
                std::runtime_error);
   EXPECT_EQ(device->ends, 1u);
   EXPECT_EQ(resources.data().instances[0].lightmapTextureIndex, 0u);
@@ -452,17 +455,17 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   std::vector<float> bakedMaxIrradiance;
   std::vector<bool> bakedMis;
   std::vector<std::pair<uint32_t, uint32_t>> bakedRows;
-  const scene::SceneResourcesManager* expectedScene = nullptr;
+  const shaderio::SceneInfo* expectedSceneInfo = nullptr;
   bool invalidTile = true;
   bool noisyBake = false;
   scene::LightmapController::Backend backend{
       [] { return size_t(16); },
       [] {},
       [&](const scene::LightmapBakeParams& params) {
-        const auto& [scene, width, height, surface, samples, bounces, padding,
+        const auto& [sceneInfo, width, height, surface, samples, bounces, padding,
                      firstRow, maxIrradiance, misEnabled] = params;
         ++bakedTiles;
-        EXPECT_EQ(&scene, expectedScene);
+        EXPECT_EQ(&sceneInfo, expectedSceneInfo);
         EXPECT_EQ(samples, 1);
         EXPECT_EQ(bounces, 4);
         EXPECT_EQ(padding, 0u);
@@ -484,7 +487,7 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
         return std::vector<glm::vec4>(surface.size(), glm::vec4(0.25f));
       }};
   auto resources = makeResources();
-  expectedScene = resources.get();
+  expectedSceneInfo = &resources->sceneInfo();
   scene::LightmapController controller(*resources, backend);
   EXPECT_FALSE(controller.settings().denoise);
   EXPECT_TRUE(controller.settings().misEnabled);
@@ -609,7 +612,7 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   EXPECT_GT(legacyResources->data().instances[0].lightmapTextureIndex, 0u);
 
   const auto bakedTexture = resources->data().instances[0].lightmapTextureIndex;
-  resources->onLightChange(NoneChanged);
+  resources->onLightChange(scene::NoneChanged);
   EXPECT_TRUE(controller.bakeStale());
   controller.update();
   EXPECT_EQ(resources->data().instances[0].lightmapTextureIndex, bakedTexture);

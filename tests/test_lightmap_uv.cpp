@@ -6,8 +6,8 @@
 
 #include <glm/glm.hpp>
 
-#include "lights/lightmap_uv.hpp"
-#include "scene.hpp"
+#include "scene/lightmap/lightmap_uv.hpp"
+#include "scene/resources/scene.hpp"
 
 /**********************************************************/
 TEST(LightmapUv, PreservesTriangleVerticesAndGeneratesNormalizedUvs)
@@ -119,7 +119,7 @@ TEST(LightmapUv, SplitsSeamsAndKeepsSourceVertexReferences)
 }
 
 /**********************************************************/
-TEST(LightmapUv, ReadsInterleavedSceneMeshAndRejectsBadBufferViews)
+TEST(LightmapUv, ReadsInterleavedMeshAndRejectsBadBufferViews)
 /**********************************************************/
 {
   struct Vertex
@@ -146,12 +146,14 @@ TEST(LightmapUv, ReadsInterleavedSceneMeshAndRejectsBadBufferViews)
                                0};
   scene.meshes.push_back(primitive);
 
-  const auto mesh = scene::generateLightmapUvs(scene, 0, 128, 2);
+  const auto mesh =
+      scene::generateLightmapUvs(scene.meshes, scene.meshData, 0, 128, 2);
   ASSERT_EQ(mesh.indices.size(), indices.size());
   for (size_t i = 0; i < indices.size(); ++i)
     EXPECT_EQ(mesh.vertices[mesh.indices[i]].sourceVertex, indices[i]);
 
   scene.meshes[0].triMesh.positions.count = 100;
-  EXPECT_THROW(scene::generateLightmapUvs(scene, 0, 128, 2),
+  EXPECT_THROW(scene::generateLightmapUvs(scene.meshes, scene.meshData, 0, 128,
+                                          2),
                std::invalid_argument);
 }
