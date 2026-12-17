@@ -11,7 +11,7 @@
 /**********************************************************/
 float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
                                    float3 albedo, float2 pixelPos, IBSDF bsdf,
-                                   bool useLightmap)
+                                   bool useLightmap, inout uint seed)
 /**********************************************************/
 {
   float3 color = float3(0.0f);
@@ -26,13 +26,13 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
     ambient = sky.estimateAmbient(N);
   }
 
-  AnalyticalLightSampler analyticalSampler =
-      AnalyticalLightSampler(&light->punctual.lights[0], light->punctual.numLights);
+  AnalyticalLightSampler analyticalSampler = AnalyticalLightSampler(
+      &light->punctual.lights[0], light->punctual.numLights);
   color += analyticalSampler.estimateRasterLightingShadow(worldPos, N, pixelPos,
                                                           bsdf, shadowSamples);
   AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
-  color += areaSampler.estimateRasterLightingShadow(worldPos, N, pixelPos, bsdf,
-                                                    shadowSamples);
+  color += areaSampler.estimateRasterLighting(worldPos, N, pixelPos, bsdf,
+                                              shadowSamples);
 
   if (pushConst.rasterParams.environmentSamples > 0)
     return color + estimateRasterBackgroundLighting(
@@ -54,6 +54,8 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
       instance.lightmapTextureIndex > 0 && mesh.triMesh.lightmapUvs.count > 0;
   bool useLightmap =
       hasLightmap && pushConst.rasterParams.bakedIndirectEnabled != 0;
+  uint2 pixel = uint2(stage.sv_position.xy);
+  uint seed = tea(pixel.x, pixel.y);
 
   PSout output;
   float3 finalColor = float3(0);
@@ -74,9 +76,9 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
       }
 
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-      finalColor = evaluateDirectSceneLighting(&sceneInfo->light, stage.worldPos,
-                                               N, albedo, stage.sv_position.xy,
-                                               bsdf, useLightmap);
+      finalColor = evaluateDirectSceneLighting(
+          &sceneInfo->light, stage.worldPos, N, albedo, stage.sv_position.xy,
+          bsdf, useLightmap, seed);
       if (useLightmap)
         finalColor += textures[instance.lightmapTextureIndex]
                           .Sample(stage.lightmapTexCoord)
@@ -118,9 +120,9 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
 
       PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
                                        material.metallicFactor);
-      finalColor = evaluateDirectSceneLighting(&sceneInfo->light, stage.worldPos,
-                                               N, albedo, stage.sv_position.xy,
-                                               bsdf, useLightmap);
+      finalColor = evaluateDirectSceneLighting(
+          &sceneInfo->light, stage.worldPos, N, albedo, stage.sv_position.xy,
+          bsdf, useLightmap, seed);
       if (useLightmap)
       {
         finalColor += textures[instance.lightmapTextureIndex]
