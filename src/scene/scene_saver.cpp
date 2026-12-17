@@ -8,18 +8,19 @@
 
 #include "core/camera.hpp"
 #include "core/logger.hpp"
-#include "scene_resources.hpp"
+#include "resources/scene_resources.hpp"
 
 namespace
 {
 
 using json = nlohmann::json;
 
-scene::SceneData currentSceneData(const scene::SceneData& source,
+scene::SceneDefinition currentSceneDefinition(
+    const scene::SceneDefinition& source,
                                   const scene::SceneResourcesManager& resources,
                                   const core::CameraManipulator& camera)
 {
-  scene::SceneData data = source;
+  scene::SceneDefinition data = source;
 
   const auto namesById = [](const auto& nameMap)
   {
@@ -196,7 +197,7 @@ const char* lightTypeName(shaderio::LightType type)
   return "Point";
 }
 
-json makeJson(const scene::SceneData& data)
+json makeJson(const scene::SceneDefinition& data)
 {
   json root;
   auto& assets = root["assets"];
@@ -284,15 +285,15 @@ namespace scene
 {
 
 bool SceneSaver::save(const std::filesystem::path& filepath,
-                      const SceneData& source,
+                      const SceneDefinition& source,
                       const SceneResourcesManager& resources,
                       const core::CameraManipulator& camera) const
 {
-  return save(filepath, currentSceneData(source, resources, camera));
+  return save(filepath, currentSceneDefinition(source, resources, camera));
 }
 
 bool SceneSaver::save(const std::filesystem::path& filepath,
-                      const SceneData& data) const
+                      const SceneDefinition& data) const
 {
   std::ofstream file(filepath);
   if (!file.is_open())

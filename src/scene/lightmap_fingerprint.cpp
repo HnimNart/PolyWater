@@ -9,7 +9,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "../scene_resources.hpp"
+#include "resources/scene_resources.hpp"
 
 namespace scene
 {

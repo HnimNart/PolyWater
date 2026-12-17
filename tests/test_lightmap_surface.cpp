@@ -4,7 +4,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "lights/lightmap_surface.hpp"
+#include "scene/lightmap/lightmap_surface.hpp"
 
 /**********************************************************/
 TEST(LightmapSurface, ReconstructsWorldPositionsAndNormals)

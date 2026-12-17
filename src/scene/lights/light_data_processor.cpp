@@ -1,4 +1,4 @@
-#include "light_manager.hpp"
+#include "light_data_processor.hpp"
 
 #include <stb_image.h>
 
@@ -29,7 +29,7 @@ namespace scene
 {
 
 /**********************************************************/
-float LightManager::computeSkyLightContribution(
+float LightDataProcessor::computeSkyLightContribution(
     const shaderio::SkySimpleParameters& sky)
 /**********************************************************/
 {
@@ -50,7 +50,7 @@ float LightManager::computeSkyLightContribution(
 }
 
 /**********************************************************/
-void LightManager::uploadAreaLights(
+void LightDataProcessor::uploadAreaLights(
     const Scene& scene, const std::shared_ptr<IDeviceAssets>& deviceResources,
     shaderio::AreaLight& areaLight)
 /**********************************************************/
@@ -103,7 +103,7 @@ void LightManager::uploadAreaLights(
 
 /**********************************************************/
 std::pair<std::vector<float>, std::vector<shaderio::TriangleLight>>
-LightManager::extractAreaLights(const Scene& scene)
+LightDataProcessor::extractAreaLights(const Scene& scene)
 /**********************************************************/
 {
   std::vector<float> lightWeights;
@@ -168,7 +168,7 @@ LightManager::extractAreaLights(const Scene& scene)
 
 /**********************************************************/
 const EnvmapInfo&
-LightManager::loadEnvmap(const std::filesystem::path& filename, float scale,
+LightDataProcessor::loadEnvmap(const std::filesystem::path& filename, float scale,
                          float rotation)
 /**********************************************************/
 {
@@ -277,7 +277,7 @@ LightManager::loadEnvmap(const std::filesystem::path& filename, float scale,
 }
 
 /**********************************************************/
-void LightManager::uploadEnvmap(
+void LightDataProcessor::uploadEnvmap(
     const EnvmapInfo& info,
     const std::shared_ptr<IDeviceAssets>& deviceResources,
     shaderio::EnvmapLight& envmapLight)
@@ -307,7 +307,7 @@ void LightManager::uploadEnvmap(
                                               envmapLight.envTextureIdx, true))
     {
       throw std::runtime_error(
-          "[LightManager] Failed to add and upload environment map texture.");
+          "[LightDataProcessor] Failed to add and upload environment map texture.");
     }
 
     // Upload CDF Row Data (Conditional CDF)
@@ -340,7 +340,7 @@ void LightManager::uploadEnvmap(
 }
 
 /**********************************************************/
-float LightManager::computeAnalyticalLightContribution(const Scene& scene)
+float LightDataProcessor::computeAnalyticalLightContribution(const Scene& scene)
 /**********************************************************/
 {
   const shaderio::SceneInfo& sceneInfo = scene.sceneInfo;

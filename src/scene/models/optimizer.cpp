@@ -12,7 +12,7 @@
 #include "core/timers.hpp"
 #include "gltf_utils.hpp"
 #include "rhi_definitions.hpp"
-#include "scene/scene.hpp"
+#include "scene/resources/scene.hpp"
 
 namespace
 {

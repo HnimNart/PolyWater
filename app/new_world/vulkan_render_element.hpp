@@ -15,8 +15,8 @@
 #include "app/widgets/render_editor.hpp"
 #include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
-#include "scene/lights/lightmap_controller.hpp"
-#include "scene/scene_data.hpp"
+#include "scene/lightmap_controller.hpp"
+#include "scene/scene_definition.hpp"
 #include "scene/scene_manager.hpp"
 
 class VulkanRendererElement : public app::IAppElement
@@ -114,7 +114,7 @@ private:
 
   std::string m_sceneFile{};
   std::filesystem::path m_currentSceneFile{};
-  scene::SceneData m_sceneData{};
+  scene::SceneDefinition m_sceneDefinition{};
   std::string m_renderMode{"PathTracing"};
   std::string m_modelFileToLoad{};
   std::string m_envFileToLoad{};

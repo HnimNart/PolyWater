@@ -20,6 +20,7 @@
 #include "models/gltf_utils.hpp"
 #include "models/obj_utils.hpp"
 #include "models/optimizer.hpp"
+#include "light_resource_manager.hpp"
 
 namespace
 {
@@ -81,10 +82,27 @@ namespace scene
 {
 
 /**********************************************************/
+SceneResourcesManager::SceneResourcesManager() :
+    m_lightResources(std::make_unique<LightResourceManager>())
+/**********************************************************/
+{
+}
+
+/**********************************************************/
+SceneResourcesManager::~SceneResourcesManager() = default;
+
+/**********************************************************/
 void SceneResourcesManager::init(std::shared_ptr<IDeviceAssets> deviceResource)
 /**********************************************************/
 {
   m_device_resources = std::move(deviceResource);
+  m_lightResources->init(
+      m_device_resources, m_scene_resources,
+      [this](bool geometryChanged)
+      {
+        m_dirty = true;
+        m_rebuild |= geometryChanged;
+      });
 }
 
 /**********************************************************/
@@ -352,8 +370,7 @@ void SceneResourcesManager::addEnvmap(const std::filesystem::path& filename,
                                       float scale, float rotation)
 /**********************************************************/
 {
-  m_envmapSourcePath = filename;
-  m_pendingEnvmap.emplace(filename, scale, rotation);
+  m_lightResources->queueEnvmap(filename, scale, rotation);
 }
 
 /**********************************************************/
@@ -494,52 +511,11 @@ void SceneResourcesManager::finalizeSceneResources()
   uploadPendingTextures(false);
 
   // Extract light
-  uploadLights(LightChangedBitMask::All);
+  m_lightResources->uploadLights(LightChangedBitMask::All);
 
   m_device_resources->uploadSceneResoures(m_scene_resources);
   m_device_resources->endUploading();
   m_rebuild = true;
-}
-
-/**********************************************************/
-void SceneResourcesManager::uploadLights(LightChangedBitMask mask)
-/**********************************************************/
-{
-  shaderio::SceneInfo& sceneInfo = m_scene_resources.sceneInfo;
-
-  if (mask & LightChangedBitMask::EnvmapChanged)
-    sceneInfo.light.totalSkyPower =
-        LightManager::computeSkyLightContribution(sceneInfo.light.skySimpleParam);
-
-  // 1. Handle Environment Map Changes
-  if ((mask & LightChangedBitMask::EnvmapChanged) && m_pendingEnvmap)
-  {
-    TextureID oldId = sceneInfo.light.envmapLight.envTextureIdx;
-    const EnvmapInfo& envmapInfo =
-        m_lights.loadEnvmap(m_pendingEnvmap->filepath, m_pendingEnvmap->scale,
-                            m_pendingEnvmap->rotation);
-
-    m_lights.uploadEnvmap(envmapInfo, m_device_resources,
-                          sceneInfo.light.envmapLight);
-
-    m_envmapImage = envmapInfo.image;
-    m_envmapImage.textureId = sceneInfo.light.envmapLight.envTextureIdx;
-    m_pendingEnvmap.reset();
-  }
-
-  // 2. Handle Area Light Changes
-  if (mask & LightChangedBitMask::AreaLightChanged)
-  {
-    m_lights.uploadAreaLights(m_scene_resources, m_device_resources,
-                              sceneInfo.light.areaLight);
-  }
-
-  // 3. Recalculate Analytical Power
-  if (mask != LightChangedBitMask::NoneChanged)
-  {
-    sceneInfo.light.punctual.totalPower =
-        m_lights.computeAnalyticalLightContribution(m_scene_resources);
-  }
 }
 
 /**********************************************************/
@@ -559,17 +535,13 @@ void SceneResourcesManager::clear()
   m_instanceMap.clear();
   m_fileToTextureMap.clear();
   m_textureImageMap.clear();
-  m_lightmapMeshes.clear();
-  m_lightmapSourceMeshes.clear();
-  m_lightmapTextures.clear();
+  m_lightResources->clear();
 
   // Reset pending task counters and queues
   m_pendingMeshes = 0;
   m_pendingOptimizedMesh.clear();
   m_pendingTextures.clear();
 
-  m_pendingEnvmap.reset();
-  m_envmapSourcePath.clear();
 }
 
 /**********************************************************/
@@ -622,7 +594,7 @@ void SceneResourcesManager::onLightChange(LightChangedBitMask mask)
 {
   ++m_contentRevision;
   m_device_resources->beginUploading();
-  uploadLights(mask);
+  m_lightResources->uploadLights(mask);
   m_device_resources->endUploading();
   m_dirty = true;
 }
@@ -634,7 +606,7 @@ void SceneResourcesManager::onMaterialChange()
   ++m_contentRevision;
   m_device_resources->beginUploading();
   m_device_resources->update(m_scene_resources.materials);
-  uploadLights(LightChangedBitMask::AreaLightChanged);
+  m_lightResources->uploadLights(LightChangedBitMask::AreaLightChanged);
   m_device_resources->endUploading();
   m_dirty = true;
 }
@@ -646,18 +618,55 @@ void SceneResourcesManager::onInstanceChange()
   ++m_contentRevision;
   m_device_resources->beginUploading();
   m_device_resources->update(m_scene_resources.instances);
-  uploadLights(LightChangedBitMask::AreaLightChanged);
+  m_lightResources->uploadLights(LightChangedBitMask::AreaLightChanged);
   m_device_resources->endUploading();
   m_accelerationUpdate = true;
   setDirty(true);
 }
 
 /**********************************************************/
+void SceneResourcesManager::installLightmapMeshes(
+    std::vector<LightmapMeshUpload> meshes)
+/**********************************************************/
+{
+  m_lightResources->installLightmapMeshes(std::move(meshes));
+}
+
+/**********************************************************/
+void SceneResourcesManager::installLightmapTextures(
+    std::vector<LightmapTextureUpload> textures)
+/**********************************************************/
+{
+  m_lightResources->installLightmapTextures(std::move(textures));
+}
+
+/**********************************************************/
+const shaderio::MeshPrimitive&
+SceneResourcesManager::lightmapSourceMesh(MeshID index) const
+/**********************************************************/
+{
+  return m_lightResources->lightmapSourceMesh(index);
+}
+
+/**********************************************************/
+const core::Image& SceneResourcesManager::getEnvmap() const
+/**********************************************************/
+{
+  return m_lightResources->envmapImage();
+}
+
+/**********************************************************/
+const std::filesystem::path& SceneResourcesManager::envmapSourcePath() const
+/**********************************************************/
+{
+  return m_lightResources->envmapSourcePath();
+}
+
+/**********************************************************/
 void SceneResourcesManager::setSceneInfo(shaderio::SceneInfo sceneInfo)
 /**********************************************************/
 {
-  sceneInfo.light.totalSkyPower =
-      LightManager::computeSkyLightContribution(sceneInfo.light.skySimpleParam);
+  m_lightResources->prepareSceneInfo(sceneInfo);
   m_scene_resources.sceneInfo = sceneInfo;
 }
 

@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "scene/lights/lightmap_controller.hpp"
+#include "scene/lightmap_controller.hpp"
 
 namespace app
 {

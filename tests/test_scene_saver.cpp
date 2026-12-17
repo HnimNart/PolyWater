@@ -4,12 +4,12 @@
 #include <filesystem>
 
 #include "scene/scene_loader.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 #include "scene/scene_saver.hpp"
 
 TEST(SceneSaver, SavesLoadableSceneJson)
 {
-  scene::SceneData expected;
+  scene::SceneDefinition expected;
   expected.addMesh("mesh", "models/mesh.gltf");
   expected.addTexture("albedo", "textures/albedo.png");
   expected.backgroundColor = {0.1f, 0.2f, 0.3f};
@@ -48,7 +48,7 @@ TEST(SceneSaver, SavesLoadableSceneJson)
   ASSERT_TRUE(saver.save(filename, expected));
 
   scene::SceneLoader loader;
-  scene::SceneData actual;
+  scene::SceneDefinition actual;
   ASSERT_TRUE(loader.load(filename.string(), actual));
   std::filesystem::remove(filename);
 
@@ -80,7 +80,7 @@ TEST(SceneSaver, SavesLoadableSceneJson)
 
 TEST(SceneSaver, SavesCurrentRuntimeScene)
 {
-  scene::SceneData source;
+  scene::SceneDefinition source;
   source.addMesh("asset", "models/mesh.gltf");
   scene::SceneResourcesManager resources;
   shaderio::Material material{};
@@ -114,7 +114,7 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
        ".json");
   scene::SceneSaver saver;
   ASSERT_TRUE(saver.save(filename, source, resources, camera));
-  scene::SceneData actual;
+  scene::SceneDefinition actual;
   scene::SceneLoader loader;
   ASSERT_TRUE(loader.load(filename.string(), actual));
   std::filesystem::remove(filename);

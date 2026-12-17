@@ -7,7 +7,7 @@
 #include "core/math.hpp"
 #include "core/timers.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
-#include "scene_data.hpp"
+#include "scene_definition.hpp"
 
 namespace scene
 {
@@ -52,8 +52,9 @@ Scene* SceneManager::getScenePtr()
 // --------------------------------------------------
 
 /**********************************************************/
-void SceneManager::buildSceneFromData(
-    const SceneData& data, const std::vector<std::filesystem::path>& searchDirs)
+void SceneManager::buildSceneFromDefinition(
+    const SceneDefinition& data,
+    const std::vector<std::filesystem::path>& searchDirs)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();

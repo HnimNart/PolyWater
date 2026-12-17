@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 #include "sky.hpp"
 
 class IDeviceAssets;
@@ -13,7 +13,7 @@ namespace app
 class LightEditor
 {
 public:
-  LightChangedBitMask render(scene::SceneResourcesManager&             resources,
+  scene::LightChangedBitMask render(scene::SceneResourcesManager&             resources,
                              const std::shared_ptr<IDeviceAssets>& deviceResources);
 
   bool showGizmos() const { return m_showGizmos; }

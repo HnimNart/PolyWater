@@ -9,33 +9,11 @@
 #include <stdexcept>
 #include <string>
 
-#include "../scene.hpp"
+#include "backend/interfaces/rhi_definitions.hpp"
+#include "resources/scene.hpp"
 
 namespace scene
 {
-
-namespace
-{
-
-/**********************************************************/
-template <typename T>
-T readElement(const std::vector<uint8_t>& data,
-              const shaderio::BufferView& view, uint32_t index)
-/**********************************************************/
-{
-  const size_t stride = view.byteStride == 0 ? sizeof(T) : view.byteStride;
-  const size_t offset = view.offset;
-  if (index >= view.count || stride < sizeof(T) || offset > data.size() ||
-      data.size() - offset < sizeof(T) ||
-      index > (data.size() - offset - sizeof(T)) / stride)
-    throw std::invalid_argument("Lightmap mesh buffer view is out of bounds");
-
-  T value;
-  std::memcpy(&value, data.data() + offset + size_t(index) * stride, sizeof(T));
-  return value;
-}
-
-}  // namespace
 
 /**********************************************************/
 LightmapUvMesh
@@ -125,8 +103,7 @@ generateLightmapUvs(std::span<const glm::vec3> positions,
   xatlas::Generate(atlas.get(), {}, pack);
 
   if (atlas->meshCount != 1 || atlas->atlasCount != 1 || atlas->width == 0 ||
-      atlas->height == 0 ||
-      atlas->meshes[0].indexCount != validIndices.size())
+      atlas->height == 0 || atlas->meshes[0].indexCount != validIndices.size())
     throw std::runtime_error(
         "Failed to pack lightmap mesh into a single atlas");
 
@@ -154,16 +131,19 @@ generateLightmapUvs(std::span<const glm::vec3> positions,
 }
 
 /**********************************************************/
-LightmapGeometry readLightmapGeometry(const Scene& scene, uint32_t meshIndex)
+LightmapGeometry
+readLightmapGeometry(const std::vector<shaderio::MeshPrimitive>& meshes,
+                     const std::vector<std::vector<uint8_t>>& meshData,
+                     uint32_t meshIndex)
 /**********************************************************/
 {
-  if (meshIndex >= scene.meshes.size())
+  if (meshIndex >= meshes.size())
     throw std::invalid_argument("Lightmap mesh index is out of range");
 
-  const shaderio::MeshPrimitive& mesh = scene.meshes[meshIndex];
-  if (mesh.rawBufferIndex >= scene.meshData.size())
+  const shaderio::MeshPrimitive& mesh = meshes[meshIndex];
+  if (mesh.rawBufferIndex >= meshData.size())
     throw std::invalid_argument("Lightmap mesh buffer is missing");
-  const auto& data = scene.meshData[mesh.rawBufferIndex];
+  const auto& data = meshData[mesh.rawBufferIndex];
 
   if (mesh.triMesh.positions.count)
     readElement<glm::vec3>(data, mesh.triMesh.positions,
@@ -209,11 +189,14 @@ LightmapGeometry readLightmapGeometry(const Scene& scene, uint32_t meshIndex)
 }
 
 /**********************************************************/
-LightmapUvMesh generateLightmapUvs(const Scene& scene, uint32_t meshIndex,
-                                   uint32_t resolution, uint32_t padding)
+LightmapUvMesh
+generateLightmapUvs(const std::vector<shaderio::MeshPrimitive>& meshes,
+                    const std::vector<std::vector<uint8_t>>& meshData,
+                    uint32_t meshIndex, uint32_t resolution, uint32_t padding)
 /**********************************************************/
 {
-  const LightmapGeometry geometry = readLightmapGeometry(scene, meshIndex);
+  const LightmapGeometry geometry =
+      readLightmapGeometry(meshes, meshData, meshIndex);
   return generateLightmapUvs(geometry.positions, geometry.indices, resolution,
                              padding);
 }

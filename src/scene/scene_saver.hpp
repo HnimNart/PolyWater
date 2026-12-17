@@ -2,7 +2,7 @@
 
 #include <filesystem>
 
-#include "scene_data.hpp"
+#include "scene_definition.hpp"
 
 namespace core
 {
@@ -18,9 +18,9 @@ class SceneSaver
 {
 public:
   [[nodiscard]] bool save(const std::filesystem::path& filepath,
-                          const SceneData& data) const;
+                          const SceneDefinition& data) const;
   [[nodiscard]] bool save(const std::filesystem::path& filepath,
-                          const SceneData& source,
+                          const SceneDefinition& source,
                           const SceneResourcesManager& resources,
                           const core::CameraManipulator& camera) const;
 };

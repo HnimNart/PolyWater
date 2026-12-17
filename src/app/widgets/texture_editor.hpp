@@ -9,7 +9,7 @@
 #include "core/image.hpp"
 #include "core/string_utils.hpp"
 #include "renderer/interfaces/device_assets_interface.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 #include "tooltip.hpp"
 
 namespace app

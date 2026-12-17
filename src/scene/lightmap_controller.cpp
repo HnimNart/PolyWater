@@ -13,9 +13,9 @@
 #include <utility>
 
 #include "core/logger.hpp"
-#include "lightmap_cache.hpp"
+#include "lightmap/lightmap_cache.hpp"
 #include "lightmap_fingerprint.hpp"
-#include "lightmap_mesh.hpp"
+#include "lightmap/lightmap_mesh.hpp"
 
 namespace scene
 {
@@ -36,15 +36,22 @@ template <typename Map> std::string lightmapName(const Map& names, uint32_t id)
 }
 
 /**********************************************************/
-scene::Scene lightmapSource(const scene::SceneResourcesManager& resources,
-                            MeshID meshId)
+struct LightmapSource
+{
+  std::vector<shaderio::MeshPrimitive> meshes;
+  std::vector<std::vector<uint8_t>> meshData;
+};
+
+/**********************************************************/
+LightmapSource lightmapSource(const scene::SceneResourcesManager& resources,
+                              MeshID meshId)
 /**********************************************************/
 {
   const auto& original = resources.lightmapSourceMesh(meshId);
   const auto& data = resources.data();
   if (original.rawBufferIndex >= data.meshData.size())
     throw std::runtime_error("Lightmap source mesh buffer is missing");
-  scene::Scene source;
+  LightmapSource source;
   source.meshData.push_back(data.meshData[original.rawBufferIndex]);
   source.meshes.push_back(original);
   source.meshes[0].rawBufferIndex = 0;
@@ -177,12 +184,12 @@ bool LightmapController::update()
   if (m_uvRequested)
   {
     m_uvRequested = false;
-    beginLightmapBake(true);
+    beginUvGeneration();
   }
   else if (m_bakeRequested)
   {
     m_bakeRequested = false;
-    beginLightmapBake(false);
+    beginBake();
   }
   if (m_bakeJob)
     stepLightmapBake();
@@ -233,57 +240,13 @@ void LightmapController::finishBakeTiming()
 }
 
 /**********************************************************/
-void LightmapController::beginLightmapBake(bool generateUvs)
+void LightmapController::beginUvGeneration()
 /**********************************************************/
 {
-  if (!generateUvs)
-    m_bakeTiming.reset();
   try
   {
-    auto& resources = m_resources;
-    const auto& scene = resources.data();
-    BakeJob job;
-    job.revision = resources.contentRevision();
-    job.resolution = m_settings.resolution;
-    job.uvFingerprint = scene::lightmapUvFingerprint(resources);
-    for (size_t i = 0; i < scene.instances.size(); ++i)
-    {
-      const auto& instance = scene.instances[i];
-      if (instance.meshIndex >= scene.meshes.size() ||
-          instance.materialIndex >= scene.materials.size())
-        throw std::runtime_error("Scene contains an invalid instance");
-      if (resources.lightmapSourceMesh(instance.meshIndex)
-              .triMesh.normals.count == 0)
-        throw std::runtime_error(
-            "All meshes in a lightmap bake require vertex normals");
-      if (instance.hit_group != MaterialType::eDiffuse &&
-          instance.hit_group != MaterialType::eGltfPbr)
-        continue;
-      job.receivers.push_back(static_cast<InstanceID>(i));
-      if (!job.meshes.contains(instance.meshIndex))
-      {
-        job.meshes.emplace(instance.meshIndex, PreparedMesh{});
-        job.meshIds.push_back(instance.meshIndex);
-      }
-    }
-    if (job.receivers.empty())
-      throw std::runtime_error("Scene has no diffuse lightmap receivers");
-    if (!generateUvs &&
-        (!m_preparedUvs || m_preparedUvs->resolution != job.resolution ||
-         m_preparedUvs->fingerprint != job.uvFingerprint))
-      throw std::runtime_error(
-          "UVs are missing or stale; generate lightmap UVs first");
-    if (generateUvs)
-      m_bakeStatus = "Generating lightmap UVs";
-    else
-    {
-      job.padding = m_preparedUvs->padding;
-      job.meshes = m_preparedUvs->meshes;
-      job.nextMesh = job.meshIds.size();
-      prepareLightmapBake(job);
-      m_bakeStart = std::chrono::steady_clock::now();
-      m_bakeTiming = BakeTiming{.running = true};
-    }
+    auto job = createBakeJob();
+    m_bakeStatus = "Generating lightmap UVs";
     m_bakeJob = std::move(job);
   }
   catch (const std::exception& e)
@@ -292,6 +255,73 @@ void LightmapController::beginLightmapBake(bool generateUvs)
     LOGW("%s\n", m_bakeStatus.c_str());
     m_bakeJob.reset();
   }
+}
+
+/**********************************************************/
+void LightmapController::beginBake()
+/**********************************************************/
+{
+  m_bakeTiming.reset();
+  try
+  {
+    if (!m_preparedUvs)
+      throw std::runtime_error(
+          "Generate lightmap UVs before baking indirect lighting");
+
+    auto job = createBakeJob();
+    if (m_preparedUvs->resolution != job.resolution ||
+        m_preparedUvs->fingerprint != job.uvFingerprint)
+      throw std::runtime_error(
+          "Lightmap UVs are stale; generate UVs before baking");
+
+    job.padding = m_preparedUvs->padding;
+    job.meshes = m_preparedUvs->meshes;
+    job.nextMesh = job.meshIds.size();
+    prepareLightmapBake(job);
+    m_bakeStart = std::chrono::steady_clock::now();
+    m_bakeTiming = BakeTiming{.running = true};
+    m_bakeJob = std::move(job);
+  }
+  catch (const std::exception& e)
+  {
+    m_bakeStatus = std::string("Bake failed: ") + e.what();
+    LOGW("%s\n", m_bakeStatus.c_str());
+    m_bakeJob.reset();
+  }
+}
+
+/**********************************************************/
+LightmapController::BakeJob LightmapController::createBakeJob() const
+/**********************************************************/
+{
+  const auto& sceneData = m_resources.data();
+  BakeJob job;
+  job.revision = m_resources.contentRevision();
+  job.resolution = m_settings.resolution;
+  job.uvFingerprint = scene::lightmapUvFingerprint(m_resources);
+  for (size_t i = 0; i < sceneData.instances.size(); ++i)
+  {
+    const auto& instance = sceneData.instances[i];
+    if (instance.meshIndex >= sceneData.meshes.size() ||
+        instance.materialIndex >= sceneData.materials.size())
+      throw std::runtime_error("Scene contains an invalid instance");
+    if (m_resources.lightmapSourceMesh(instance.meshIndex)
+            .triMesh.normals.count == 0)
+      throw std::runtime_error(
+          "All meshes in a lightmap bake require vertex normals");
+    if (instance.hit_group != MaterialType::eDiffuse &&
+        instance.hit_group != MaterialType::eGltfPbr)
+      continue;
+    job.receivers.push_back(static_cast<InstanceID>(i));
+    if (!job.meshes.contains(instance.meshIndex))
+    {
+      job.meshes.emplace(instance.meshIndex, PreparedMesh{});
+      job.meshIds.push_back(instance.meshIndex);
+    }
+  }
+  if (job.receivers.empty())
+    throw std::runtime_error("Scene has no diffuse lightmap receivers");
+  return job;
 }
 
 /**********************************************************/
@@ -351,7 +381,6 @@ void LightmapController::stepLightmapBake()
 {
   try
   {
-    auto& resources = m_resources;
     auto& job = *m_bakeJob;
     if (job.cancelled)
     {
@@ -363,7 +392,7 @@ void LightmapController::stepLightmapBake()
       m_bakeStatus = "Bake cancelled";
       return;
     }
-    if (resources.contentRevision() != job.revision)
+    if (m_resources.contentRevision() != job.revision)
     {
       if (job.uvProgress)
         job.uvProgress->cancel = true;
@@ -371,219 +400,10 @@ void LightmapController::stepLightmapBake()
     }
     if (job.nextMesh < job.meshIds.size())
     {
-      if (!job.uvTask.valid())
-      {
-        auto source = lightmapSource(resources, job.meshIds[job.nextMesh]);
-        job.uvProgress = std::make_shared<BakeJob::UvProgress>();
-        auto progress = job.uvProgress;
-        const auto resolution = uint32_t(job.resolution);
-        const auto padding = job.padding;
-        job.uvTask = std::async(
-            std::launch::async,
-            [source = std::move(source), progress, resolution, padding]()
-            {
-              PreparedMesh mesh;
-              mesh.geometry = scene::readLightmapGeometry(source, 0);
-              mesh.uv = scene::generateLightmapUvs(
-                  mesh.geometry.positions, mesh.geometry.indices, resolution,
-                  padding,
-                  [progress](int category, int percent)
-                  {
-                    int value = std::clamp(category * 25 + percent / 4, 0, 100);
-                    int previous = progress->percent.load();
-                    while (previous < value &&
-                           !progress->percent.compare_exchange_weak(previous,
-                                                                    value))
-                    {
-                    }
-                    return !progress->cancel.load();
-                  });
-              if (!progress->cancel)
-                mesh.payload = scene::buildLightmapMesh(source, 0, mesh.uv);
-              return mesh;
-            });
-        return;
-      }
-      if (job.uvTask.wait_for(std::chrono::seconds(0)) !=
-          std::future_status::ready)
-        return;
-      const MeshID meshId = job.meshIds[job.nextMesh];
-      auto preparedMesh = job.uvTask.get();
-      if (preparedMesh.uv.skippedDegenerateTriangles)
-      {
-        std::string name = std::to_string(meshId);
-        for (const auto& [meshName, id] : resources.meshMap())
-          if (id == meshId)
-          {
-            name = meshName;
-            break;
-          }
-        LOGW("Lightmap mesh '%s' (%u): skipped %zu degenerate triangles "
-             "during UV generation\n",
-             name.c_str(), meshId,
-             preparedMesh.uv.skippedDegenerateTriangles);
-      }
-      job.meshes.at(meshId) = std::move(preparedMesh);
-      job.uvProgress.reset();
-      ++job.nextMesh;
-      if (job.nextMesh == job.meshIds.size())
-      {
-        std::string cacheError;
-        try
-        {
-          saveLightmapUvs(job);
-          LOGI("Lightmap UVs saved to %s\n",
-               m_lightmapUvCachePath.string().c_str());
-        }
-        catch (const std::exception& e)
-        {
-          cacheError = e.what();
-          LOGW("Could not save lightmap UVs: %s\n", e.what());
-        }
-        const bool sameBakedUvs = bakedUvsCurrent() && m_preparedUvs &&
-                                  sameLightmapUvs(*m_preparedUvs, job.meshes);
-        m_preparedUvs =
-            PreparedUvs{std::move(job.uvFingerprint), job.resolution,
-                        job.padding, std::move(job.meshes)};
-        ++m_preparedUvsRevision;
-        if (sameBakedUvs)
-          m_bakedUvsRevision = m_preparedUvsRevision;
-        m_uvPreviewRevision.reset();
-        m_bakeJob.reset();
-        m_bakeStatus = cacheError.empty()
-                           ? "Lightmap UVs saved; bake indirect lighting"
-                           : "Lightmap UVs ready, but not saved: " + cacheError;
-      }
+      stepUvGeneration(job);
       return;
     }
-    const InstanceID id = job.receivers[job.nextInstance];
-    const auto& instance = resources.data().instances[id];
-    const auto& mesh = job.meshes.at(instance.meshIndex);
-    if (job.surface.empty())
-    {
-      try
-      {
-        auto surface = scene::generateLightmapSurface(
-            mesh.uv, mesh.geometry.positions, mesh.geometry.normals,
-            instance.transform);
-        job.surface = std::move(surface.samples);
-        job.skippedUvTriangles += surface.skippedUvTriangles;
-        if (surface.skippedUvTriangles)
-          LOGW("Lightmap instance %u (mesh %u): skipped %zu degenerate UV "
-               "triangles\n",
-               id, instance.meshIndex, surface.skippedUvTriangles);
-      }
-      catch (const std::exception& e)
-      {
-        std::string name = std::to_string(id);
-        for (const auto& [instanceName, instanceId] : resources.instanceMap())
-          if (instanceId == id)
-          {
-            name = instanceName;
-            break;
-          }
-        throw std::runtime_error(fmt::format(
-            "Instance '{}' (mesh {}): {}", name, instance.meshIndex, e.what()));
-      }
-      if (std::none_of(job.surface.begin(), job.surface.end(),
-                       [](const auto& sample) { return sample.covered; }))
-        throw std::invalid_argument("Lightmap surface has no covered texels");
-      job.texels.assign(job.surface.size(), glm::vec4(0.0f));
-      job.currentHeight = mesh.uv.height;
-    }
-    const uint32_t rows =
-        std::min(job.rowsPerStep, mesh.uv.height - job.nextRow);
-    const size_t offset = size_t(job.nextRow) * mesh.uv.width;
-    const auto surface =
-        std::span(job.surface).subspan(offset, size_t(rows) * mesh.uv.width);
-    if (std::any_of(surface.begin(), surface.end(),
-                    [](const auto& sample) { return sample.covered; }))
-    {
-      const auto stepStart = std::chrono::steady_clock::now();
-      auto texels = m_backend.bake({.scene = m_resources,
-                                    .width = mesh.uv.width,
-                                    .height = rows,
-                                    .surface = surface,
-                                    .samples = job.samples,
-                                    .bounces = job.bounces,
-                                    .padding = 0,
-                                    .rowOffset = job.nextRow,
-                                    .maxIrradiance = job.maxIrradiance,
-                                    .misEnabled = job.misEnabled});
-      const double stepSeconds =
-          std::chrono::duration<double>(std::chrono::steady_clock::now() -
-                                        stepStart)
-              .count();
-      m_bakeTiming->lastStepSeconds = stepSeconds;
-      m_bakeTiming->backendSeconds += stepSeconds;
-      ++m_bakeTiming->steps;
-      if (texels.size() != surface.size())
-        throw std::runtime_error(
-            "Lightmap backend returned an invalid tile size");
-      std::copy(texels.begin(), texels.end(), job.texels.begin() + offset);
-    }
-    job.nextRow += rows;
-    if (job.nextRow < mesh.uv.height)
-      return;
-    if (job.denoise)
-      scene::denoiseLightmap(mesh.uv.width, mesh.uv.height, job.surface,
-                             job.texels, job.denoiseStrength);
-    scene::dilateLightmap(mesh.uv.width, mesh.uv.height, job.surface,
-                          job.texels, job.padding);
-    core::Image image;
-    image.width = mesh.uv.width;
-    image.height = mesh.uv.height;
-    image.format = core::ImageFormat::RGBA32_SFLOAT;
-    image.pixels.resize(job.texels.size() * sizeof(glm::vec4));
-    std::memcpy(image.pixels.data(), job.texels.data(), image.pixels.size());
-    job.textures.push_back({id, std::move(image)});
-    ++job.nextInstance;
-    job.nextRow = 0;
-    job.currentHeight = 0;
-    job.surface.clear();
-    job.texels.clear();
-    m_bakeStatus = "Baking " + std::to_string(job.nextInstance) + " / " +
-                   std::to_string(job.receivers.size());
-    if (job.nextInstance == job.receivers.size())
-    {
-      scene::LightmapCache cache;
-      cache.fingerprint = job.fingerprint;
-      cache.resolution = uint32_t(job.resolution);
-      cache.samples = uint32_t(job.samples);
-      cache.bounces = uint32_t(job.bounces);
-      cache.maxIrradiance = job.maxIrradiance;
-      cache.misEnabled = job.misEnabled;
-      cache.padding = job.padding;
-      for (const auto& [meshId, mesh] : job.meshes)
-        cache.meshes.push_back(
-            {lightmapName(resources.meshMap(), meshId), mesh.uv});
-      for (const auto& texture : job.textures)
-      {
-        const auto meshId =
-            resources.data().instances[texture.instanceIndex].meshIndex;
-        cache.instances.push_back(
-            {lightmapName(resources.instanceMap(), texture.instanceIndex),
-             lightmapName(resources.meshMap(), meshId), texture.image});
-      }
-      scene::saveLightmapCache(m_lightmapCachePath, cache);
-      std::vector<scene::LightmapMeshUpload> meshes;
-      meshes.reserve(job.meshes.size());
-      for (auto& [meshId, mesh] : job.meshes)
-        meshes.push_back({meshId, std::move(mesh.payload)});
-      resources.installLightmaps(std::move(meshes), std::move(job.textures));
-      const auto skippedUvTriangles = job.skippedUvTriangles;
-      m_bakedMisEnabled = job.misEnabled;
-      finishBakeTiming();
-      m_bakeJob.reset();
-      m_bakedRevision = resources.contentRevision();
-      m_bakedUvsRevision = m_preparedUvsRevision;
-      m_bakeStatus = "Lightmap bake saved";
-      if (skippedUvTriangles)
-        m_bakeStatus += fmt::format(" ({} degenerate UV triangles skipped)",
-                                    skippedUvTriangles);
-      LOGI("Lightmap bake saved to %s\n", m_lightmapCachePath.string().c_str());
-      m_changed = true;
-    }
+    stepCurrentLightmapInstance(job);
   }
   catch (const std::exception& e)
   {
@@ -592,6 +412,278 @@ void LightmapController::stepLightmapBake()
     LOGW("%s\n", m_bakeStatus.c_str());
     m_bakeJob.reset();
   }
+}
+
+/**********************************************************/
+void LightmapController::stepUvGeneration(BakeJob& job)
+/**********************************************************/
+{
+  if (!job.uvTask.valid())
+  {
+    startUvGenerationTask(job);
+    return;
+  }
+  if (job.uvTask.wait_for(std::chrono::seconds(0)) !=
+      std::future_status::ready)
+    return;
+  collectUvGenerationTask(job);
+  if (job.nextMesh == job.meshIds.size())
+    finishUvGeneration(job);
+}
+
+/**********************************************************/
+void LightmapController::startUvGenerationTask(BakeJob& job)
+/**********************************************************/
+{
+  auto source = lightmapSource(m_resources, job.meshIds[job.nextMesh]);
+  job.uvProgress = std::make_shared<BakeJob::UvProgress>();
+  auto progress = job.uvProgress;
+  const auto resolution = uint32_t(job.resolution);
+  const auto padding = job.padding;
+  job.uvTask = std::async(
+      std::launch::async,
+      [source = std::move(source), progress, resolution, padding]()
+      {
+        PreparedMesh mesh;
+        mesh.geometry =
+            scene::readLightmapGeometry(source.meshes, source.meshData, 0);
+        mesh.uv = scene::generateLightmapUvs(
+            mesh.geometry.positions, mesh.geometry.indices, resolution,
+            padding,
+            [progress](int category, int percent)
+            {
+              int value = std::clamp(category * 25 + percent / 4, 0, 100);
+              int previous = progress->percent.load();
+              while (previous < value &&
+                     !progress->percent.compare_exchange_weak(previous, value))
+              {
+              }
+              return !progress->cancel.load();
+            });
+        if (!progress->cancel)
+          mesh.payload = scene::buildLightmapMesh(
+              source.meshes, source.meshData, 0, mesh.uv);
+        return mesh;
+      });
+}
+
+/**********************************************************/
+void LightmapController::collectUvGenerationTask(BakeJob& job)
+/**********************************************************/
+{
+  const MeshID meshId = job.meshIds[job.nextMesh];
+  auto preparedMesh = job.uvTask.get();
+  if (preparedMesh.uv.skippedDegenerateTriangles)
+  {
+    std::string name = std::to_string(meshId);
+    for (const auto& [meshName, id] : m_resources.meshMap())
+      if (id == meshId)
+      {
+        name = meshName;
+        break;
+      }
+    LOGW("Lightmap mesh '%s' (%u): skipped %zu degenerate triangles "
+         "during UV generation\n",
+         name.c_str(), meshId, preparedMesh.uv.skippedDegenerateTriangles);
+  }
+  job.meshes.at(meshId) = std::move(preparedMesh);
+  job.uvProgress.reset();
+  ++job.nextMesh;
+}
+
+/**********************************************************/
+void LightmapController::finishUvGeneration(BakeJob& job)
+/**********************************************************/
+{
+  std::string cacheError;
+  try
+  {
+    saveLightmapUvs(job);
+    LOGI("Lightmap UVs saved to %s\n", m_lightmapUvCachePath.string().c_str());
+  }
+  catch (const std::exception& e)
+  {
+    cacheError = e.what();
+    LOGW("Could not save lightmap UVs: %s\n", e.what());
+  }
+  const bool sameBakedUvs = bakedUvsCurrent() && m_preparedUvs &&
+                            sameLightmapUvs(*m_preparedUvs, job.meshes);
+  if (!sameBakedUvs)
+  {
+    std::vector<scene::LightmapMeshUpload> meshes;
+    meshes.reserve(job.meshes.size());
+    for (const auto& [meshId, mesh] : job.meshes)
+      meshes.push_back({meshId, mesh.payload});
+    m_backend.waitForIdle();
+    m_resources.installLightmapMeshes(std::move(meshes));
+    m_resources.installLightmapTextures({});
+  }
+  m_preparedUvs = PreparedUvs{std::move(job.uvFingerprint), job.resolution,
+                              job.padding, std::move(job.meshes)};
+  ++m_preparedUvsRevision;
+  if (sameBakedUvs)
+    m_bakedUvsRevision = m_preparedUvsRevision;
+  m_uvPreviewRevision.reset();
+  m_bakeJob.reset();
+  m_bakeStatus = cacheError.empty()
+                     ? "Lightmap UVs saved; bake indirect lighting"
+                     : "Lightmap UVs ready, but not saved: " + cacheError;
+}
+
+/**********************************************************/
+void LightmapController::stepCurrentLightmapInstance(BakeJob& job)
+/**********************************************************/
+{
+  const InstanceID instanceId = job.receivers[job.nextInstance];
+  const auto& instance = m_resources.data().instances[instanceId];
+  const auto& mesh = job.meshes.at(instance.meshIndex);
+  if (job.surface.empty())
+    prepareLightmapSurface(job, instanceId, instance, mesh);
+  if (!bakeLightmapRows(job, mesh))
+    return;
+  finishLightmapInstance(job, instanceId, mesh);
+  if (job.nextInstance == job.receivers.size())
+    finishLightmapBake(job);
+}
+
+/**********************************************************/
+void LightmapController::prepareLightmapSurface(
+    BakeJob& job, InstanceID instanceId, const shaderio::Instance& instance,
+    const PreparedMesh& mesh)
+/**********************************************************/
+{
+  try
+  {
+    auto surface = scene::generateLightmapSurface(
+        mesh.uv, mesh.geometry.positions, mesh.geometry.normals,
+        instance.transform);
+    job.surface = std::move(surface.samples);
+    job.skippedUvTriangles += surface.skippedUvTriangles;
+    if (surface.skippedUvTriangles)
+      LOGW("Lightmap instance %u (mesh %u): skipped %zu degenerate UV "
+           "triangles\n",
+           instanceId, instance.meshIndex, surface.skippedUvTriangles);
+  }
+  catch (const std::exception& e)
+  {
+    std::string name = std::to_string(instanceId);
+    for (const auto& [instanceName, id] : m_resources.instanceMap())
+      if (id == instanceId)
+      {
+        name = instanceName;
+        break;
+      }
+    throw std::runtime_error(fmt::format("Instance '{}' (mesh {}): {}", name,
+                                         instance.meshIndex, e.what()));
+  }
+  if (std::none_of(job.surface.begin(), job.surface.end(),
+                   [](const auto& sample) { return sample.covered; }))
+    throw std::invalid_argument("Lightmap surface has no covered texels");
+  job.texels.assign(job.surface.size(), glm::vec4(0.0f));
+  job.currentHeight = mesh.uv.height;
+}
+
+/**********************************************************/
+bool LightmapController::bakeLightmapRows(BakeJob& job,
+                                          const PreparedMesh& mesh)
+/**********************************************************/
+{
+  const uint32_t rows = std::min(job.rowsPerStep, mesh.uv.height - job.nextRow);
+  const size_t offset = size_t(job.nextRow) * mesh.uv.width;
+  const auto surface =
+      std::span(job.surface).subspan(offset, size_t(rows) * mesh.uv.width);
+  if (std::any_of(surface.begin(), surface.end(),
+                  [](const auto& sample) { return sample.covered; }))
+  {
+    const auto stepStart = std::chrono::steady_clock::now();
+    auto texels = m_backend.bake({.sceneInfo = m_resources.sceneInfo(),
+                                  .width = mesh.uv.width,
+                                  .height = rows,
+                                  .surface = surface,
+                                  .samples = job.samples,
+                                  .bounces = job.bounces,
+                                  .padding = 0,
+                                  .rowOffset = job.nextRow,
+                                  .maxIrradiance = job.maxIrradiance,
+                                  .misEnabled = job.misEnabled});
+    const double stepSeconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() -
+                                      stepStart)
+            .count();
+    m_bakeTiming->lastStepSeconds = stepSeconds;
+    m_bakeTiming->backendSeconds += stepSeconds;
+    ++m_bakeTiming->steps;
+    if (texels.size() != surface.size())
+      throw std::runtime_error("Lightmap backend returned an invalid tile size");
+    std::copy(texels.begin(), texels.end(), job.texels.begin() + offset);
+  }
+  job.nextRow += rows;
+  return job.nextRow == mesh.uv.height;
+}
+
+/**********************************************************/
+void LightmapController::finishLightmapInstance(
+    BakeJob& job, InstanceID instanceId, const PreparedMesh& mesh)
+/**********************************************************/
+{
+  if (job.denoise)
+    scene::denoiseLightmap(mesh.uv.width, mesh.uv.height, job.surface,
+                           job.texels, job.denoiseStrength);
+  scene::dilateLightmap(mesh.uv.width, mesh.uv.height, job.surface, job.texels,
+                        job.padding);
+  core::Image image;
+  image.width = mesh.uv.width;
+  image.height = mesh.uv.height;
+  image.format = core::ImageFormat::RGBA32_SFLOAT;
+  image.pixels.resize(job.texels.size() * sizeof(glm::vec4));
+  std::memcpy(image.pixels.data(), job.texels.data(), image.pixels.size());
+  job.textures.push_back({instanceId, std::move(image)});
+  ++job.nextInstance;
+  job.nextRow = 0;
+  job.currentHeight = 0;
+  job.surface.clear();
+  job.texels.clear();
+  m_bakeStatus = "Baking " + std::to_string(job.nextInstance) + " / " +
+                 std::to_string(job.receivers.size());
+}
+
+/**********************************************************/
+void LightmapController::finishLightmapBake(BakeJob& job)
+/**********************************************************/
+{
+  auto& resources = m_resources;
+  scene::LightmapCache cache;
+  cache.fingerprint = job.fingerprint;
+  cache.resolution = uint32_t(job.resolution);
+  cache.samples = uint32_t(job.samples);
+  cache.bounces = uint32_t(job.bounces);
+  cache.maxIrradiance = job.maxIrradiance;
+  cache.misEnabled = job.misEnabled;
+  cache.padding = job.padding;
+  for (const auto& [meshId, mesh] : job.meshes)
+    cache.meshes.push_back({lightmapName(resources.meshMap(), meshId), mesh.uv});
+  for (const auto& texture : job.textures)
+  {
+    const auto meshId =
+        resources.data().instances[texture.instanceIndex].meshIndex;
+    cache.instances.push_back(
+        {lightmapName(resources.instanceMap(), texture.instanceIndex),
+         lightmapName(resources.meshMap(), meshId), texture.image});
+  }
+  scene::saveLightmapCache(m_lightmapCachePath, cache);
+  resources.installLightmapTextures(std::move(job.textures));
+  const auto skippedUvTriangles = job.skippedUvTriangles;
+  m_bakedMisEnabled = job.misEnabled;
+  finishBakeTiming();
+  m_bakeJob.reset();
+  m_bakedRevision = resources.contentRevision();
+  m_bakedUvsRevision = m_preparedUvsRevision;
+  m_bakeStatus = "Lightmap bake saved";
+  if (skippedUvTriangles)
+    m_bakeStatus += fmt::format(" ({} degenerate UV triangles skipped)",
+                                skippedUvTriangles);
+  LOGI("Lightmap bake saved to %s\n", m_lightmapCachePath.string().c_str());
+  m_changed = true;
 }
 
 /**********************************************************/
@@ -624,8 +716,11 @@ void LightmapController::restoreLightmapCache()
       if (it == resources.meshMap().end())
         throw std::runtime_error("Cached lightmap mesh is missing");
       auto source = lightmapSource(resources, it->second);
-      PreparedMesh preparedMesh{scene::readLightmapGeometry(source, 0), mesh.uv,
-                                scene::buildLightmapMesh(source, 0, mesh.uv)};
+      PreparedMesh preparedMesh{
+          scene::readLightmapGeometry(source.meshes, source.meshData, 0),
+          mesh.uv,
+          scene::buildLightmapMesh(source.meshes, source.meshData, 0,
+                                   mesh.uv)};
       meshes.push_back({it->second, preparedMesh.payload});
       prepared.meshes.emplace(it->second, std::move(preparedMesh));
     }
@@ -654,7 +749,8 @@ void LightmapController::restoreLightmapCache()
       throw std::runtime_error(
           "Cached lightmap receiver count does not match scene");
     m_backend.waitForIdle();
-    resources.installLightmaps(std::move(meshes), std::move(textures));
+    resources.installLightmapMeshes(std::move(meshes));
+    resources.installLightmapTextures(std::move(textures));
     m_preparedUvs = std::move(prepared);
     ++m_preparedUvsRevision;
     m_bakedUvsRevision = m_preparedUvsRevision;
@@ -709,14 +805,27 @@ void LightmapController::restoreLightmapUvs()
       auto source = lightmapSource(resources, it->second);
       prepared.meshes.emplace(
           it->second,
-          PreparedMesh{scene::readLightmapGeometry(source, 0), mesh.uv,
-                       scene::buildLightmapMesh(source, 0, mesh.uv)});
+          PreparedMesh{scene::readLightmapGeometry(
+                           source.meshes, source.meshData, 0),
+                       mesh.uv,
+                       scene::buildLightmapMesh(
+                           source.meshes, source.meshData, 0, mesh.uv)});
     }
     if (!receiverMeshes.empty())
       throw std::runtime_error(
           "Cached lightmap UVs are missing receiver meshes");
     const bool sameBakedUvs = bakedUvsCurrent() && m_preparedUvs &&
                               sameLightmapUvs(*m_preparedUvs, prepared.meshes);
+    if (!m_bakedRevision)
+    {
+      std::vector<scene::LightmapMeshUpload> meshes;
+      meshes.reserve(prepared.meshes.size());
+      for (const auto& [meshId, mesh] : prepared.meshes)
+        meshes.push_back({meshId, mesh.payload});
+      m_backend.waitForIdle();
+      resources.installLightmapMeshes(std::move(meshes));
+      resources.installLightmapTextures({});
+    }
     m_settings.resolution = prepared.resolution;
     m_preparedUvs = std::move(prepared);
     ++m_preparedUvsRevision;

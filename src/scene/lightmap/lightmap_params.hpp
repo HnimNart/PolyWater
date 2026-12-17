@@ -1,19 +1,18 @@
 #pragma once
 
-#include <cstdint>
-#include <span>
-
 #include "lightmap_surface.hpp"
+
+namespace shaderio
+{
+struct SceneInfo;
+}
 
 namespace scene
 {
-
-class SceneResourcesManager;
-
-// Scene and surface are borrowed for the synchronous bake call.
+// Scene info and surface are borrowed for the synchronous bake call.
 struct LightmapBakeParams
 {
-  const SceneResourcesManager& scene;
+  const shaderio::SceneInfo& sceneInfo;
   uint32_t width;
   uint32_t height;
   std::span<const LightmapSurfaceSample> surface;

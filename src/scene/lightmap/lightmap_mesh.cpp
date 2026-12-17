@@ -3,25 +3,26 @@
 #include <limits>
 #include <stdexcept>
 
-#include "../scene.hpp"
 #include "lightmap_uv.hpp"
 
 namespace scene
 {
 
 /**********************************************************/
-OptimizedPayload buildLightmapMesh(const Scene& scene, uint32_t meshIndex,
-                                   const LightmapUvMesh& lightmap)
+OptimizedPayload buildLightmapMesh(
+    const std::vector<shaderio::MeshPrimitive>& meshes,
+    const std::vector<std::vector<uint8_t>>& meshData, uint32_t meshIndex,
+    const LightmapUvMesh& lightmap)
 /**********************************************************/
 {
-  if (meshIndex >= scene.meshes.size() || lightmap.vertices.empty() ||
+  if (meshIndex >= meshes.size() || lightmap.vertices.empty() ||
       lightmap.indices.empty() || lightmap.indices.size() % 3 != 0)
     throw std::invalid_argument("Invalid lightmap mesh");
 
-  const shaderio::MeshPrimitive& source = scene.meshes[meshIndex];
-  if (source.rawBufferIndex >= scene.meshData.size())
+  const shaderio::MeshPrimitive& source = meshes[meshIndex];
+  if (source.rawBufferIndex >= meshData.size())
     throw std::invalid_argument("Lightmap source mesh buffer is missing");
-  const auto& data = scene.meshData[source.rawBufferIndex];
+  const auto& data = meshData[source.rawBufferIndex];
 
   MeshBuildInput tm;
   tm.hasNormals = source.triMesh.normals.count != 0;

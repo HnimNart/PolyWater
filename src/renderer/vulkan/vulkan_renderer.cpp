@@ -12,7 +12,7 @@
 #include "nvvk/helpers.hpp"
 #include "passes/vulkan_tone_map_pass.hpp"
 #include "renderer/interfaces/tone_mapper_interface.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 #include "shaders/shared/structs.h"
 #include "vulkan_lightmap_baker.hpp"
 #include "vulkan_scene_asset_manager.hpp"

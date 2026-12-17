@@ -6,7 +6,7 @@
 #include <core/shape/primitives.hpp>
 
 #include "core/image.hpp"
-#include "scene/scene.hpp"
+#include "scene/resources/scene.hpp"
 #include "shaders/shared/structs.h"
 
 namespace tinygltf

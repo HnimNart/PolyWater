@@ -11,11 +11,11 @@
 #include <nvvk/barriers.hpp>
 #include <nvvk/default_structs.hpp>
 
-#include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/translator.hpp"
+#include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "passes/vulkan_ray_trace_pass.hpp"
 #include "renderer/vulkan/vulkan_acceleration_structures.hpp"
-#include "scene/scene_resources.hpp"
+#include "scene/resources/scene_resources.hpp"
 #include "vulkan_scene_asset_manager.hpp"
 
 namespace vkb
@@ -82,33 +82,28 @@ void createImage(nvvk::ResourceAllocator& allocator, nvvk::Image& image,
   check(allocator.createImage(image, info, view), "Create lightmap image");
 }
 
-
 }  // namespace
 
 struct LightmapBakePassState
 {
   VulkanContextManager& context;
   VulkanSceneAssetManager& assets;
-  VulkanAccelerationStructures& acceleration;
-  ShaderManager& shaderManager;
+  VulkanRayTracePass& rayTracePass;
   const scene::LightmapBakeParams& params;
   std::vector<glm::vec4>& result;
   BakeResources resources;
   std::vector<glm::vec4> positions;
   std::vector<glm::vec4> normals;
   std::vector<glm::vec4> geometricNormals;
-  std::unique_ptr<VulkanRayTracePass> rayTracePass;
 
   /**********************************************************/
   LightmapBakePassState(VulkanContextManager& context,
-                    VulkanSceneAssetManager& assets,
-                    VulkanAccelerationStructures& acceleration,
-                    ShaderManager& shaderManager,
-                    const scene::LightmapBakeParams& params,
-                    std::vector<glm::vec4>& result) :
-      context(context), assets(assets), acceleration(acceleration),
-      shaderManager(shaderManager), params(params), result(result),
-      resources{context.getAllocator()}
+                        VulkanSceneAssetManager& assets,
+                        VulkanRayTracePass& rayTracePass,
+                        const scene::LightmapBakeParams& params,
+                        std::vector<glm::vec4>& result) :
+      context(context), assets(assets), rayTracePass(rayTracePass),
+      params(params), result(result), resources{context.getAllocator()}
   /**********************************************************/
   {
   }
@@ -125,9 +120,10 @@ struct LightmapBakePassState
     const uint32_t padding = params.padding;
     if (width == 0 || height == 0 || width > 8192 || height > 8192 ||
         surface.size() != size_t(width) * height || samples <= 0 ||
-        samples > 65536 || bounces <= 0 || bounces > 64 || padding > 32 ||
-        acceleration.tlas().accel == VK_NULL_HANDLE)
+        samples > 65536 || bounces <= 0 || bounces > 64 || padding > 32)
+    {
       throw std::invalid_argument("Invalid lightmap bake input");
+    }
 
     VkPhysicalDeviceRayTracingPipelinePropertiesKHR rayProperties{
         .sType =
@@ -153,14 +149,14 @@ struct LightmapBakePassState
         const auto& p = surface[i].position;
         const auto& n = surface[i].normal;
         const auto& g = surface[i].geometricNormal;
-        if (!std::isfinite(p.x) || !std::isfinite(p.y) ||
-            !std::isfinite(p.z) || !std::isfinite(n.x) ||
-            !std::isfinite(n.y) || !std::isfinite(n.z) ||
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) ||
+            !std::isfinite(n.x) || !std::isfinite(n.y) || !std::isfinite(n.z) ||
             !std::isfinite(glm::dot(n, n)) || glm::dot(n, n) == 0.0f ||
-            !std::isfinite(g.x) || !std::isfinite(g.y) ||
-            !std::isfinite(g.z) || !std::isfinite(glm::dot(g, g)) ||
-            glm::dot(g, g) == 0.0f || glm::dot(n, g) < 0.0f)
-          throw std::invalid_argument("Invalid covered lightmap surface sample");
+            !std::isfinite(g.x) || !std::isfinite(g.y) || !std::isfinite(g.z) ||
+            !std::isfinite(glm::dot(g, g)) || glm::dot(g, g) == 0.0f ||
+            glm::dot(n, g) < 0.0f)
+          throw std::invalid_argument(
+              "Invalid covered lightmap surface sample");
       }
       positions[i] =
           glm::vec4(surface[i].position, surface[i].covered ? 1.0f : 0.0f);
@@ -179,7 +175,8 @@ struct LightmapBakePassState
     createImage(resources.allocator, resources.output, width, height);
     check(resources.allocator.createBuffer(
               resources.readback, surface.size() * sizeof(glm::vec4),
-              VK_BUFFER_USAGE_TRANSFER_DST_BIT, VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
+              VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+              VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
               VMA_ALLOCATION_CREATE_MAPPED_BIT |
                   VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT),
           "Create lightmap readback buffer");
@@ -211,36 +208,6 @@ struct LightmapBakePassState
   }
 
   /**********************************************************/
-  void initTrace()
-  /**********************************************************/
-  {
-    rayTracePass = std::make_unique<VulkanRayTracePass>(
-        &context, assets.getDesriptorPack(), &shaderManager, &acceleration,
-        RayTraceShaderNames{.raygen = "Lightmap Bake"});
-    try
-    {
-      rayTracePass->init();
-    }
-    catch (...)
-    {
-      rayTracePass->deinit();
-      rayTracePass.reset();
-      throw;
-    }
-  }
-
-  /**********************************************************/
-  void deinitTrace()
-  /**********************************************************/
-  {
-    if (rayTracePass)
-    {
-      rayTracePass->deinit();
-      rayTracePass.reset();
-    }
-  }
-
-  /**********************************************************/
   void trace()
   /**********************************************************/
   {
@@ -249,7 +216,7 @@ struct LightmapBakePassState
     VkCommandBuffer cmd = context.startSingleTimeCmd();
     shaderio::PushConstant constants{};
     constants.sceneInfoAddress.address =
-        assets.update(cmd, params.scene.sceneInfo());
+        assets.update(cmd, params.sceneInfo);
     constants.resourcesAddress.address = assets.getSceneResources();
     constants.renderParams.nSamples = params.samples;
     constants.renderParams.maxBounces = params.bounces;
@@ -267,7 +234,7 @@ struct LightmapBakePassState
                                 .memoryBarrierCount = 1,
                                 .pMemoryBarriers = &sceneBarrier};
     vkCmdPipelineBarrier2(cmd, &dependency);
-    rayTracePass->recordLightmapBake(
+    rayTracePass.recordLightmapBake(
         {.cmd = cmd,
          .constants = constants,
          .size = {width, height},
@@ -313,12 +280,12 @@ struct LightmapBakePassState
 /**********************************************************/
 LightmapBakePass::State LightmapBakePass::createState(
     VulkanContextManager& context, VulkanSceneAssetManager& assets,
-    VulkanAccelerationStructures& acceleration, ShaderManager& shaderManager,
-    const scene::LightmapBakeParams& params, std::vector<glm::vec4>& result)
+    VulkanRayTracePass& rayTracePass, const scene::LightmapBakeParams& params,
+    std::vector<glm::vec4>& result)
 /**********************************************************/
 {
-  return std::make_shared<LightmapBakePassState>(
-      context, assets, acceleration, shaderManager, params, result);
+  return std::make_shared<LightmapBakePassState>(context, assets, rayTracePass,
+                                                 params, result);
 }
 
 /**********************************************************/
@@ -424,15 +391,7 @@ void TraceLightmapRaysPass::setup(PassBuilder& builder)
 void TraceLightmapRaysPass::execute(IRenderContext&)
 /**********************************************************/
 {
-  m_state->initTrace();
   m_state->trace();
-}
-
-/**********************************************************/
-void TraceLightmapRaysPass::deinit()
-/**********************************************************/
-{
-  m_state->deinitTrace();
 }
 
 /**********************************************************/
@@ -472,8 +431,8 @@ std::string_view ReadbackLightmapPass::name() const
 }
 
 /**********************************************************/
-LightmapBakeGraphContext::LightmapBakeGraphContext(LightmapBakePass::State state) :
-    m_state(std::move(state))
+LightmapBakeGraphContext::LightmapBakeGraphContext(
+    LightmapBakePass::State state) : m_state(std::move(state))
 /**********************************************************/
 {
 }
@@ -494,31 +453,38 @@ void LightmapBakeGraphContext::submitBarriers(
     nvvk::Image* image = nullptr;
     switch (barrier.resource)
     {
-      case RenderOutput::BakePositions: image = &m_state->resources.positions; break;
-      case RenderOutput::BakeNormals: image = &m_state->resources.normals; break;
+      case RenderOutput::BakePositions:
+        image = &m_state->resources.positions;
+        break;
+      case RenderOutput::BakeNormals:
+        image = &m_state->resources.normals;
+        break;
       case RenderOutput::BakeGeometricNormals:
         image = &m_state->resources.geometricNormals;
         break;
-      case RenderOutput::BakeOutput: image = &m_state->resources.output; break;
-      default: continue;
+      case RenderOutput::BakeOutput:
+        image = &m_state->resources.output;
+        break;
+      default:
+        continue;
     }
 
     const VulkanStateInfo source = toVulkan(barrier.oldState);
     const VulkanStateInfo destination = toVulkan(barrier.newState);
-    imageBarriers.push_back({
-        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-        .srcStageMask = toVulkan(barrier.srcStage),
-        .srcAccessMask = source.access,
-        .dstStageMask = toVulkan(barrier.dstStage),
-        .dstAccessMask = destination.access,
-        .oldLayout = source.layout,
-        .newLayout = destination.layout,
-        .image = image->image,
-        .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                             .baseMipLevel = 0,
-                             .levelCount = 1,
-                             .baseArrayLayer = 0,
-                             .layerCount = 1}});
+    imageBarriers.push_back(
+        {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+         .srcStageMask = toVulkan(barrier.srcStage),
+         .srcAccessMask = source.access,
+         .dstStageMask = toVulkan(barrier.dstStage),
+         .dstAccessMask = destination.access,
+         .oldLayout = source.layout,
+         .newLayout = destination.layout,
+         .image = image->image,
+         .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                              .baseMipLevel = 0,
+                              .levelCount = 1,
+                              .baseArrayLayer = 0,
+                              .layerCount = 1}});
   }
   if (!imageBarriers.empty())
   {

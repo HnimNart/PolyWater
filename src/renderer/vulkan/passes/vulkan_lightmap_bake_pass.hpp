@@ -7,7 +7,7 @@
 #include <glm/glm.hpp>
 
 #include "renderer/interfaces/render_pass_interface.hpp"
-#include "scene/lights/lightmap_bake.hpp"
+#include "scene/lightmap/lightmap_params.hpp"
 
 class ShaderManager;
 
@@ -17,6 +17,7 @@ namespace vkb
 class VulkanAccelerationStructures;
 class VulkanContextManager;
 class VulkanSceneAssetManager;
+class VulkanRayTracePass;
 struct LightmapBakePassState;
 
 class LightmapBakePass : public IRenderPass
@@ -26,8 +27,7 @@ public:
 
   static State createState(VulkanContextManager& context,
                            VulkanSceneAssetManager& assets,
-                           VulkanAccelerationStructures& acceleration,
-                           ShaderManager& shaderManager,
+                           VulkanRayTracePass& rayTracePass,
                            const scene::LightmapBakeParams& params,
                            std::vector<glm::vec4>& result);
 
@@ -63,7 +63,6 @@ public:
   explicit TraceLightmapRaysPass(State state);
   void setup(PassBuilder& builder) override;
   void execute(IRenderContext& ctx) override;
-  void deinit() override;
   std::string_view name() const override;
 };
 

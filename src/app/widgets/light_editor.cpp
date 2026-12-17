@@ -16,7 +16,7 @@ namespace app
 {
 
 /**********************************************************/
-LightChangedBitMask
+scene::LightChangedBitMask
 LightEditor::render(scene::SceneResourcesManager& resources,
                     const std::shared_ptr<IDeviceAssets>& deviceResources)
 /**********************************************************/
@@ -25,7 +25,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   namespace PE = app;
 
   // Initialize as None (0)
-  uint32_t mask = LightChangedBitMask::NoneChanged;
+  uint32_t mask = scene::LightChangedBitMask::NoneChanged;
 
   // Environment Type Selection (Radio Buttons)
   if (PE::begin("EnvTypeTable"))
@@ -34,21 +34,21 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     {
       sceneInfo.light.useSky = true;
       sceneInfo.light.useEnv = false;
-      mask |= LightChangedBitMask::EnvmapChanged;
+      mask |= scene::LightChangedBitMask::EnvmapChanged;
     }
     if (sceneInfo.light.envmapLight.totalSum > 0 &&
         PE::RadioButton("HDR Environment", sceneInfo.light.useEnv))
     {
       sceneInfo.light.useEnv = true;
       sceneInfo.light.useSky = false;
-      mask |= LightChangedBitMask::EnvmapChanged;
+      mask |= scene::LightChangedBitMask::EnvmapChanged;
     }
     bool useSolid = !sceneInfo.light.useSky && !sceneInfo.light.useEnv;
     if (PE::RadioButton("Solid Color", useSolid))
     {
       sceneInfo.light.useSky = false;
       sceneInfo.light.useEnv = false;
-      mask |= LightChangedBitMask::EnvmapChanged;
+      mask |= scene::LightChangedBitMask::EnvmapChanged;
     }
     PE::end();
   }
@@ -60,7 +60,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   {
     if (m_skyEditor.renderSimpleParameters(sceneInfo.light.skySimpleParam))
     {
-      mask |= LightChangedBitMask::EnvmapChanged;
+      mask |= scene::LightChangedBitMask::EnvmapChanged;
     }
   }
   else if (sceneInfo.light.useEnv)
@@ -97,7 +97,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       // --- PARAMETERS ---
       if (PE::DragFloat("Intensity", &env.scale, 0.1f, 0.0f, 10.0f))
       {
-        mask |= LightChangedBitMask::EnvmapChanged;
+        mask |= scene::LightChangedBitMask::EnvmapChanged;
       }
 
       if (PE::DragFloat("Rotation (Azimuth)", &env.rotationAzimuthDegree, 1.0f,
@@ -106,7 +106,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
         env.rotation = glm::rotate(glm::mat4(1.0f),
                                    glm::radians(env.rotationAzimuthDegree),
                                    glm::vec3(0, 1, 0));
-        mask |= LightChangedBitMask::EnvmapChanged;
+        mask |= scene::LightChangedBitMask::EnvmapChanged;
       }
 
       // --- TECHNICAL INFO ---
@@ -122,7 +122,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       // --- ACTIONS ---
       if (PE::Button("Reload Map", ImVec2(-1, 0)))
       {
-        mask |= LightChangedBitMask::EnvmapChanged;
+        mask |= scene::LightChangedBitMask::EnvmapChanged;
       }
 
       PE::entry(
@@ -156,7 +156,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
           sceneInfo.light.useEnv = false;
           sceneInfo.light.useSky = true;
         }
-        mask |= LightChangedBitMask::EnvmapChanged;
+        mask |= scene::LightChangedBitMask::EnvmapChanged;
       }
     }
   }
@@ -167,7 +167,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       if (PE::ColorEdit3("Background Color",
                          (float*) &sceneInfo.light.backgroundColor))
       {
-        mask |= LightChangedBitMask::EnvmapChanged;
+        mask |= scene::LightChangedBitMask::EnvmapChanged;
       }
       PE::end();
     }
@@ -196,7 +196,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       newLight.coneAngle = glm::radians(45.0f);
       sceneInfo.light.punctual.numLights = lightCount + 1;
       lightCount = sceneInfo.light.punctual.numLights;
-      mask |= LightChangedBitMask::PunctualLightChanged;
+      mask |= scene::LightChangedBitMask::PunctualLightChanged;
     }
 
     if (lightCount < MAX_LIGHTS)
@@ -204,7 +204,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     if (ImGui::Button("Reload Lights"))
     {
-      mask |= LightChangedBitMask::All;
+      mask |= scene::LightChangedBitMask::All;
     }
 
     static constexpr const char* kLightTypeNames[] = {"Point", "Spot",
@@ -244,30 +244,30 @@ LightEditor::render(scene::SceneResourcesManager& resources,
           if (PE::Combo("Type", &typeInt, "Point\0Spot\0Directional\0"))
           {
             light.type = (shaderio::LightType) typeInt;
-            mask |= LightChangedBitMask::PunctualLightChanged;
+            mask |= scene::LightChangedBitMask::PunctualLightChanged;
           }
 
           if (light.type != shaderio::LightType::eDirectional)
             if (PE::DragFloat3("Position", glm::value_ptr(light.position),
                                0.1f))
-              mask |= LightChangedBitMask::PunctualLightChanged;
+              mask |= scene::LightChangedBitMask::PunctualLightChanged;
 
           if (light.type != shaderio::LightType::ePoint)
             if (PE::SliderFloat3("Direction", glm::value_ptr(light.direction),
                                  -1.0f, 1.0f))
-              mask |= LightChangedBitMask::PunctualLightChanged;
+              mask |= scene::LightChangedBitMask::PunctualLightChanged;
 
           if (PE::DragFloat("Intensity", &light.intensity, 1.0f, 0.0f, 10000.0f,
                             "%.2f"))
           {
-            mask |= LightChangedBitMask::PunctualLightChanged;
+            mask |= scene::LightChangedBitMask::PunctualLightChanged;
           }
           if (PE::ColorEdit3("Color", glm::value_ptr(light.color)))
-            mask |= LightChangedBitMask::PunctualLightChanged;
+            mask |= scene::LightChangedBitMask::PunctualLightChanged;
 
           if (light.type == shaderio::LightType::eSpot)
             if (PE::SliderAngle("Cone Angle", &light.coneAngle, 0.0f, 90.0f))
-              mask |= LightChangedBitMask::PunctualLightChanged;
+              mask |= scene::LightChangedBitMask::PunctualLightChanged;
 
           PE::end();
         }
@@ -284,7 +284,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
         sceneInfo.light.punctual.lights[i] = sceneInfo.light.punctual.lights[i + 1];
       }
       sceneInfo.light.punctual.numLights = std::max(0, lightCount - 1);
-      mask |= LightChangedBitMask::PunctualLightChanged;
+      mask |= scene::LightChangedBitMask::PunctualLightChanged;
     }
 
     ImGui::TreePop();
@@ -326,7 +326,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
                              0.0f, 1000.0f))
           {
             resources.onMaterialChange();
-            mask |= LightChangedBitMask::AreaLightChanged;
+            mask |= scene::LightChangedBitMask::AreaLightChanged;
           }
           PE::end();
         }
@@ -338,7 +338,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     ImGui::TreePop();
   }
 
-  return static_cast<LightChangedBitMask>(mask);
+  return static_cast<scene::LightChangedBitMask>(mask);
 }
 
 }  // namespace app

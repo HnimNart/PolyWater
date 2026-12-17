@@ -6,7 +6,6 @@
 
 #include "shaders/shared/structs.h"
 
-
 namespace scene
 {
 
@@ -76,6 +75,24 @@ inline glm::uvec3 getTriangleIndices(const shaderio::MeshPrimitive& mesh,
                         *reinterpret_cast<const uint16_t*>(ptr + 2 * stride));
     }
   }
+}
+
+/**********************************************************/
+template <typename T>
+T readElement(const std::vector<uint8_t>& data,
+              const shaderio::BufferView& view, uint32_t index)
+/**********************************************************/
+{
+  const size_t stride = view.byteStride == 0 ? sizeof(T) : view.byteStride;
+  const size_t offset = view.offset;
+  if (index >= view.count || stride < sizeof(T) || offset > data.size() ||
+      data.size() - offset < sizeof(T) ||
+      index > (data.size() - offset - sizeof(T)) / stride)
+    throw std::invalid_argument("Lightmap mesh buffer view is out of bounds");
+
+  T value;
+  std::memcpy(&value, data.data() + offset + size_t(index) * stride, sizeof(T));
+  return value;
 }
 
 }  // namespace scene

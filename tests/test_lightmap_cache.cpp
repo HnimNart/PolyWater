@@ -4,7 +4,7 @@
 #include <fstream>
 #include <random>
 
-#include "scene/lights/lightmap_cache.hpp"
+#include "scene/lightmap/lightmap_cache.hpp"
 
 /**********************************************************/
 TEST(LightmapCache, RoundTripsHdrAndRejectsStaleAndCorruptData)

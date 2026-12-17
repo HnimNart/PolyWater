@@ -3,7 +3,7 @@
 #include <backend/interfaces/rhi_definitions.hpp>
 #include <core/timers.hpp>
 
-#include "scene.hpp"
+#include "scene/resources/scene.hpp"
 
 // BVH Implementation Headers
 #include <bvh/v2/bbox.h>

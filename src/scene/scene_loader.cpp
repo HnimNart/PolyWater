@@ -12,7 +12,7 @@
 #include "core/logger.hpp"
 #include "core/string_utils.hpp"
 #include "core/timers.hpp"
-#include "scene_data.hpp"
+#include "scene_definition.hpp"
 
 namespace scene
 {
@@ -28,7 +28,8 @@ using json = nlohmann::json;
 using IDMap = std::unordered_map<std::string, int>;
 
 /**********************************************************/
-bool SceneLoader::load(const std::string& filepath, SceneData& outScene)
+bool SceneLoader::load(const std::string& filepath,
+                       SceneDefinition& outScene)
 /**********************************************************/
 {
   SCOPED_TIMER(
@@ -86,7 +87,7 @@ bool SceneLoader::load(const std::string& filepath, SceneData& outScene)
 }
 
 /**********************************************************/
-void SceneLoader::parseAssets(const json& j, SceneData& scene)
+void SceneLoader::parseAssets(const json& j, SceneDefinition& scene)
 /**********************************************************/
 {
   // Meshes
@@ -111,7 +112,7 @@ void SceneLoader::parseAssets(const json& j, SceneData& scene)
 }
 
 /**********************************************************/
-void SceneLoader::parseMaterials(const json& j, SceneData& scene)
+void SceneLoader::parseMaterials(const json& j, SceneDefinition& scene)
 /**********************************************************/
 {
   for (const auto& matJson : j)
@@ -135,13 +136,13 @@ void SceneLoader::parseMaterials(const json& j, SceneData& scene)
       mat.textureId = texName;
     }
 
-    // Add to SceneData
+    // Add to SceneDefinition
     scene.materials.push_back(mat);
   }
 }
 
 /**********************************************************/
-void SceneLoader::parseInstances(const json& j, SceneData& scene)
+void SceneLoader::parseInstances(const json& j, SceneDefinition& scene)
 /**********************************************************/
 {
   for (const auto& instJson : j)
@@ -177,7 +178,7 @@ void SceneLoader::parseInstances(const json& j, SceneData& scene)
 }
 
 /**********************************************************/
-void SceneLoader::parseSceneInfo(const json& j, SceneData& scene)
+void SceneLoader::parseSceneInfo(const json& j, SceneDefinition& scene)
 /**********************************************************/
 {
   scene.useSky = JSON_VAL(j, "useSky", false);
