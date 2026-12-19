@@ -6,7 +6,7 @@
 #include "include/light/light_sample.h.slang"
 #include "include/light/light_strategy.h.slang"
 #include "include/raytrace/trace.h.slang"
-#include "shared/cdf.h.slang"
+#include "include/core/cdf.h.slang"
 
 struct AreaLightSampler
 {

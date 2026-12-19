@@ -1,7 +1,7 @@
 #pragma once
 
 #include "shared/tonemapper_io.h.slang"
-#include "shared/cdf.h.slang"
+#include "include/core/cdf.h.slang"
 #include "include/light/light_sample.h.slang"
 
 struct EnvmapSampler

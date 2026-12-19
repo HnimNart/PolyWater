@@ -4,8 +4,8 @@
 #include <numbers>
 
 #include "lights/light_data_processor.hpp"
-#include "shaders/shared/cdf.h.slang"
-#include "shaders/shared/mis.h.slang"
+#include "shaders/include/core/cdf.h.slang"
+#include "shaders/include/light/mis.h.slang"
 
 using shaderio::AreaLight;
 using shaderio::EnvmapLight;

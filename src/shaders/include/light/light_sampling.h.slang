@@ -7,7 +7,7 @@
 #include "include/light/envmap.h.slang"
 #include "include/light/light_strategy.h.slang"
 #include "include/light/simple_sky.h.slang"
-#include "shared/mis.h.slang"
+#include "include/light/mis.h.slang"
 
 struct LightRaySample
 {
