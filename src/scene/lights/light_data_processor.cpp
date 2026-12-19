@@ -178,9 +178,18 @@ LightDataProcessor::extractAreaLights(const Scene& scene)
       {
         // Power approximation for MIS/Sampling weights
         float power = area * emissionLum * M_PI;
-        sceneAreaLights.push_back({v0, v1, v2, mat.emission, area,
-                                   static_cast<uint32_t>(instanceIndex), t, 0,
-                                   crossNormal / twiceArea, 1.0f / area});
+        sceneAreaLights.push_back({
+            .v0 = v0,
+            .area = area,
+            .v1 = v1,
+            .invArea = 1.0f / area,
+            .v2 = v2,
+            .instanceIndex = static_cast<uint32_t>(instanceIndex),
+            .emission = mat.emission,
+            .primitiveIndex = t,
+            .normal = crossNormal / twiceArea,
+            .pad = 0,
+        });
         lightWeights.push_back(power);
       }
     }

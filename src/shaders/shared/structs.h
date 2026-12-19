@@ -199,14 +199,17 @@ CHECK_STRUCT_ALIGNMENT(PunctualLights)
 
 struct TriangleLight
 {
-  float3 v0, v1, v2;
-  float3 emission;
+  float3 v0;
   float area;
-  uint instanceIndex;
-  uint primitiveIndex;
-  uint pad;
-  float3 normal;
+  float3 v1;
   float invArea;
+  float3 v2;
+  uint instanceIndex;
+  float3 emission;
+  uint primitiveIndex;
+
+  float3 normal;
+  uint pad;
 };
 CHECK_STRUCT_ALIGNMENT(TriangleLight)
 
