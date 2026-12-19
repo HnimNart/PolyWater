@@ -2,18 +2,41 @@
 #define VERTEX_FETCH_H_SLANG 1
 
 /**********************************************************/
-__generic<T : IFloat> T getAttribute(DevicePtr<uint8_t> dataBufferAddress,
-                                     BufferView bufferView,
-                                     uint attributeIndex)
+float3 loadNormal(DevicePtr<uint8_t> buffer, BufferView view, uint index)
 /**********************************************************/
 {
-  if (bufferView.count > 0) {
+  uint stride = view.byteStride == 0 ? sizeof(float3) : view.byteStride;
+  Ptr<float3> ptr = (Ptr<float3>) buffer.at(view.offset + index * stride);
+  return ptr[0];
+}
+
+/**********************************************************/
+float3 getTriangleNormal(DevicePtr<uint8_t> buffer, BufferView view,
+                         uint3 indices, float3 barycentrics)
+/**********************************************************/
+{
+  if (view.count == 0)
+    return float3(1);
+
+  float3 n0 = loadNormal(buffer, view, indices.x);
+  float3 n1 = loadNormal(buffer, view, indices.y);
+  float3 n2 = loadNormal(buffer, view, indices.z);
+  return barycentrics.x * n0 + barycentrics.y * n1 + barycentrics.z * n2;
+}
+
+/**********************************************************/
+__generic<T : IFloat> T getAttribute(DevicePtr<uint8_t> dataBufferAddress,
+                                     BufferView bufferView, uint attributeIndex)
+/**********************************************************/
+{
+  if (bufferView.count > 0)
+  {
     // glTF spec: if byteStride is 0, data is tightly packed
     uint actualStride =
         bufferView.byteStride == 0 ? sizeof(T) : bufferView.byteStride;
 
-    Ptr<T> ptr = (Ptr<T>)dataBufferAddress.at(bufferView.offset +
-                                              attributeIndex * actualStride);
+    Ptr<T> ptr = (Ptr<T>) dataBufferAddress.at(bufferView.offset +
+                                               attributeIndex * actualStride);
     return ptr[0];
   }
 
@@ -82,15 +105,23 @@ uint8_t getMeshletTriangle(DevicePtr<uint8_t> dataBufferAddress,
   return ptr[0];
 }
 
-struct HitState {
+
+struct HitState
+{
+  Instance instance;
+  MeshPrimitive mesh;
+  Material material;
+  float3 barycentrics;
+};
+
+struct HitGeometry
+{
   float3 pos;
   float3 normal;
   float2 uv;
   float3 worldPos;
   float3 worldNormal;
   float3 viewDir;
-
-  Material material;
 };
 
 /**********************************************************/
@@ -98,31 +129,61 @@ HitState getHitState(BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
   HitState s;
+  s.barycentrics = float3(1.0 - attr.barycentrics.x - attr.barycentrics.y,
+                          attr.barycentrics.x, attr.barycentrics.y);
+  Ptr<SceneResources> resources = pushConst.resourcesAddress.get();
+  s.instance = resources->instances[InstanceIndex()];
+  s.mesh = resources->meshes[s.instance.meshIndex];
+  s.material = resources->materials[s.instance.materialIndex];
+  return s;
+}
 
-  float3 barycentrics = float3(1.0 - attr.barycentrics.x - attr.barycentrics.y,
-                               attr.barycentrics.x, attr.barycentrics.y);
+enum FETCH
+{
+  POSITION = 1 << 0,
+  NORMAL = 1 << 1,
+  UV = 1 << 2,
+  WORLD_POS = 1 << 3,
+  WORLD_NORMAL = 1 << 4,
+  VIEW_DIR = 1 << 5,
+  ALL = (1 << 6) - 1,
+};
 
-  uint instanceID = InstanceIndex();
-  uint triID = PrimitiveIndex();
+/**********************************************************/
+HitGeometry getHitGeometry(HitState state, uint fetchMask = (uint) FETCH::ALL)
+/**********************************************************/
+{
+  HitGeometry s = {};
+  MeshPrimitive mesh = state.mesh;
 
-  Ptr<SceneResources> sceneResources = pushConst.resourcesAddress.get();
-  Instance instance = sceneResources->instances[instanceID];
-  MeshPrimitive mesh = sceneResources->meshes[instance.meshIndex];
-  s.material = sceneResources->materials[instance.materialIndex];
+  // World normals require an interpolated object-space normal.
+  if ((fetchMask & (uint(FETCH::POSITION) | uint(FETCH::NORMAL) |
+                    uint(FETCH::UV) | uint(FETCH::WORLD_NORMAL))) != 0)
+  {
+    int3 indices = getTriangleIndices<int3>(mesh.buffer, mesh.triMesh,
+                                            PrimitiveIndex(), mesh.indexType);
 
-  int3 indices = getTriangleIndices<int3>(mesh.buffer, mesh.triMesh, triID,
-                                          mesh.indexType);
+    if ((fetchMask & uint(FETCH::POSITION)) != 0)
+      s.pos = getTriangleAttribute<float3>(mesh.buffer, mesh.triMesh.positions,
+                                           indices, state.barycentrics);
 
-  s.pos = getTriangleAttribute<float3>(mesh.buffer, mesh.triMesh.positions,
-                                       indices, barycentrics);
-  s.normal = getTriangleAttribute<float3>(mesh.buffer, mesh.triMesh.normals,
-                                          indices, barycentrics);
-  s.uv = getTriangleAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords,
-                                      indices, barycentrics);
+    if ((fetchMask & (uint(FETCH::NORMAL) | uint(FETCH::WORLD_NORMAL))) != 0)
+      s.normal = getTriangleNormal(mesh.buffer, mesh.triMesh.normals, indices,
+                                   state.barycentrics);
 
-  s.worldPos = float3(mul(float4(s.pos, 1.0), ObjectToWorld4x3()));
-  s.worldNormal = normalize(mul(WorldToObject4x3(), s.normal).xyz);
-  s.viewDir = -WorldRayDirection();
+    if ((fetchMask & uint(FETCH::UV)) != 0)
+      s.uv = getTriangleAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords,
+                                          indices, state.barycentrics);
+  }
+
+  if ((fetchMask & uint(FETCH::WORLD_POS)) != 0)
+    s.worldPos = WorldRayOrigin() + RayTCurrent() * WorldRayDirection();
+
+  if ((fetchMask & uint(FETCH::WORLD_NORMAL)) != 0)
+    s.worldNormal = normalize(mul(WorldToObject4x3(), s.normal).xyz);
+
+  if ((fetchMask & uint(FETCH::VIEW_DIR)) != 0)
+    s.viewDir = -WorldRayDirection();
 
   return s;
 }

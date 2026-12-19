@@ -8,12 +8,14 @@ rchit_dielectric(inout HitPayload payload,
                  in BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
-  HitState hit = getHitState(attr);
+  HitState state = getHitState(attr);
+  uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL) | uint(FETCH::VIEW_DIR);
+  HitGeometry hit = getHitGeometry(state, fetchMask);
 
   const float3 worldPos = hit.worldPos;
   const float3 worldNormal = hit.worldNormal;
   const float3 viewDir = hit.viewDir;
-  const Material material = hit.material;
+  const Material material = state.material;
 
   float ior = material.ior.x;
   float3 albedo = material.baseColorFactor.xyz;

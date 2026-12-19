@@ -6,8 +6,10 @@
 void rchit_mirror(inout HitPayload payload, in BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
-    HitState hit = getHitState(attr);
-    const Material material = hit.material;
+    HitState state = getHitState(attr);
+  uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL) | uint(FETCH::VIEW_DIR);
+  HitGeometry hit = getHitGeometry(state, fetchMask);
+    const Material material = state.material;
 
     float3 albedo = material.baseColorFactor.xyz;
     MirrorBSDF bsdf = MirrorBSDF();

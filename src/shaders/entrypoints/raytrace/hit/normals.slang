@@ -6,7 +6,9 @@ void rchit_normals(inout HitPayload payload,
                    in BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
-    HitState hit = getHitState(attr);
+    HitState state = getHitState(attr);
+  uint fetchMask = uint(FETCH::WORLD_NORMAL);
+  HitGeometry hit = getHitGeometry(state, fetchMask);
 
     float3 normalColor = hit.worldNormal * 0.5 + 0.5;
     payload.color = normalColor;
