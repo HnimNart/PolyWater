@@ -10,17 +10,32 @@
 namespace app
 {
 
-// Human-readable labels for each RenderOutput value (order must match the enum)
-static constexpr const char* kOutputNames[RenderOutput::Count] = {
-    "Linear (HDR raw)",      // Linear = 0
-    "ToneMapped (SDR)",      // ToneMapped = 1
-    "Accum Linear (HDR)",    // AccumLinear = 2
-    "Denoised (HDR)",        // Denoised = 3
-    "Albedo",                // Albedo = 4
-    "Normal (World-space)",  // Normal = 5
-    "Depth Buffer",          // DepthBuffer = 6
-    "Swapchain",             // Swapchain = 7
+struct OutputOption
+{
+  RenderOutput output;
+  const char* name;
 };
+
+static constexpr OutputOption kOutputOptions[] = {
+    {RenderOutput::Linear, "Linear (HDR raw)"},
+    {RenderOutput::ToneMapped, "ToneMapped (SDR)"},
+    {RenderOutput::AccumLinear, "Accum Linear (HDR)"},
+    {RenderOutput::Denoised, "Denoised (HDR)"},
+    {RenderOutput::Albedo, "Albedo"},
+    {RenderOutput::Normal, "Normal (World-space)"},
+    {RenderOutput::DepthBuffer, "Depth Buffer"},
+    {RenderOutput::Swapchain, "Swapchain"},
+};
+
+/**********************************************************/
+const char* outputName(RenderOutput output)
+/**********************************************************/
+{
+  for (const OutputOption& option : kOutputOptions)
+    if (option.output == output)
+      return option.name;
+  return "Unknown";
+}
 
 /**********************************************************/
 bool RenderEditor::render(scene::SceneResourcesManager& resources,
@@ -68,15 +83,14 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
     PE::entry("Output",
               [&]()
               {
-                int current = static_cast<int>(m_currentOutput);
-                if (ImGui::BeginCombo("##output", kOutputNames[current]))
+                if (ImGui::BeginCombo("##output", outputName(m_currentOutput)))
                 {
-                  for (int i = 0; i < RenderOutput::Count; ++i)
+                  for (const OutputOption& option : kOutputOptions)
                   {
-                    bool isSelected = (current == i);
-                    if (ImGui::Selectable(kOutputNames[i], isSelected))
+                    bool isSelected = (m_currentOutput == option.output);
+                    if (ImGui::Selectable(option.name, isSelected))
                     {
-                      m_currentOutput = static_cast<RenderOutput>(i);
+                      m_currentOutput = option.output;
                     }
                     if (isSelected)
                       ImGui::SetItemDefaultFocus();
