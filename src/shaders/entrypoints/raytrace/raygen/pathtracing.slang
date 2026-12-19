@@ -17,7 +17,7 @@
   float3 firstHitNormal = float3(0, 0, 0);
 
   uint seed =
-      tea(launchID.y * (uint) launchSize.x + launchID.x, params.frameIdx);
+      tea(launchID.y * (uint) launchSize.x + launchID.x, params.frameIdx) + params.seed;
 
   for (int s = 0; s < N_SAMPLES; s++)
   {

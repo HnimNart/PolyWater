@@ -260,6 +260,7 @@ struct RenderParams
   float denoiseRadius = 2.0f;
   float denoiseSpatialSigma = 2.0f;
   float denoiseLuminanceSigma = 0.5f;
+  uint seed = 0;
 };
 
 struct RasterParams
