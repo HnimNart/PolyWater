@@ -137,7 +137,7 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
     }
   }
 
-  output.color = float4(max(finalColor, float3(0.0)), 1.0);
+  output.color = float4(finalColor, 1.0f);
   output.normal = float4(outNormal, 1.0);
   output.albedo = float4(outAlbedo, 1.0);
   return output;
