@@ -27,4 +27,14 @@ inline uint sampleAliasIndex(Ptr<LightAliasEntry> table, uint count, float u)
   LightAliasEntry entry = table[column];
   return fraction < entry.probability ? column : entry.alias;
 }
+
+// count must be positive. cdf contains count + 1 entries.
+__generic<T> T sampleAliasTable(Ptr<T> items, Ptr<LightAliasEntry> table,
+                                float* cdf, uint count, float u,
+                                out float selectionPdf)
+{
+  uint index = sampleAliasIndex(table, count, u);
+  selectionPdf = cdf[index + 1] - cdf[index];
+  return items[index];
+}
 #endif

@@ -68,14 +68,10 @@ struct AreaLightSampler
     if (areaLight.nTriangles == 0)
       return float3(0.0f);
 
-    float* cdf = areaLight.cdf.get();
-    uint index = uint(findCdfInterval(cdf, int(areaLight.nTriangles) + 1,
-                                      min(rnd(seed), 0.99999994f)));
-    float selectionPdf = cdf[index + 1] - cdf[index];
-    if (selectionPdf <= 0.0f)
-      return float3(0.0f);
-
-    TriangleLight tri = areaLight.triangles.get()[index];
+    float selectionPdf;
+    TriangleLight tri = sampleAliasTable<TriangleLight>(
+        areaLight.triangles.get(), areaLight.aliasTable.get(),
+        areaLight.cdf.get(), areaLight.nTriangles, rnd(seed), selectionPdf);
     int grid = clamp(shadowSamples, 1, 8);
     float3 color = float3(0.0f);
     for (int y = 0; y < grid; ++y)
@@ -123,7 +119,7 @@ struct AreaLightSampler
         LightSample light = eval(tri, worldPos, position);
         if (light.pdf > 0.0f && dot(N, light.direction) > 0.0f)
         {
-          float visibility = traceSoftShadowTriangle(worldPos, N, tri, pixelPos,
+          float visibility = traceSoftShadowTriangle(tri, worldPos, N, pixelPos,
                                                      int(i), shadowSamples);
           if (visibility > 0.0f)
           {
@@ -150,11 +146,10 @@ struct AreaLightSampler
     if (count == 0 || areaLight.aliasTable.address == 0)
       return sample(refPoint, randomSample);
 
-    uint index =
-        sampleAliasIndex(areaLight.aliasTable.get(), count, randomSample.x);
-    float* cdf = areaLight.cdf.get();
-    float selectionPdf = cdf[index + 1] - cdf[index];
-    TriangleLight tri = areaLight.triangles.get()[index];
+    float selectionPdf;
+    TriangleLight tri = sampleAliasTable<TriangleLight>(
+        areaLight.triangles.get(), areaLight.aliasTable.get(),
+        areaLight.cdf.get(), count, randomSample.x, selectionPdf);
     LightSample ls = sampleTriangle(tri, refPoint, randomSample.yz);
     ls.pdf *= selectionPdf;
     return ls;
