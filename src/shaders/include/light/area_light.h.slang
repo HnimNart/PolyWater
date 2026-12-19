@@ -23,21 +23,19 @@ struct AreaLightSampler
     ls.color = tri.emission;
     ls.type = LightType::eAreaLight;
     ls.isDelta = false;
-    ls.direction = float3(0, 1, 0);
 
     float3 toLight = ls.position - refPoint;
     float distSq = dot(toLight, toLight);
     if (distSq <= 0.0f || tri.area <= 0.0f)
       return ls;
 
-    ls.direction = toLight / sqrt(distSq);
-    float3 triNormal = normalize(cross(tri.v1 - tri.v0, tri.v2 - tri.v0));
-    float cosThetaPrime = dot(triNormal, -ls.direction);
+    ls.direction = toLight * rsqrt(distSq);
+    float cosThetaPrime = dot(tri.normal, -ls.direction);
     if (cosThetaPrime > 1e-6f)
     {
       ls.intensity = 1.0f;
       // Conditional PDF of uniform triangle sampling, not of a centroid.
-      ls.pdf = (1.0f / tri.area) * (distSq / cosThetaPrime);
+      ls.pdf = tri.invArea * (distSq / cosThetaPrime);
     }
 
     return ls;
@@ -48,10 +46,10 @@ struct AreaLightSampler
                              float2 randomSample)
   /**********************************************************/
   {
-    float sqrt_r1 = sqrt(randomSample.x);
-    float u = 1.0f - sqrt_r1;
-    float v = randomSample.y * sqrt_r1;
-    float3 position = (1.0f - u - v) * tri.v0 + u * tri.v1 + v * tri.v2;
+    float r = sqrt(randomSample.x);
+    float u = 1.0f - r;
+    float v = randomSample.y * r;
+    float3 position = tri.v0 + u * (tri.v1 - tri.v0) + v * (tri.v2 - tri.v0);
     return eval(tri, refPoint, position);
   }
 
@@ -219,14 +217,13 @@ struct AreaLightSampler
     if (tri.instanceIndex != instanceIndex ||
         tri.primitiveIndex != primitiveIndex)
       return 0.0f;
-    float cosLight =
-        dot(normalize(cross(tri.v1 - tri.v0, tri.v2 - tri.v0)), -direction);
+    float cosLight = dot(tri.normal, -direction);
     if (cosLight <= 1e-6f)
       return 0.0f;
     float3 delta = hitPosition - origin;
     float selectionPdf =
         areaLight.cdf.get()[first + 1] - areaLight.cdf.get()[first];
-    return selectionPdf * dot(delta, delta) / (tri.area * cosLight);
+    return selectionPdf * dot(delta, delta) * tri.invArea / cosLight;
   }
 };
 

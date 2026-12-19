@@ -170,14 +170,17 @@ LightDataProcessor::extractAreaLights(const Scene& scene)
       glm::vec3 v2 = glm::vec3(instance.transform * glm::vec4(p2, 1.0f));
 
       // Calculate Area
-      float area = 0.5f * glm::length(glm::cross(v1 - v0, v2 - v0));
+      glm::vec3 crossNormal = glm::cross(v1 - v0, v2 - v0);
+      float twiceArea = glm::length(crossNormal);
+      float area = 0.5f * twiceArea;
 
       if (area > 1e-6f)
       {
         // Power approximation for MIS/Sampling weights
         float power = area * emissionLum * M_PI;
         sceneAreaLights.push_back({v0, v1, v2, mat.emission, area,
-                                   static_cast<uint32_t>(instanceIndex), t});
+                                   static_cast<uint32_t>(instanceIndex), t, 0,
+                                   crossNormal / twiceArea, 1.0f / area});
         lightWeights.push_back(power);
       }
     }

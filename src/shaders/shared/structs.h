@@ -205,6 +205,8 @@ struct TriangleLight
   uint instanceIndex;
   uint primitiveIndex;
   uint pad;
+  float3 normal;
+  float invArea;
 };
 CHECK_STRUCT_ALIGNMENT(TriangleLight)
 
@@ -271,7 +273,7 @@ struct RasterParams
   float shadowDenoiseSpatialSigma = 1.8f;
   float shadowDenoiseNormalPower = 16.0f;
   float shadowDenoiseDepthScale = 3.0f;
-  int shadowSamples = 3;
+  int shadowSamples = 2;
   int bakedIndirectEnabled = 1;
   int environmentSamples = 8;
   int lightmapTexelGrid = 0;
