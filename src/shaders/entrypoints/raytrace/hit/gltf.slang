@@ -8,13 +8,18 @@ rchit_gltf(inout HitPayload payload,
            in BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
-  HitState hit = getHitState(attr);
+  HitState state = getHitState();
+  uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL) |
+                   uint(FETCH::VIEW_DIR);
+  if (state.material.baseColorTextureIndex > 0)
+    fetchMask |= uint(FETCH::UV);
+  HitGeometry hit = getHitGeometry(state, attr, fetchMask);
 
   const float3 worldPos = hit.worldPos;
   const float3 worldNormal = hit.worldNormal;
   const float3 viewDir = hit.viewDir;
   const float2 uv = hit.uv;
-  const Material material = hit.material;
+  const Material material = state.material;
 
   float3 albedo = material.baseColorFactor.xyz;
   float metallic = material.metallicFactor;

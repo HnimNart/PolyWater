@@ -199,14 +199,26 @@ CHECK_STRUCT_ALIGNMENT(PunctualLights)
 
 struct TriangleLight
 {
-  float3 v0, v1, v2;
-  float3 emission;
+  float3 v0;
   float area;
+  float3 v1;
+  float invArea;
+  float3 v2;
   uint instanceIndex;
+  float3 emission;
   uint primitiveIndex;
+
+  float3 normal;
   uint pad;
 };
 CHECK_STRUCT_ALIGNMENT(TriangleLight)
+
+struct LightAliasEntry
+{
+  float probability;
+  uint alias;
+};
+CHECK_STRUCT_ALIGNMENT(LightAliasEntry)
 
 struct AreaLight
 {
@@ -216,6 +228,8 @@ struct AreaLight
   uint cdfBufferIndex = -1;
   uint nTriangles = 0;
   float totalSum = 0;
+  DevicePtr<LightAliasEntry> aliasTable = {};
+  uint aliasTableBufferIndex = -1;
 };
 
 struct EnvmapLight
@@ -249,6 +263,7 @@ struct RenderParams
   float denoiseRadius = 2.0f;
   float denoiseSpatialSigma = 2.0f;
   float denoiseLuminanceSigma = 0.5f;
+  uint seed = 0;
 };
 
 struct RasterParams
@@ -262,7 +277,7 @@ struct RasterParams
   float shadowDenoiseSpatialSigma = 1.8f;
   float shadowDenoiseNormalPower = 16.0f;
   float shadowDenoiseDepthScale = 3.0f;
-  int shadowSamples = 3;
+  int shadowSamples = 2;
   int bakedIndirectEnabled = 1;
   int environmentSamples = 8;
   int lightmapTexelGrid = 0;

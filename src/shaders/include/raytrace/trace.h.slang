@@ -62,7 +62,7 @@ float traceSoftShadowCone(float3 worldPos, float3 N, float3 L, float maxDist,
 }
 
 /**********************************************************/
-float traceSoftShadowTriangle(float3 worldPos, float3 N, TriangleLight tri,
+float traceSoftShadowTriangle(TriangleLight tri, float3 worldPos, float3 N,
                               float2 pixelPos, int seedOffset, int gridSamples)
 /**********************************************************/
 {

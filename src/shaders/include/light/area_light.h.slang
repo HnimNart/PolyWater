@@ -6,7 +6,7 @@
 #include "include/light/light_sample.h.slang"
 #include "include/light/light_strategy.h.slang"
 #include "include/raytrace/trace.h.slang"
-#include "shared/cdf.h.slang"
+#include "include/core/cdf.h.slang"
 
 struct AreaLightSampler
 {
@@ -23,21 +23,19 @@ struct AreaLightSampler
     ls.color = tri.emission;
     ls.type = LightType::eAreaLight;
     ls.isDelta = false;
-    ls.direction = float3(0, 1, 0);
 
     float3 toLight = ls.position - refPoint;
     float distSq = dot(toLight, toLight);
     if (distSq <= 0.0f || tri.area <= 0.0f)
       return ls;
 
-    ls.direction = toLight / sqrt(distSq);
-    float3 triNormal = normalize(cross(tri.v1 - tri.v0, tri.v2 - tri.v0));
-    float cosThetaPrime = dot(triNormal, -ls.direction);
+    ls.direction = toLight * rsqrt(distSq);
+    float cosThetaPrime = dot(tri.normal, -ls.direction);
     if (cosThetaPrime > 1e-6f)
     {
       ls.intensity = 1.0f;
       // Conditional PDF of uniform triangle sampling, not of a centroid.
-      ls.pdf = (1.0f / tri.area) * (distSq / cosThetaPrime);
+      ls.pdf = tri.invArea * (distSq / cosThetaPrime);
     }
 
     return ls;
@@ -48,10 +46,10 @@ struct AreaLightSampler
                              float2 randomSample)
   /**********************************************************/
   {
-    float sqrt_r1 = sqrt(randomSample.x);
-    float u = 1.0f - sqrt_r1;
-    float v = randomSample.y * sqrt_r1;
-    float3 position = (1.0f - u - v) * tri.v0 + u * tri.v1 + v * tri.v2;
+    float r = sqrt(randomSample.x);
+    float u = 1.0f - r;
+    float v = randomSample.y * r;
+    float3 position = tri.v0 + u * (tri.v1 - tri.v0) + v * (tri.v2 - tri.v0);
     return eval(tri, refPoint, position);
   }
 
@@ -70,14 +68,10 @@ struct AreaLightSampler
     if (areaLight.nTriangles == 0)
       return float3(0.0f);
 
-    float* cdf = areaLight.cdf.get();
-    uint index = uint(findCdfInterval(cdf, int(areaLight.nTriangles) + 1,
-                                      min(rnd(seed), 0.99999994f)));
-    float selectionPdf = cdf[index + 1] - cdf[index];
-    if (selectionPdf <= 0.0f)
-      return float3(0.0f);
-
-    TriangleLight tri = areaLight.triangles.get()[index];
+    float selectionPdf;
+    TriangleLight tri = sampleAliasTable<TriangleLight>(
+        areaLight.triangles.get(), areaLight.aliasTable.get(),
+        areaLight.cdf.get(), areaLight.nTriangles, rnd(seed), selectionPdf);
     int grid = clamp(shadowSamples, 1, 8);
     float3 color = float3(0.0f);
     for (int y = 0; y < grid; ++y)
@@ -122,20 +116,27 @@ struct AreaLightSampler
       {
         TriangleLight tri = areaTris[i];
         float3 position = sampleCentroid(tri);
-        LightSample light = eval(tri, worldPos, position);
-        if (light.pdf > 0.0f && dot(N, light.direction) > 0.0f)
+        float3 toLight = position - worldPos;
+        float distSq = dot(toLight, toLight);
+        if (distSq <= 0.0f || tri.area <= 0.0f)
+          continue;
+
+        float3 direction = toLight * rsqrt(distSq);
+        float cosTheta = dot(tri.normal, -direction);
+        if (cosTheta > 1e-6f && dot(N, direction) > 0.0f)
         {
-          float visibility = traceSoftShadowTriangle(worldPos, N, tri, pixelPos,
-                                                     int(i), shadowSamples);
+          float visibility = 1.0f;
+          if (shadowSamples > 0)
+          {
+            visibility = traceSoftShadowTriangle(tri, worldPos, N, pixelPos,
+                                                 int(i), shadowSamples);
+          }
           if (visibility > 0.0f)
           {
-            float3 toLight = position - worldPos;
-            float distSq = dot(toLight, toLight);
-            // Invert the uniform-area PDF for the centroid geometry term,
-            // keeping the raster approximation's distance clamp.
-            float geometry = distSq / (max(0.01f, distSq) * light.pdf);
-            color += bsdf.eval(light.direction, N) * light.color *
-                     (light.intensity * geometry * weight * visibility);
+            // Cancel the area-sampling PDF factors in the centroid estimate.
+            float geometry = tri.area * cosTheta / max(0.01f, distSq);
+            color += bsdf.eval(direction, N) * tri.emission *
+                     (geometry * weight * visibility);
           }
         }
       }
@@ -144,6 +145,23 @@ struct AreaLightSampler
   }
 
   /**********************************************************/
+  // Alias-table alternative to sample(). Uses x to choose a triangle
+  // and yz to sample a point on it. The CDF remains available for MIS.
+  LightSample sampleAlias(float3 refPoint, float3 randomSample)
+  {
+    uint count = areaLight.nTriangles;
+    if (count == 0 || areaLight.aliasTable.address == 0)
+      return sample(refPoint, randomSample);
+
+    float selectionPdf;
+    TriangleLight tri = sampleAliasTable<TriangleLight>(
+        areaLight.triangles.get(), areaLight.aliasTable.get(),
+        areaLight.cdf.get(), count, randomSample.x, selectionPdf);
+    LightSample ls = sampleTriangle(tri, refPoint, randomSample.yz);
+    ls.pdf *= selectionPdf;
+    return ls;
+  }
+
   // Samples are in [0, 1): x selects a triangle, y and z a point on it.
   LightSample sample(float3 refPoint, float3 randomSample)
   /**********************************************************/
@@ -201,14 +219,13 @@ struct AreaLightSampler
     if (tri.instanceIndex != instanceIndex ||
         tri.primitiveIndex != primitiveIndex)
       return 0.0f;
-    float cosLight =
-        dot(normalize(cross(tri.v1 - tri.v0, tri.v2 - tri.v0)), -direction);
+    float cosLight = dot(tri.normal, -direction);
     if (cosLight <= 1e-6f)
       return 0.0f;
     float3 delta = hitPosition - origin;
     float selectionPdf =
         areaLight.cdf.get()[first + 1] - areaLight.cdf.get()[first];
-    return selectionPdf * dot(delta, delta) / (tri.area * cosLight);
+    return selectionPdf * dot(delta, delta) * tri.invArea / cosLight;
   }
 };
 

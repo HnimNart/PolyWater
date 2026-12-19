@@ -4,19 +4,19 @@
 #include <numbers>
 
 #include "lights/light_data_processor.hpp"
-#include "shaders/shared/cdf.h.slang"
-#include "shaders/shared/mis.h.slang"
+#include "shaders/include/core/cdf.h.slang"
+#include "shaders/include/light/mis.h.slang"
 
-using shaderio::AreaLight;
-using shaderio::EnvmapLight;
-using shaderio::Light;
-using shaderio::SceneInfo;
-using shaderio::SkySimpleParameters;
-using shaderio::float3;
-using shaderio::float4;
 using glm::clamp;
 using glm::max;
 using glm::min;
+using shaderio::AreaLight;
+using shaderio::EnvmapLight;
+using shaderio::float3;
+using shaderio::float4;
+using shaderio::Light;
+using shaderio::SceneInfo;
+using shaderio::SkySimpleParameters;
 #define __init LightStrategySampler
 #include "shaders/include/light/light_strategy.h.slang"
 #undef __init
@@ -95,7 +95,8 @@ TEST(LightDataProcessor, LightStrategyProbabilitiesMatchAvailableLights)
 {
   SceneInfo scene{};
   scene.light.totalSkyPower =
-      scene::LightDataProcessor::computeSkyLightContribution(scene.light.skySimpleParam);
+      scene::LightDataProcessor::computeSkyLightContribution(
+          scene.light.skySimpleParam);
   LightStrategySampler sampler(scene.light);
   auto probabilities = sampler.probabilities;
   EXPECT_TRUE(sampler.empty());
@@ -132,7 +133,8 @@ TEST(LightDataProcessor, LightStrategySamplerSelectsAvailableCategories)
 {
   SceneInfo scene{};
   scene.light.totalSkyPower =
-      scene::LightDataProcessor::computeSkyLightContribution(scene.light.skySimpleParam);
+      scene::LightDataProcessor::computeSkyLightContribution(
+          scene.light.skySimpleParam);
   LightStrategySampler empty(scene.light);
   EXPECT_EQ(empty.sample(0.0f).strategy, LightStrategy::eNone);
   EXPECT_FLOAT_EQ(empty.sample(0.0f).pdf, 0.0f);
@@ -185,7 +187,8 @@ TEST(LightDataProcessor, SkyPowerIncludesBackgroundAndSun)
 
   sky.brightness = -1.0f;
   sky.glowIntensity = -1.0f;
-  EXPECT_FLOAT_EQ(scene::LightDataProcessor::computeSkyLightContribution(sky), 0.0f);
+  EXPECT_FLOAT_EQ(scene::LightDataProcessor::computeSkyLightContribution(sky),
+                  0.0f);
 }
 
 TEST(LightDataProcessor, LightCdfSelectsIntervalsAndSkipsZeroWeights)
@@ -206,9 +209,10 @@ TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
   scene.meshData.emplace_back(vertices.size() * sizeof(glm::vec3) +
                               indices.size() * sizeof(uint32_t));
   auto& bytes = scene.meshData.back();
-  std::memcpy(bytes.data(), vertices.data(), vertices.size() * sizeof(glm::vec3));
-  std::memcpy(bytes.data() + vertices.size() * sizeof(glm::vec3), indices.data(),
-              indices.size() * sizeof(uint32_t));
+  std::memcpy(bytes.data(), vertices.data(),
+              vertices.size() * sizeof(glm::vec3));
+  std::memcpy(bytes.data() + vertices.size() * sizeof(glm::vec3),
+              indices.data(), indices.size() * sizeof(uint32_t));
 
   shaderio::MeshPrimitive mesh{};
   mesh.triMesh.positions = {0, uint32_t(vertices.size()), sizeof(glm::vec3)};
@@ -231,7 +235,7 @@ TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
   shaderio::AreaLight light{};
   processor.uploadAreaLights(scene, assets, light);
   ASSERT_EQ(light.nTriangles, 2u);
-  ASSERT_EQ(assets->buffers.size(), 2u);
+  ASSERT_EQ(assets->buffers.size(), 3u);
   ASSERT_EQ(assets->buffers[0].size(), 2 * sizeof(shaderio::TriangleLight));
   shaderio::TriangleLight triangles[2];
   std::memcpy(triangles, assets->buffers[0].data(), sizeof(triangles));
@@ -239,10 +243,22 @@ TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
   EXPECT_EQ(triangles[0].primitiveIndex, 0u);
   EXPECT_EQ(triangles[1].instanceIndex, 1u);
   EXPECT_EQ(triangles[1].primitiveIndex, 2u);
+  for (const auto& triangle : triangles)
+  {
+    EXPECT_NEAR(triangle.normal.x, 0.0f, 1e-6f);
+    EXPECT_NEAR(triangle.normal.y, 0.0f, 1e-6f);
+    EXPECT_NEAR(triangle.normal.z, 1.0f, 1e-6f);
+    EXPECT_NEAR(triangle.invArea, 2.0f, 1e-6f);
+  }
   float cdf[3];
   ASSERT_EQ(assets->buffers[1].size(), sizeof(cdf));
   std::memcpy(cdf, assets->buffers[1].data(), sizeof(cdf));
   EXPECT_FLOAT_EQ(cdf[0], 0.0f);
   EXPECT_NEAR(cdf[1], 0.5f, 1e-6f);
   EXPECT_FLOAT_EQ(cdf[2], 1.0f);
+  ASSERT_EQ(assets->buffers[2].size(), 2 * sizeof(shaderio::LightAliasEntry));
+  shaderio::LightAliasEntry aliases[2];
+  std::memcpy(aliases, assets->buffers[2].data(), sizeof(aliases));
+  EXPECT_FLOAT_EQ(aliases[0].probability, 1.0f);
+  EXPECT_FLOAT_EQ(aliases[1].probability, 1.0f);
 }

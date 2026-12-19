@@ -9,6 +9,36 @@
 // Construction / build
 // -----------------------------------------------------------------------
 
+TEST(AliasTable, ReconstructsCdfProbabilities)
+{
+  const std::vector<float> cdf = {0.0f, 0.1f, 0.1f, 0.4f, 1.0f};
+  const auto table = buildAliasTable(cdf);
+  ASSERT_EQ(table.size(), cdf.size() - 1);
+  std::vector<double> probabilities(table.size(), 0.0);
+  for (size_t i = 0; i < table.size(); ++i)
+  {
+    ASSERT_LT(table[i].alias, table.size());
+    EXPECT_GE(table[i].probability, 0.0f);
+    EXPECT_LE(table[i].probability, 1.0f);
+    probabilities[i] += table[i].probability / double(table.size());
+    probabilities[table[i].alias] +=
+        (1.0 - table[i].probability) / double(table.size());
+  }
+  for (size_t i = 0; i < table.size(); ++i)
+    EXPECT_NEAR(probabilities[i], cdf[i + 1] - cdf[i], 1e-6);
+}
+
+TEST(AliasTable, HandlesDegenerateDistributions)
+{
+  EXPECT_TRUE(buildAliasTable({}).empty());
+  EXPECT_TRUE(buildAliasTable({0.0f, 0.0f}).empty());
+  EXPECT_TRUE(buildAliasTable({0.0f, 0.8f, 0.5f}).empty());
+  auto single = buildAliasTable({0.0f, 1.0f});
+  ASSERT_EQ(single.size(), 1u);
+  EXPECT_FLOAT_EQ(single[0].probability, 1.0f);
+  EXPECT_EQ(single[0].alias, 0u);
+}
+
 TEST(DiscretePDF, BuildNormalisesToOne)
 {
   DiscretePDF pdf({1.0f, 2.0f, 3.0f, 4.0f});
