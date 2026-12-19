@@ -47,15 +47,15 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
 {
   SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
   SceneResources* sceneResources = pushConst.resourcesAddress.get();
-  Instance instance = sceneResources->instances[stage.instanceIndex];
-  MeshPrimitive mesh = sceneResources->meshes[instance.meshIndex];
-  Material material = sceneResources->materials[instance.materialIndex];
-  bool hasLightmap =
-      instance.lightmapTextureIndex > 0 && mesh.triMesh.lightmapUvs.count > 0;
+  HitState state = getHitState();
+  Material material = state.material;
+
+  bool hasLightmap = instance.lightmapTextureIndex > 0 &&
+                     state.mesh.triMesh.lightmapUvs.count > 0;
   bool useLightmap =
       hasLightmap && pushConst.rasterParams.bakedIndirectEnabled != 0;
   uint2 pixel = uint2(stage.sv_position.xy);
-  uint seed = tea(pixel.x, pixel.y);
+  uint seed = tea(pixel.x, pixel.y) + pushConst.renderParams.seed;
 
   PSout output;
   float3 finalColor = float3(0);

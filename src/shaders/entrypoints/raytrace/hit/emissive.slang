@@ -6,9 +6,9 @@ rchit_emissive(inout HitPayload payload,
                in BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
-  HitState state = getHitState(attr);
+  HitState state = getHitState();
   uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL);
-  HitGeometry hit = getHitGeometry(state, fetchMask);
+  HitGeometry hit = getHitGeometry(state, attr, fetchMask);
 
   bool frontFace = HitKind() == HIT_KIND_TRIANGLE_FRONT_FACE;
   if (frontFace && (!payload.bakeIndirect || payload.emit != 0))

@@ -8,9 +8,10 @@ rchit_dielectric(inout HitPayload payload,
                  in BuiltInTriangleIntersectionAttributes attr)
 /**********************************************************/
 {
-  HitState state = getHitState(attr);
-  uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL) | uint(FETCH::VIEW_DIR);
-  HitGeometry hit = getHitGeometry(state, fetchMask);
+  HitState state = getHitState();
+  uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL) |
+                   uint(FETCH::VIEW_DIR);
+  HitGeometry hit = getHitGeometry(state, attr, fetchMask);
 
   const float3 worldPos = hit.worldPos;
   const float3 worldNormal = hit.worldNormal;

@@ -100,6 +100,9 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                 return false;
               });
 
+    hasChanged |= ImGui::InputScalar("Seed", ImGuiDataType_U32,
+                                     &renderer->renderParams().seed);
+
     // ---- Mode-specific parameters ----
     if (currentMode == "PathTracing")
     {

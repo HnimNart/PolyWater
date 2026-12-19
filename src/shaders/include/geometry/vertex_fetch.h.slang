@@ -105,13 +105,11 @@ uint8_t getMeshletTriangle(DevicePtr<uint8_t> dataBufferAddress,
   return ptr[0];
 }
 
-
 struct HitState
 {
   Instance instance;
   MeshPrimitive mesh;
   Material material;
-  float3 barycentrics;
 };
 
 struct HitGeometry
@@ -125,12 +123,11 @@ struct HitGeometry
 };
 
 /**********************************************************/
-HitState getHitState(BuiltInTriangleIntersectionAttributes attr)
+HitState getHitState()
 /**********************************************************/
 {
   HitState s;
-  s.barycentrics = float3(1.0 - attr.barycentrics.x - attr.barycentrics.y,
-                          attr.barycentrics.x, attr.barycentrics.y);
+
   Ptr<SceneResources> resources = pushConst.resourcesAddress.get();
   s.instance = resources->instances[InstanceIndex()];
   s.mesh = resources->meshes[s.instance.meshIndex];
@@ -150,11 +147,16 @@ enum FETCH
 };
 
 /**********************************************************/
-HitGeometry getHitGeometry(HitState state, uint fetchMask = (uint) FETCH::ALL)
+HitGeometry getHitGeometry(HitState state,
+                           BuiltInTriangleIntersectionAttributes attr,
+                           uint fetchMask = (uint) FETCH::ALL)
 /**********************************************************/
 {
   HitGeometry s = {};
   MeshPrimitive mesh = state.mesh;
+
+  float3 barycentrics = float3(1.0 - attr.barycentrics.x - attr.barycentrics.y,
+                               attr.barycentrics.x, attr.barycentrics.y);
 
   // World normals require an interpolated object-space normal.
   if ((fetchMask & (uint(FETCH::POSITION) | uint(FETCH::NORMAL) |
@@ -165,15 +167,15 @@ HitGeometry getHitGeometry(HitState state, uint fetchMask = (uint) FETCH::ALL)
 
     if ((fetchMask & uint(FETCH::POSITION)) != 0)
       s.pos = getTriangleAttribute<float3>(mesh.buffer, mesh.triMesh.positions,
-                                           indices, state.barycentrics);
+                                           indices, barycentrics);
 
     if ((fetchMask & (uint(FETCH::NORMAL) | uint(FETCH::WORLD_NORMAL))) != 0)
       s.normal = getTriangleNormal(mesh.buffer, mesh.triMesh.normals, indices,
-                                   state.barycentrics);
+                                   barycentrics);
 
     if ((fetchMask & uint(FETCH::UV)) != 0)
       s.uv = getTriangleAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords,
-                                          indices, state.barycentrics);
+                                          indices, barycentrics);
   }
 
   if ((fetchMask & uint(FETCH::WORLD_POS)) != 0)
