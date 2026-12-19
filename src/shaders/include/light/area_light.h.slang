@@ -116,20 +116,27 @@ struct AreaLightSampler
       {
         TriangleLight tri = areaTris[i];
         float3 position = sampleCentroid(tri);
-        LightSample light = eval(tri, worldPos, position);
-        if (light.pdf > 0.0f && dot(N, light.direction) > 0.0f)
+        float3 toLight = position - worldPos;
+        float distSq = dot(toLight, toLight);
+        if (distSq <= 0.0f || tri.area <= 0.0f)
+          continue;
+
+        float3 direction = toLight * rsqrt(distSq);
+        float cosTheta = dot(tri.normal, -direction);
+        if (cosTheta > 1e-6f && dot(N, direction) > 0.0f)
         {
-          float visibility = traceSoftShadowTriangle(tri, worldPos, N, pixelPos,
-                                                     int(i), shadowSamples);
+          float visibility = 1.0f;
+          if (shadowSamples > 0)
+          {
+            visibility = traceSoftShadowTriangle(tri, worldPos, N, pixelPos,
+                                                 int(i), shadowSamples);
+          }
           if (visibility > 0.0f)
           {
-            float3 toLight = position - worldPos;
-            float distSq = dot(toLight, toLight);
-            // Invert the uniform-area PDF for the centroid geometry term,
-            // keeping the raster approximation's distance clamp.
-            float geometry = distSq / (max(0.01f, distSq) * light.pdf);
-            color += bsdf.eval(light.direction, N) * light.color *
-                     (light.intensity * geometry * weight * visibility);
+            // Cancel the area-sampling PDF factors in the centroid estimate.
+            float geometry = tri.area * cosTheta / max(0.01f, distSq);
+            color += bsdf.eval(direction, N) * tri.emission *
+                     (geometry * weight * visibility);
           }
         }
       }
