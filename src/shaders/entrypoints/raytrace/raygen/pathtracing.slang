@@ -93,20 +93,21 @@
 
   float3 currentFrameColor = finalPixelColor / float(N_SAMPLES);
 
+  int2 index = int2(launchID);
   if (params.frameIdx == 0)
   {
-    albedoImage[int2(launchID)] = float4(firstHitAlbedo, 1.0);
-    normalImage[int2(launchID)] = float4(firstHitNormal, 0.0);
+    albedoImage[index] = float4(firstHitAlbedo, 1.0);
+    normalImage[index] = float4(firstHitNormal, 0.0);
   }
 
-  int2 index = int2(launchID);
-  float4 prev = accumImage[index];
   float4 cur = float4(currentFrameColor, 1.0);
-  float w = (params.frameIdx == 0) ? 0.0 : 1.0;
-  accumImage[index] = prev * w + cur;
+  float4 total = params.frameIdx == 0 ? cur : accumImage[index] + cur;
 
-  float4 totalAccum = accumImage[int2(launchID)];
+  accumImage[index] = total;
+  outImage[index] = float4(total.rgb / total.a, 1.0);
+
+  float4 totalAccum = total;
   float3 averageColor = totalAccum.rgb / totalAccum.a;
 
-  outImage[int2(launchID)] = float4(averageColor, 1.0F);
+  outImage[index] = float4(averageColor, 1.0F);
 }
