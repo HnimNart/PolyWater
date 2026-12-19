@@ -123,16 +123,21 @@ struct HitGeometry
 };
 
 /**********************************************************/
-HitState getHitState()
+HitState getHitState(uint instanceIndex)
 /**********************************************************/
 {
   HitState s;
 
   Ptr<SceneResources> resources = pushConst.resourcesAddress.get();
-  s.instance = resources->instances[InstanceIndex()];
+  s.instance = resources->instances[instanceIndex];
   s.mesh = resources->meshes[s.instance.meshIndex];
   s.material = resources->materials[s.instance.materialIndex];
   return s;
+}
+
+HitState getHitState()
+{
+  return getHitState(InstanceIndex());
 }
 
 enum FETCH
