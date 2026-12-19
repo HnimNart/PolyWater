@@ -25,7 +25,6 @@ estimateDirectLightingPowerCDF(Light* light, float3 worldPos, float3 worldNormal
   LightRaySample sample;
   sample.light = float3(0.0f);
   sample.valid = false;
-  EnvmapLight envLight = light->envmapLight;
   LightStrategySampler strategySampler = LightStrategySampler(*light);
   if (strategySampler.empty())
     return sample;
@@ -43,22 +42,18 @@ estimateDirectLightingPowerCDF(Light* light, float3 worldPos, float3 worldNormal
         AnalyticalLightSampler(&light->punctual.lights[0], light->punctual.numLights);
     float randomSample = rnd(seed);
     ls = analyticalSampler.sample(worldPos, randomSample);
-
-    if (ls.intensity > 0.0f)
-    {
-      validSample = true;
-    }
+    validSample = ls.intensity > 0.0f;
   }
   else if (selected.strategy == LightStrategy::eArea)
   {
     AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
     float3 randomSample = float3(rnd(seed), rnd(seed), rnd(seed));
-    ls = areaSampler.sample(worldPos, randomSample);
-    if (ls.pdf > 0.0f)
-      validSample = true;
+    ls = areaSampler.sampleAlias(worldPos, randomSample);
+    validSample = ls.pdf > 0.0f;
   }
   else if (selected.strategy == LightStrategy::eEnvironment)
   {
+    EnvmapLight envLight = light->envmapLight;
     EnvmapSampler envSampler = EnvmapSampler(envLight, textures);
     float2 randomSample = float2(rnd(seed), rnd(seed));
     ls = envSampler.sample(worldPos, randomSample);

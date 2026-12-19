@@ -1,8 +1,19 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
 #include <numeric>
 #include <vector>
+
+struct AliasTableEntry
+{
+  float probability;
+  uint32_t alias;
+};
+
+// Build from the same CDF used for PDF queries. An invalid or empty
+// distribution produces an empty table.
+std::vector<AliasTableEntry> buildAliasTable(const std::vector<float>& cdf);
 
 class DiscretePDF
 {

@@ -65,6 +65,8 @@ void LightDataProcessor::uploadAreaLights(
     {
       deviceResources->destroyBuffer(areaLight.TriangleLightBufferIndex);
       deviceResources->destroyBuffer(areaLight.cdfBufferIndex);
+      if (areaLight.aliasTableBufferIndex != -1)
+        deviceResources->destroyBuffer(areaLight.aliasTableBufferIndex);
     }
     areaLight = {};
     LOGD("No area lights found\n");
@@ -75,6 +77,8 @@ void LightDataProcessor::uploadAreaLights(
   {
     deviceResources->destroyBuffer(areaLight.TriangleLightBufferIndex);
     deviceResources->destroyBuffer(areaLight.cdfBufferIndex);
+    if (areaLight.aliasTableBufferIndex != -1)
+      deviceResources->destroyBuffer(areaLight.aliasTableBufferIndex);
   }
 
   // Upload Area Lights Geometry
@@ -91,6 +95,12 @@ void LightDataProcessor::uploadAreaLights(
   std::span<const uint8_t> cdfDataView(
       reinterpret_cast<const uint8_t*>(areaLightCDF.data()), cdfBytes);
   const auto cdfHandle = deviceResources->upload(cdfDataView);
+  // Keep the CDF for the existing sampler and MIS PDF queries.
+  const auto entries = buildAliasTable(areaLightCDF);
+  std::vector<shaderio::LightAliasEntry> aliasEntries;
+  aliasEntries.reserve(entries.size());
+  for (const auto& entry : entries)
+    aliasEntries.push_back({entry.probability, entry.alias});
   float totalSum = std::accumulate(weights.begin(), weights.end(), 0.0f);
 
   areaLight = {.triangles = {.address = lightHandle.get()},
@@ -99,6 +109,15 @@ void LightDataProcessor::uploadAreaLights(
                .cdfBufferIndex = cdfHandle.id,
                .nTriangles = static_cast<uint32_t>(triangleLights.size()),
                .totalSum = totalSum};
+  if (!aliasEntries.empty())
+  {
+    std::span<const uint8_t> aliasData(
+        reinterpret_cast<const uint8_t*>(aliasEntries.data()),
+        aliasEntries.size() * sizeof(shaderio::LightAliasEntry));
+    const auto aliasHandle = deviceResources->upload(aliasData);
+    areaLight.aliasTable = {.address = aliasHandle.get()};
+    areaLight.aliasTableBufferIndex = aliasHandle.id;
+  }
 }
 
 /**********************************************************/

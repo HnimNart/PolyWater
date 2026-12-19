@@ -208,6 +208,13 @@ struct TriangleLight
 };
 CHECK_STRUCT_ALIGNMENT(TriangleLight)
 
+struct LightAliasEntry
+{
+  float probability;
+  uint alias;
+};
+CHECK_STRUCT_ALIGNMENT(LightAliasEntry)
+
 struct AreaLight
 {
   DevicePtr<TriangleLight> triangles = {};
@@ -216,6 +223,8 @@ struct AreaLight
   uint cdfBufferIndex = -1;
   uint nTriangles = 0;
   float totalSum = 0;
+  DevicePtr<LightAliasEntry> aliasTable = {};
+  uint aliasTableBufferIndex = -1;
 };
 
 struct EnvmapLight

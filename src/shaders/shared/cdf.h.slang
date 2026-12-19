@@ -16,3 +16,15 @@ inline int findCdfInterval(float* cdf, int size, float u)
   int index = low - 1;
   return index < 0 ? 0 : (index >= size - 1 ? size - 2 : index);
 }
+
+#if defined(__SLANG__)
+// Sample an alias table. count must be positive and u in [0, 1).
+inline uint sampleAliasIndex(Ptr<LightAliasEntry> table, uint count, float u)
+{
+  float scaled = min(u, 0.99999994f) * float(count);
+  uint column = min(uint(scaled), count - 1);
+  float fraction = scaled - float(column);
+  LightAliasEntry entry = table[column];
+  return fraction < entry.probability ? column : entry.alias;
+}
+#endif

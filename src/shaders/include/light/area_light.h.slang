@@ -144,6 +144,24 @@ struct AreaLightSampler
   }
 
   /**********************************************************/
+  // Alias-table alternative to sample(). Uses x to choose a triangle
+  // and yz to sample a point on it. The CDF remains available for MIS.
+  LightSample sampleAlias(float3 refPoint, float3 randomSample)
+  {
+    uint count = areaLight.nTriangles;
+    if (count == 0 || areaLight.aliasTable.address == 0)
+      return sample(refPoint, randomSample);
+
+    uint index =
+        sampleAliasIndex(areaLight.aliasTable.get(), count, randomSample.x);
+    float* cdf = areaLight.cdf.get();
+    float selectionPdf = cdf[index + 1] - cdf[index];
+    TriangleLight tri = areaLight.triangles.get()[index];
+    LightSample ls = sampleTriangle(tri, refPoint, randomSample.yz);
+    ls.pdf *= selectionPdf;
+    return ls;
+  }
+
   // Samples are in [0, 1): x selects a triangle, y and z a point on it.
   LightSample sample(float3 refPoint, float3 randomSample)
   /**********************************************************/

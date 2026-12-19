@@ -231,7 +231,7 @@ TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
   shaderio::AreaLight light{};
   processor.uploadAreaLights(scene, assets, light);
   ASSERT_EQ(light.nTriangles, 2u);
-  ASSERT_EQ(assets->buffers.size(), 2u);
+  ASSERT_EQ(assets->buffers.size(), 3u);
   ASSERT_EQ(assets->buffers[0].size(), 2 * sizeof(shaderio::TriangleLight));
   shaderio::TriangleLight triangles[2];
   std::memcpy(triangles, assets->buffers[0].data(), sizeof(triangles));
@@ -239,10 +239,22 @@ TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
   EXPECT_EQ(triangles[0].primitiveIndex, 0u);
   EXPECT_EQ(triangles[1].instanceIndex, 1u);
   EXPECT_EQ(triangles[1].primitiveIndex, 2u);
+  for (const auto& triangle : triangles)
+  {
+    EXPECT_NEAR(triangle.normal.x, 0.0f, 1e-6f);
+    EXPECT_NEAR(triangle.normal.y, 0.0f, 1e-6f);
+    EXPECT_NEAR(triangle.normal.z, 1.0f, 1e-6f);
+    EXPECT_NEAR(triangle.invArea, 2.0f, 1e-6f);
+  }
   float cdf[3];
   ASSERT_EQ(assets->buffers[1].size(), sizeof(cdf));
   std::memcpy(cdf, assets->buffers[1].data(), sizeof(cdf));
   EXPECT_FLOAT_EQ(cdf[0], 0.0f);
   EXPECT_NEAR(cdf[1], 0.5f, 1e-6f);
   EXPECT_FLOAT_EQ(cdf[2], 1.0f);
+  ASSERT_EQ(assets->buffers[2].size(), 2 * sizeof(shaderio::LightAliasEntry));
+  shaderio::LightAliasEntry aliases[2];
+  std::memcpy(aliases, assets->buffers[2].data(), sizeof(aliases));
+  EXPECT_FLOAT_EQ(aliases[0].probability, 1.0f);
+  EXPECT_FLOAT_EQ(aliases[1].probability, 1.0f);
 }
