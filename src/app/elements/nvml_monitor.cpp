@@ -12,6 +12,7 @@
 
 #include "nvml_monitor.hpp"
 
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -154,6 +155,7 @@ NvmlMonitor::NvmlMonitor(uint32_t interval /*= 100*/,
   m_deviceUtilization.resize(m_physicalGpuCount);
   m_devicePerformanceState.resize(m_physicalGpuCount);
   m_devicePowerState.resize(m_physicalGpuCount);
+  m_deviceHandles.resize(m_physicalGpuCount, nullptr);
 
   // System Info
   m_sysInfo.cpu.resize(m_maxElements);
@@ -173,13 +175,20 @@ NvmlMonitor::NvmlMonitor(uint32_t interval /*= 100*/,
     m_devicePerformanceState[i].init(m_maxElements);
     m_devicePowerState[i].init(m_maxElements);
 
-    // Retrieving general capabilities
-    nvmlDevice_t device;
-
+    // Retrieving general capabilities and caching the handle
+    nvmlDevice_t device = nullptr;
     result = nvmlDeviceGetHandleByIndex(i, &device);
-    m_deviceInfo[i].refresh(device);
+    if (result == NVML_SUCCESS)
+    {
+      m_deviceHandles[i] = device;
+      m_deviceInfo[i].refresh(device);
+    }
   }
+
+  m_workerSnapshot.init(m_physicalGpuCount, m_maxElements);
+  m_pendingSnapshot.init(m_physicalGpuCount, m_maxElements);
   m_valid = true;
+  m_pollThread = std::thread(&NvmlMonitor::pollLoop, this);
 #endif
 }
 
@@ -191,7 +200,19 @@ NvmlMonitor::~NvmlMonitor()
 /**********************************************************/
 {
 #if defined(NVML_SUPPORTED)
-  nvmlShutdown();
+  {
+    std::lock_guard<std::mutex> lock(m_wakeMutex);
+    m_stopRequested = true;
+  }
+  m_wakeCv.notify_all();
+  if (m_pollThread.joinable())
+  {
+    m_pollThread.join();
+  }
+  if (m_valid)
+  {
+    nvmlShutdown();
+  }
 #endif
 }
 
@@ -267,43 +288,107 @@ static float getCpuLoad()
 #endif
 
 //-------------------------------------------------------------------------------------------------
-// Pulling the information from NVML and storing the data
-// Note: the interval is important, as it cannot be query too quickly
+// Snapshot helpers for background polling
+//
+/**********************************************************/
+void NvmlMonitor::Snapshot::init(uint32_t gpuCount, uint32_t maxElements)
+/**********************************************************/
+{
+  deviceMemory.resize(gpuCount);
+  deviceUtilization.resize(gpuCount);
+  devicePerformanceState.resize(gpuCount);
+  devicePowerState.resize(gpuCount);
+  cpu.resize(maxElements);
+  for (uint32_t i = 0; i < gpuCount; i++)
+  {
+    deviceMemory[i].init(maxElements);
+    deviceUtilization[i].init(maxElements);
+    devicePerformanceState[i].init(maxElements);
+    devicePowerState[i].init(maxElements);
+  }
+  offset = 0;
+}
+
+/**********************************************************/
+void NvmlMonitor::Snapshot::copyFrom(const Snapshot& src)
+/**********************************************************/
+{
+  deviceMemory = src.deviceMemory;
+  deviceUtilization = src.deviceUtilization;
+  devicePerformanceState = src.devicePerformanceState;
+  devicePowerState = src.devicePowerState;
+  cpu = src.cpu;
+  offset = src.offset;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Background thread: periodically pulls NVML telemetry off the render thread
+//
+/**********************************************************/
+void NvmlMonitor::pollLoop()
+/**********************************************************/
+{
+#if defined(NVML_SUPPORTED)
+  const auto interval = std::chrono::milliseconds(m_minInterval);
+  while (true)
+  {
+    m_workerSnapshot.offset = (m_workerSnapshot.offset + 1) % m_maxElements;
+    const uint32_t offset = m_workerSnapshot.offset;
+
+    // System
+    m_workerSnapshot.cpu[offset] = getCpuLoad();
+
+    // All GPUs (using cached NVML handles)
+    for (uint32_t gpu_id = 0; gpu_id < m_physicalGpuCount; gpu_id++)
+    {
+      void* device = m_deviceHandles[gpu_id];
+      if (!device)
+        continue;
+
+      m_workerSnapshot.deviceMemory[gpu_id].refresh(device, offset);
+      m_workerSnapshot.deviceUtilization[gpu_id].refresh(device, offset);
+      m_workerSnapshot.devicePerformanceState[gpu_id].refresh(device, offset);
+      m_workerSnapshot.devicePowerState[gpu_id].refresh(device, offset);
+    }
+
+    {
+      std::lock_guard<std::mutex> lock(m_snapshotMutex);
+      m_pendingSnapshot.copyFrom(m_workerSnapshot);
+      m_hasNewSnapshot.store(true, std::memory_order_release);
+    }
+
+    std::unique_lock<std::mutex> lock(m_wakeMutex);
+    if (m_wakeCv.wait_for(lock, interval,
+                          [this] { return m_stopRequested; }))
+    {
+      break;
+    }
+  }
+#endif  //  NVML_SUPPORTED
+}
+
+//-------------------------------------------------------------------------------------------------
+// Publishes the latest background telemetry snapshot without blocking the UI
+// thread.
 //
 /**********************************************************/
 void NvmlMonitor::refresh()
 /**********************************************************/
 {
 #if defined(NVML_SUPPORTED)
-
-  static core::PerformanceTimer s_startTime;
-
-  if (!m_valid)
+  if (!m_valid || !m_hasNewSnapshot.load(std::memory_order_acquire))
     return;
 
-  // Pulling the information only when it is over the defined interval
-  if (s_startTime.getMilliseconds() < m_minInterval)
+  std::lock_guard<std::mutex> lock(m_snapshotMutex);
+  if (!m_hasNewSnapshot.exchange(false, std::memory_order_relaxed))
     return;
-  s_startTime.reset();
 
-  // Increasing where to store the value
-  m_offset = (m_offset + 1) % m_maxElements;
-
-  // System
-  m_sysInfo.cpu[m_offset] = getCpuLoad();
-
-  // All GPUs
-  for (unsigned int gpu_id = 0; gpu_id < m_physicalGpuCount; gpu_id++)
-  {
-    nvmlDevice_t device;
-    nvmlReturn_t result = nvmlDeviceGetHandleByIndex(gpu_id, &device);
-
-    m_deviceMemory[gpu_id].refresh(device, m_offset);
-    m_deviceUtilization[gpu_id].refresh(device, m_offset);
-    m_devicePerformanceState[gpu_id].refresh(device, m_offset);
-    m_devicePowerState[gpu_id].refresh(device, m_offset);
-  }
-
+  m_deviceMemory.swap(m_pendingSnapshot.deviceMemory);
+  m_deviceUtilization.swap(m_pendingSnapshot.deviceUtilization);
+  m_devicePerformanceState.swap(m_pendingSnapshot.devicePerformanceState);
+  m_devicePowerState.swap(m_pendingSnapshot.devicePowerState);
+  m_sysInfo.cpu.swap(m_pendingSnapshot.cpu);
+  m_offset = m_pendingSnapshot.offset;
 #endif  //  NVML_SUPPORTED
 }
 

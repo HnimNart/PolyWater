@@ -116,11 +116,11 @@ void ElementGpuMonitor::popThrottleTabColor() const
 void ElementGpuMonitor::onUIRender()
 /**********************************************************/
 {
+  if (!showWindow)
+    return;
 #if defined(NVML_SUPPORTED)
   m_nvmlMonitor->refresh();
 #endif
-  if (!showWindow)
-    return;
 
   ImGui::SetNextWindowCollapsed(false, ImGuiCond_Appearing);
   ImGui::SetNextWindowSize({400, 200}, ImGuiCond_Appearing);

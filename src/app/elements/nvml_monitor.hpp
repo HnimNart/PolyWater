@@ -14,8 +14,12 @@
 
 #include <stdint.h>
 
+#include <atomic>
+#include <condition_variable>
 #include <map>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 /*-------------------------------------------------------------------------------------------------
@@ -230,17 +234,43 @@ public:
   }
 
 private:
+  struct Snapshot
+  {
+    std::vector<DeviceMemory> deviceMemory;
+    std::vector<DeviceUtilization> deviceUtilization;
+    std::vector<DevicePerformanceState> devicePerformanceState;
+    std::vector<DevicePowerState> devicePowerState;
+    std::vector<float> cpu;
+    uint32_t offset = 0;
+
+    void init(uint32_t gpuCount, uint32_t maxElements);
+    void copyFrom(const Snapshot& src);
+  };
+
+  void pollLoop();
+
   std::vector<DeviceInfo> m_deviceInfo;
   std::vector<DeviceMemory> m_deviceMemory;
   std::vector<DeviceUtilization> m_deviceUtilization;
   std::vector<DevicePerformanceState> m_devicePerformanceState;
   std::vector<DevicePowerState> m_devicePowerState;
+  std::vector<void*> m_deviceHandles;
   SysInfo m_sysInfo;  // CPU and driver information
   bool m_valid = false;
   uint32_t m_physicalGpuCount = 0;  // Number of NVIDIA GPU
   uint32_t m_offset = 0;            // Index of the most recent cpu load sample
   uint32_t m_maxElements = 100;     // Number of max stored measurements
   uint32_t m_minInterval = 100;     // Minimum interval lapse, in milliseconds
+
+  // Background polling state
+  Snapshot m_workerSnapshot;
+  Snapshot m_pendingSnapshot;
+  std::mutex m_snapshotMutex;
+  std::atomic<bool> m_hasNewSnapshot{false};
+  std::mutex m_wakeMutex;
+  std::condition_variable m_wakeCv;
+  bool m_stopRequested = false;
+  std::thread m_pollThread;
 };
 
 }  // namespace app
