@@ -204,6 +204,7 @@ struct ImGui_ImplGlfw_Data
     GLFWwindow*             KeyOwnerWindows[GLFW_KEY_LAST];
     bool                    InstalledCallbacks;
     bool                    CallbacksChainForAllWindows;
+    bool                    WantUpdateMonitors;
     char                    BackendPlatformName[32];
 #ifdef EMSCRIPTEN_USE_EMBEDDED_GLFW3
     const char*             CanvasSelector;
@@ -218,6 +219,13 @@ struct ImGui_ImplGlfw_Data
     GLFWkeyfun              PrevUserCallbackKey;
     GLFWcharfun             PrevUserCallbackChar;
     GLFWmonitorfun          PrevUserCallbackMonitor;
+    GLFWwindowsizefun       PrevUserCallbackWindowSize;
+    GLFWframebuffersizefun  PrevUserCallbackFramebufferSize;
+
+    // Cached main window sizes: querying them is a synchronous round-trip to the X server on X11.
+    bool                    SizeCacheValid;
+    int                     WindowW, WindowH;
+    int                     FramebufferW, FramebufferH;
 #ifdef _WIN32
     WNDPROC                 PrevWndProc;
 #endif
@@ -548,9 +556,35 @@ void ImGui_ImplGlfw_CharCallback(GLFWwindow* window, unsigned int c)
     io.AddInputCharacter(c);
 }
 
-void ImGui_ImplGlfw_MonitorCallback(GLFWmonitor*, int)
+static void ImGui_ImplGlfw_MainWindowSizeCallback(GLFWwindow* window, int w, int h)
 {
-    // This function is technically part of the API even if we stopped using the callback, so leaving it around.
+    ImGui_ImplGlfw_Data* bd = ImGui_ImplGlfw_GetBackendData(window);
+    if (bd->PrevUserCallbackWindowSize != nullptr && ImGui_ImplGlfw_ShouldChainCallback(bd, window))
+        bd->PrevUserCallbackWindowSize(window, w, h);
+    if (window == bd->Window)
+        bd->SizeCacheValid = false;
+}
+
+static void ImGui_ImplGlfw_MainFramebufferSizeCallback(GLFWwindow* window, int w, int h)
+{
+    ImGui_ImplGlfw_Data* bd = ImGui_ImplGlfw_GetBackendData(window);
+    if (bd->PrevUserCallbackFramebufferSize != nullptr && ImGui_ImplGlfw_ShouldChainCallback(bd, window))
+        bd->PrevUserCallbackFramebufferSize(window, w, h);
+    if (window == bd->Window)
+        bd->SizeCacheValid = false;
+}
+
+void ImGui_ImplGlfw_MonitorCallback(GLFWmonitor* monitor, int event)
+{
+    for (ImGui_ImplGlfw_WindowToContext& entry : g_ContextMap)
+    {
+        if (ImGui_ImplGlfw_Data* bd = (ImGui_ImplGlfw_Data*)ImGui::GetIO(entry.Context).BackendPlatformUserData)
+        {
+            bd->WantUpdateMonitors = true;
+            if (entry.Window == bd->Window && bd->PrevUserCallbackMonitor != nullptr)
+                bd->PrevUserCallbackMonitor(monitor, event);
+        }
+    }
 }
 
 #ifdef EMSCRIPTEN_USE_EMBEDDED_GLFW3
@@ -590,6 +624,9 @@ void ImGui_ImplGlfw_InstallCallbacks(GLFWwindow* window)
     bd->PrevUserCallbackKey = glfwSetKeyCallback(window, ImGui_ImplGlfw_KeyCallback);
     bd->PrevUserCallbackChar = glfwSetCharCallback(window, ImGui_ImplGlfw_CharCallback);
     bd->PrevUserCallbackMonitor = glfwSetMonitorCallback(ImGui_ImplGlfw_MonitorCallback);
+    bd->PrevUserCallbackWindowSize = glfwSetWindowSizeCallback(window, ImGui_ImplGlfw_MainWindowSizeCallback);
+    bd->PrevUserCallbackFramebufferSize = glfwSetFramebufferSizeCallback(window, ImGui_ImplGlfw_MainFramebufferSizeCallback);
+    bd->SizeCacheValid = false;
     bd->InstalledCallbacks = true;
 }
 
@@ -607,6 +644,8 @@ void ImGui_ImplGlfw_RestoreCallbacks(GLFWwindow* window)
     glfwSetKeyCallback(window, bd->PrevUserCallbackKey);
     glfwSetCharCallback(window, bd->PrevUserCallbackChar);
     glfwSetMonitorCallback(bd->PrevUserCallbackMonitor);
+    glfwSetWindowSizeCallback(window, bd->PrevUserCallbackWindowSize);
+    glfwSetFramebufferSizeCallback(window, bd->PrevUserCallbackFramebufferSize);
     bd->InstalledCallbacks = false;
     bd->PrevUserCallbackWindowFocus = nullptr;
     bd->PrevUserCallbackCursorEnter = nullptr;
@@ -616,6 +655,8 @@ void ImGui_ImplGlfw_RestoreCallbacks(GLFWwindow* window)
     bd->PrevUserCallbackKey = nullptr;
     bd->PrevUserCallbackChar = nullptr;
     bd->PrevUserCallbackMonitor = nullptr;
+    bd->PrevUserCallbackWindowSize = nullptr;
+    bd->PrevUserCallbackFramebufferSize = nullptr;
 }
 
 // Set to 'true' to enable chaining installed callbacks for all windows (including secondary viewports created by backends or by user.
@@ -716,6 +757,7 @@ static bool ImGui_ImplGlfw_Init(GLFWwindow* window, bool install_callbacks, Glfw
     // Update monitor a first time during init
     // (note: monitor callback are broken in GLFW 3.2 and earlier, see github.com/glfw/glfw/issues/784)
     ImGui_ImplGlfw_UpdateMonitors();
+    bd->WantUpdateMonitors = false;
     glfwSetMonitorCallback(ImGui_ImplGlfw_MonitorCallback);
 
     // Set platform dependent data in viewport
@@ -1044,8 +1086,25 @@ void ImGui_ImplGlfw_NewFrame()
     IM_ASSERT(bd != nullptr && "Context or backend not initialized! Did you call ImGui_ImplGlfw_InitForXXX()?");
 
     // Setup main viewport size (every frame to accommodate for window resizing)
-    ImGui_ImplGlfw_GetWindowSizeAndFramebufferScale(bd->Window, &io.DisplaySize, &io.DisplayFramebufferScale);
-    ImGui_ImplGlfw_UpdateMonitors();
+    if (bd->InstalledCallbacks)
+    {
+        // Sizes are only re-queried after a resize callback (avoids X11 round-trips every frame)
+        if (!bd->SizeCacheValid)
+        {
+            glfwGetWindowSize(bd->Window, &bd->WindowW, &bd->WindowH);
+            glfwGetFramebufferSize(bd->Window, &bd->FramebufferW, &bd->FramebufferH);
+            bd->SizeCacheValid = true;
+        }
+        io.DisplaySize = ImVec2((float)bd->WindowW, (float)bd->WindowH);
+        io.DisplayFramebufferScale = (bd->WindowW > 0 && bd->WindowH > 0) ? ImVec2((float)bd->FramebufferW / (float)bd->WindowW, (float)bd->FramebufferH / (float)bd->WindowH) : ImVec2(1.0f, 1.0f);
+    }
+    else
+        ImGui_ImplGlfw_GetWindowSizeAndFramebufferScale(bd->Window, &io.DisplaySize, &io.DisplayFramebufferScale);
+    if (bd->WantUpdateMonitors)
+    {
+        ImGui_ImplGlfw_UpdateMonitors();
+        bd->WantUpdateMonitors = false;
+    }
 
     // Setup time step
     // (Accept glfwGetTime() not returning a monotonically increasing value. Seems to happens on disconnecting peripherals and probably on VMs and Emscripten, see #6491, #6189, #6114, #3644)
