@@ -281,6 +281,7 @@ struct RasterParams
   int bakedIndirectEnabled = 1;
   int environmentSamples = 8;
   int lightmapTexelGrid = 0;
+  int depthPrepassEnabled = 1;
 };
 
 struct SceneResources

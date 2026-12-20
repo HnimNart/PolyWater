@@ -12,20 +12,6 @@
 #include "nvvk/profiler_vk.hpp"
 #endif
 
-// Forward declarations
-namespace nvvk
-{
-class GBuffer;
-}
-namespace core
-{
-class CameraManipulator;
-}
-namespace shaderio
-{
-struct PushConstant;
-}
-
 namespace vkb
 {
 class VulkanAccelerationStructures;
@@ -44,17 +30,11 @@ public:
 
   void setup(PassBuilder& builder) override;
 
-  // Raster //
   void execute(IRenderContext& ctx) override;
   std::string_view name() const override { return "Raster"; }
 #ifdef PROFILE_APP
   void setGpuTimer(nvvk::ProfilerGpuTimer* t) override { m_gpuTimer = t; }
 #endif
-  void reload();
-  void resize(VkCommandBuffer cmd, VkExtent2D size);
-
-  const nvvk::GBuffer& gbuffer() const;
-
 private:
   void createPipelineLayout(VkDevice device);
   void clearShaders();

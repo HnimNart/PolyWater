@@ -155,6 +155,16 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                            "Note: Wide lines require hardware support.");
       }
 
+      if (currentMode == "Raster")
+      {
+        bool depthPrepass = params.depthPrepassEnabled != 0;
+        if (PE::Checkbox("Depth Prepass", &depthPrepass))
+        {
+          params.depthPrepassEnabled = depthPrepass ? 1 : 0;
+          hasChanged = true;
+        }
+      }
+
       hasChanged |= PE::SliderInt(
           "Shadow Grid Samples", &params.shadowSamples, 0, 8, "%d", 0,
           "Stratified grid size per light (NxN rays per punctual/area light)");

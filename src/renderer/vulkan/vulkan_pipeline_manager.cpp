@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "core/string_utils.hpp"
+#include "renderer/vulkan/passes/vulkan_depth_prepass.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_preview_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_mip_reduction_pass.hpp"
@@ -40,6 +41,8 @@ VulkanPipelineManager::VulkanPipelineManager()
         auto& descriptorPack = settings.assetManager->getDesriptorPack();
 
         graph->addPass(std::make_unique<VulkanSkyPass>(settings.context));
+        graph->addPass(std::make_unique<VulkanDepthPrepass>(
+            settings.context, settings.assetManager));
         graph->addPass(std::make_unique<VulkanRasterPass>(
             settings.context, descriptorPack, settings.assetManager,
             settings.accel));

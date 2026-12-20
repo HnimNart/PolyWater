@@ -11,6 +11,7 @@ add_library(render_interfaces
 
 target_link_libraries(render_interfaces
     PUBLIC
+        common
         glm
     PRIVATE
         core_lib    

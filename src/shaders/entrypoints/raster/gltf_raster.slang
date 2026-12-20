@@ -1,13 +1,8 @@
 #include "gltf_shared.h.slang"
-
-struct VSin {
-  float3 position : POSITION;
-  float3 normal : NORMAl;
-};
+#include "include/geometry/raster_position.h.slang"
 
 /**********************************************************/
-[shader("vertex")] FragmentInput vertexMain(VSin input, uint vertexIndex
-                                            : SV_VertexID)
+[shader("vertex")] FragmentInput vertexMain(uint vertexIndex : SV_VertexID)
 /**********************************************************/
 {
   int instanceIndex = pushConst.instanceIndex;
@@ -18,7 +13,6 @@ struct VSin {
 
   Instance instance = sceneResources->instances[instanceIndex];
   MeshPrimitive meshIo = sceneResources->meshes[instance.meshIndex];
-  Material material = sceneResources->materials[instance.materialIndex];
 
   float3 posMesh = getAttribute<float3>(meshIo.buffer, meshIo.triMesh.positions,
                                         vertexIndex);
@@ -27,12 +21,14 @@ struct VSin {
   float2 texCoord = getAttribute<float2>(meshIo.buffer,
                                          meshIo.triMesh.texCoords, vertexIndex);
 
-  float4 pos = mul(float4(posMesh, 1.0), instance.transform);
+  float4 pos;
+  float4 clipPosition = rasterClipPosition(posMesh, instance.transform,
+                                          sceneInfo.viewProjMatrix, pos);
 
   FragmentInput output;
   output.debugColor = colorFromIndex(vertexIndex);
   output.instanceIndex = instanceIndex;
-  output.sv_position = mul(pos, sceneInfo.viewProjMatrix);
+  output.sv_position = clipPosition;
   output.worldPos = pos.xyz;
   output.worldNormal = normalize(mul(normal, float3x3(pushConst.normalMatrix)));
   output.worldTexCoord = texCoord;

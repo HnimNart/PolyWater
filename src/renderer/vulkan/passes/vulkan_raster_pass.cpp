@@ -3,7 +3,6 @@
 // Implementation Includes
 #include <shaders/shared/structs.h>
 
-#include <core/camera.hpp>
 #include <nvvk/check_error.hpp>
 #include <nvvk/debug_util.hpp>
 #include <nvvk/default_structs.hpp>
@@ -13,9 +12,8 @@
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
-#include "core/frustum.hpp"
 #include "core/timers.hpp"
-#include "renderer/interfaces/renderer_interface.hpp"
+#include "renderer/vulkan/passes/raster_scene_draw.hpp"
 #include "renderer/vulkan/vulkan_acceleration_structures.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
 
@@ -27,10 +25,10 @@ namespace vkb
 {
 
 /**********************************************************/
-VulkanRasterPass::VulkanRasterPass(
-    VulkanContextManager* contextManager, const nvvk::DescriptorPack& descPack,
-    const VulkanSceneAssetManager* assetManager,
-    const VulkanAccelerationStructures* accel) :
+VulkanRasterPass::VulkanRasterPass(VulkanContextManager* contextManager,
+                                   const nvvk::DescriptorPack& descPack,
+                                   const VulkanSceneAssetManager* assetManager,
+                                   const VulkanAccelerationStructures* accel) :
     m_context_manager(contextManager), m_assetManager(assetManager),
     m_accel(accel), m_descPack(descPack)
 /**********************************************************/
@@ -84,12 +82,6 @@ void VulkanRasterPass::setup(PassBuilder& builder)
 }
 
 /**********************************************************/
-void VulkanRasterPass::resize(VkCommandBuffer /*cmd*/, VkExtent2D /*size*/)
-/**********************************************************/
-{
-}
-
-/**********************************************************/
 void VulkanRasterPass::execute(IRenderContext& ctx)
 /**********************************************************/
 {
@@ -113,27 +105,13 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
 
   NVVK_DBG_SCOPE(cmd);
 
-  // --- CULLING SETUP ---
-  const glm::mat4& viewProj = scene_info.viewProjMatrix;
-  core::Frustum cameraFrustum = core::extractFrustumPlanes(viewProj);
-  uint32_t culledCount = 0;
-
-  // Define push info
-  const VkPushConstantsInfo pushInfo{
-      .sType = VK_STRUCTURE_TYPE_PUSH_CONSTANTS_INFO,
-      .layout = m_pipelineLayout,
-      .stageFlags = VK_SHADER_STAGE_ALL_GRAPHICS,
-      .offset = 0,
-      .size = sizeof(shaderio::PushConstant),
-      .pValues = &constants,
-  };
-
   // Rendering to the GBuffer - Attachments
   VkRenderingAttachmentInfo colorAttachments[3] = {
       DEFAULT_VkRenderingAttachmentInfo, DEFAULT_VkRenderingAttachmentInfo,
       DEFAULT_VkRenderingAttachmentInfo};
-  colorAttachments[0].loadOp = scene_info.light.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                                 : VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[0].loadOp = scene_info.light.useSky
+                                   ? VK_ATTACHMENT_LOAD_OP_LOAD
+                                   : VK_ATTACHMENT_LOAD_OP_CLEAR;
   colorAttachments[0].imageView =
       gBuffers->getColorImageView(RenderOutput::Linear);
   colorAttachments[0].clearValue = {
@@ -153,6 +131,10 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
 
   VkRenderingAttachmentInfo depthAttachment = DEFAULT_VkRenderingAttachmentInfo;
   depthAttachment.imageView = gBuffers->getDepthImageView();
+  depthAttachment.imageLayout =
+      VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+  if (rasterParams.depthPrepassEnabled)
+    depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
   depthAttachment.clearValue = {.depthStencil =
                                     DEFAULT_VkClearDepthStencilValue};
 
@@ -235,43 +217,18 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
       VK_NULL_HANDLE     // Maps to MESH (Disabled)
   };
 
-  // 3. Bind all 7 explicitly
-  vkCmdBindShadersEXT(cmd, 7, stages, shaders);
-
-  // Vertex Input (Empty, pulled in shader)
+  // Vertex input is pulled from buffers in the vertex shader.
   vkCmdSetVertexInputEXT(cmd, 0, nullptr, 0, nullptr);
 
-  // Draw Loop
-  for (size_t i = 0; i < sceneResources->instances.size(); i++)
+  if (rasterParams.depthPrepassEnabled)
   {
-
-    const shaderio::Instance& instance = sceneResources->instances[i];
-    uint32_t meshIndex = instance.meshIndex;
-    const shaderio::MeshPrimitive& meshPrim = sceneResources->meshes[meshIndex];
-
-    if (!core::isAABBInsideFrustum(cameraFrustum, meshPrim.bbox.min,
-                                   meshPrim.bbox.max, instance.transform))
-    {
-      culledCount++;
-      continue;  // Skip drawing this instance!
-    }
-
-    const shaderio::TriangleMesh& triMesh = meshPrim.triMesh;
-    // Push constants
-    constants.normalMatrix =
-        glm::transpose(glm::inverse(glm::mat3(instance.transform)));
-    constants.instanceIndex = int(i);
-    vkCmdPushConstants2(cmd, &pushInfo);
-
-    // Index Buffer
-    const nvvk::Buffer& v = m_assetManager->getBufferFromIndex(meshIndex);
-    vkCmdBindIndexBuffer(cmd, v.buffer, triMesh.indices.offset,
-                         VkIndexType(meshPrim.indexType));
-
-    // Draw
-    vkCmdDrawIndexed(cmd, triMesh.indices.count, 1, 0, 0, 0);
+    vkCmdSetDepthWriteEnable(cmd, VK_FALSE);
+    vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_EQUAL);
   }
 
+  vkCmdBindShadersEXT(cmd, 7, stages, shaders);
+  const uint32_t culledCount = drawRasterScene(
+      cmd, m_pipelineLayout, *sceneResources, *m_assetManager, constants);
   if (culledCount > 0)
   {
     LOGD("Rasterizer: Culled %u / %zu instances", culledCount,
@@ -287,14 +244,6 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   if (_profActive)
     m_gpuTimer->cmdFrameEndSection(cmd, _profId);
 #endif
-}
-
-/**********************************************************/
-void VulkanRasterPass::reload()
-/**********************************************************/
-{
-  clearShaders();
-  compileShaders();
 }
 
 /**********************************************************/

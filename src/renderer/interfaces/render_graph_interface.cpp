@@ -2,7 +2,9 @@
 
 #include <iostream>
 
+/**********************************************************/
 void RenderGraph::addPass(std::unique_ptr<IRenderPass> pass)
+/**********************************************************/
 {
 #ifdef PROFILE_APP
   pass->setGpuTimer(m_gpuTimer);
@@ -10,7 +12,9 @@ void RenderGraph::addPass(std::unique_ptr<IRenderPass> pass)
   m_passes.push_back(std::move(pass));
 }
 
+/**********************************************************/
 void RenderGraph::init()
+/**********************************************************/
 {
   for (auto& p : m_passes)
   {
@@ -18,7 +22,9 @@ void RenderGraph::init()
   }
 }
 
+/**********************************************************/
 void RenderGraph::deinit()
+/**********************************************************/
 {
   for (auto& p : m_passes)
   {
@@ -27,7 +33,9 @@ void RenderGraph::deinit()
   m_passes.clear();
 }
 
+/**********************************************************/
 void RenderGraph::compile()
+/**********************************************************/
 {
   m_barriers.clear();
   m_barriers.resize(m_passes.size());
@@ -74,9 +82,8 @@ void RenderGraph::compile()
       // Logic to determine if a barrier is needed
       bool stateChange = (current.state != usage.state);
       bool hazard = usage.isWrite();
-      bool skipInitialTransition =
-          !current.hasBeenUsed && usage.isWrite() &&
-          usage.initialTransitionHandled;
+      bool skipInitialTransition = !current.hasBeenUsed && usage.isWrite() &&
+                                   usage.initialTransitionHandled;
 
       if (!skipInitialTransition && (stateChange || hazard))
       {
@@ -139,8 +146,10 @@ void RenderGraph::compile()
     m_endStates[resource] = {state.state, state.stage};
 }
 
+/**********************************************************/
 void RenderGraph::execute(IRenderContext& ctx, bool skipFirstPass,
                           bool preserveFirstPassOutputs) const
+/**********************************************************/
 {
   for (size_t i = 0; i < m_passes.size(); ++i)
   {
