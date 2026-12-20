@@ -37,8 +37,8 @@
       "description": "Release build with debug information",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O2 -g -DNDEBUG -Wall -Wextra",
-        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O2 -g -DNDEBUG -Wall -Wextra"
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O2 -g -gdwarf-4 -DNDEBUG -Wall -Wextra -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O2 -g -gdwarf-4 -DNDEBUG -Wall -Wextra -fno-omit-frame-pointer"
       }
     },
     {
