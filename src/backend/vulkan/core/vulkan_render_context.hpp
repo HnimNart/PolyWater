@@ -49,6 +49,9 @@ public:
   // If the requested index is already active this is a no-op.
   void activatePass(uint32_t cmdBufferIndex) override;
 
+  void beginDebugLabel(std::string_view name) override;
+  void endDebugLabel() override;
+
   // Static helper to cast from the interface
   static const VulkanRenderContext& get(const IRenderContext& ctx)
   {
@@ -76,6 +79,9 @@ public:
   // kEndPassIndex means no pass slot is active (cmdBuffer may still be valid
   // if set directly by OIDNDenoisePass after its intermediate submit).
   uint32_t activeIndex{kEndPassIndex};
+
+  // Command buffer that currently has an open debug label (null if none).
+  VkCommandBuffer labelCmdBuffer{};
 
   // Command buffers that have been ended this frame and are ready to submit.
   // Populated by activatePass() as passes are transitioned; cleared by

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include <cstdint>
 #include <vector>
 
@@ -41,6 +43,11 @@ public:
   // Backends without explicit command buffer management (e.g. Metal) implement
   // this as a no-op.
   virtual void activatePass(uint32_t cmdBufferIndex) = 0;
+
+  // Opens/closes a named debug region on the active command buffer so GPU
+  // profilers (Nsight, RenderDoc) can attribute work per pass. No-op by default.
+  virtual void beginDebugLabel(std::string_view /*name*/) {}
+  virtual void endDebugLabel() {}
 
 public:
   uint64_t frameNumber{0};  // Timeline value for synchronization

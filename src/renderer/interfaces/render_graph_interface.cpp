@@ -165,7 +165,11 @@ void RenderGraph::execute(IRenderContext& ctx, bool skipFirstPass,
         ctx.submitBarriers(m_barriers[i]);
     }
     if (!skipFirstPass || i != 0)
+    {
+      ctx.beginDebugLabel(m_passes[i]->name());
       m_passes[i]->execute(ctx);
+      ctx.endDebugLabel();
+    }
   }
 
   // Submit Final Export Barriers into the last active command buffer.

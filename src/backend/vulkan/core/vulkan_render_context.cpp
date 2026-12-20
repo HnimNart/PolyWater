@@ -1,5 +1,7 @@
 #include "vulkan_render_context.hpp"
 
+#include <string>
+
 #include <volk/volk.h>
 
 #include "nvvk/check_error.hpp"
@@ -31,6 +33,37 @@ VkImage VulkanRenderContext::getResourceImage(RenderOutput resource) const
       LOGD("Unknown RenderOutput resource requested");
       return VK_NULL_HANDLE;
   }
+}
+
+/**********************************************************/
+void VulkanRenderContext::beginDebugLabel(std::string_view name)
+/**********************************************************/
+{
+  if (cmdBuffer == VK_NULL_HANDLE || !vkCmdBeginDebugUtilsLabelEXT)
+  {
+    return;
+  }
+  const std::string label(name);
+  const VkDebugUtilsLabelEXT info{
+      .sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+      .pLabelName = label.c_str(),
+  };
+  vkCmdBeginDebugUtilsLabelEXT(cmdBuffer, &info);
+  labelCmdBuffer = cmdBuffer;
+}
+
+/**********************************************************/
+void VulkanRenderContext::endDebugLabel()
+/**********************************************************/
+{
+  // A pass may swap command buffers mid-way (e.g. OIDN); only close the label
+  // if it is still open on the buffer that is recording.
+  if (labelCmdBuffer != VK_NULL_HANDLE && labelCmdBuffer == cmdBuffer &&
+      vkCmdEndDebugUtilsLabelEXT)
+  {
+    vkCmdEndDebugUtilsLabelEXT(cmdBuffer);
+  }
+  labelCmdBuffer = VK_NULL_HANDLE;
 }
 
 /**********************************************************/
