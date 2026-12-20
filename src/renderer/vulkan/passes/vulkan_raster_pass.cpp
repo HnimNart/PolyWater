@@ -59,6 +59,7 @@ void VulkanRasterPass::init()
 void VulkanRasterPass::deinit()
 /**********************************************************/
 {
+  m_fragmentStatistics.deinit(m_context_manager->getDevice());
   vkDestroyPipelineLayout(m_context_manager->getDevice(), m_pipelineLayout,
                           nullptr);
   clearShaders();
@@ -180,6 +181,9 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
                               m_pipelineLayout, 1, write.size(), write.data());
   }
 
+  const bool measureFragments = m_fragmentStatistics.begin(
+      vkCtx, m_context_manager->getPhysicalDevice(), size, name().begin());
+
   // ** BEGIN RENDERING **
   vkCmdBeginRendering(cmd, &renderingInfo);
 
@@ -276,6 +280,8 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
 
   // ** END RENDERING **
   vkCmdEndRendering(cmd);
+  if (measureFragments)
+    m_fragmentStatistics.end(vkCtx);
 
 #ifdef PROFILE_APP
   if (_profActive)

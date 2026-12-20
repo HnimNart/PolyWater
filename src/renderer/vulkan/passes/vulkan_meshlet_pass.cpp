@@ -28,8 +28,7 @@ namespace vkb
 /**********************************************************/
 VulkanMeshletPass::VulkanMeshletPass(
     VulkanContextManager* contextManager, const nvvk::DescriptorPack& descPack,
-    const nvvk::Image* hizTexture,
-    const VulkanAccelerationStructures* accel) :
+    const nvvk::Image* hizTexture, const VulkanAccelerationStructures* accel) :
     m_context_manager(contextManager), m_descPack(descPack),
     m_hiZTexture(hizTexture), m_accel(accel)
 /**********************************************************/
@@ -89,6 +88,7 @@ void VulkanMeshletPass::allocateDynamicBuffers(
 void VulkanMeshletPass::deinit()
 /**********************************************************/
 {
+  m_fragmentStatistics.deinit(m_context_manager->getDevice());
   vkDestroyPipelineLayout(m_context_manager->getDevice(), m_pipelineLayout,
                           nullptr);
   clearShaders();
@@ -166,8 +166,9 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
   VkRenderingAttachmentInfo colorAttachments[3] = {
       DEFAULT_VkRenderingAttachmentInfo, DEFAULT_VkRenderingAttachmentInfo,
       DEFAULT_VkRenderingAttachmentInfo};
-  colorAttachments[0].loadOp = scene_info.light.useSky ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                                 : VK_ATTACHMENT_LOAD_OP_CLEAR;
+  colorAttachments[0].loadOp = scene_info.light.useSky
+                                   ? VK_ATTACHMENT_LOAD_OP_LOAD
+                                   : VK_ATTACHMENT_LOAD_OP_CLEAR;
   colorAttachments[0].imageView =
       gBuffers->getColorImageView(RenderOutput::Linear);
   colorAttachments[0].clearValue = {
@@ -238,6 +239,9 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
                                 write.data());
     }
   }
+
+  const bool measureFragments = m_fragmentStatistics.begin(
+      vkCtx, m_context_manager->getPhysicalDevice(), size, name().begin());
 
   // ** BEGIN RENDERING **
   vkCmdBeginRendering(cmd, &renderingInfo);
@@ -322,6 +326,8 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
   if (globalMeshlets.empty())
   {
     vkCmdEndRendering(cmd);
+    if (measureFragments)
+      m_fragmentStatistics.end(vkCtx);
     return;
   }
 
@@ -330,6 +336,8 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
     LOGE("Too many meshlets! Max: %u, Trying to draw: %zu", MAX_SCENE_MESHLETS,
          globalMeshlets.size());
     vkCmdEndRendering(cmd);
+    if (measureFragments)
+      m_fragmentStatistics.end(vkCtx);
     return;
   }
 
@@ -363,6 +371,8 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
 
   // ** END RENDERING **
   vkCmdEndRendering(cmd);
+  if (measureFragments)
+    m_fragmentStatistics.end(vkCtx);
 
 #ifdef PROFILE_APP
   if (_profActive)

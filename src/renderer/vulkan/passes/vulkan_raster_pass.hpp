@@ -4,6 +4,7 @@
 
 #include <nvvk/descriptors.hpp>
 
+#include "renderer/vulkan/passes/fragment_statistics.hpp"
 #include "vulkan_scene_asset_manager.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 
@@ -59,6 +60,7 @@ private:
   void clearShaders();
   void compileShaders();
 
+  FragmentStatistics m_fragmentStatistics;
   VulkanContextManager* m_context_manager = nullptr;
   const VulkanSceneAssetManager* m_assetManager = nullptr;
   const VulkanAccelerationStructures* m_accel = nullptr;

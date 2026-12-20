@@ -4,6 +4,8 @@
 
 #include <nvvk/descriptors.hpp>
 
+#include "renderer/vulkan/passes/fragment_statistics.hpp"
+
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 
@@ -59,6 +61,7 @@ private:
   void compileShaders();
   void allocateDynamicBuffers(nvvk::ResourceAllocator& allocator);
 
+  FragmentStatistics m_fragmentStatistics;
   VulkanContextManager* m_context_manager = nullptr;
   const nvvk::DescriptorPack& m_descPack;
   nvvk::DescriptorPack m_passDescPack;
