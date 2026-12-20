@@ -27,3 +27,10 @@ cmake_install.cmake
 Makefile
 ext/glfw/src/glfw3*.cmake
 ext/glfw/src/glfw3*.pc
+
+# graphify / agent tooling
+graphify-out/
+.agents/
+.codex/
+.graphifyignore
+AGENTS.md
