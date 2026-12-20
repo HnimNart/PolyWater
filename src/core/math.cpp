@@ -1,5 +1,7 @@
 #include "math.hpp"
 
+#include <glm/gtc/matrix_inverse.hpp>
+
 /**********************************************************/
 glm::mat4 core::composeTransform(const glm::vec3& translation,
                                  const glm::vec4& rotationRaw,
@@ -11,6 +13,13 @@ glm::mat4 core::composeTransform(const glm::vec3& translation,
   glm::mat4 R = glm::toMat4(rotation);
   glm::mat4 S = glm::scale(glm::mat4(1.0f), scale);
   return T * R * S;
+}
+
+/**********************************************************/
+glm::mat3x4 core::computeNormalMatrix(const glm::mat4& transform)
+/**********************************************************/
+{
+  return glm::mat3x4(glm::inverseTranspose(glm::mat3(transform)));
 }
 
 /**********************************************************/

@@ -36,10 +36,6 @@ inline uint32_t drawRasterScene(VkCommandBuffer cmd, VkPipelineLayout layout,
       ++culled;
       continue;
     }
-    if (!positionOnly)
-      // TODO precompute this on change instead of every frame
-      constants.normalMatrix =
-          glm::transpose(glm::inverse(glm::mat3(instance.transform)));
     constants.instanceIndex = int(i);
     vkCmdPushConstants2(cmd, &pushInfo);
     const auto& buffer = assets.getBufferFromIndex(instance.meshIndex);

@@ -7,9 +7,8 @@
 {
   int instanceIndex = pushConst.instanceIndex;
 
-  SceneInfo *sceneInfo = pushConst.sceneInfoAddress.get();
-  SceneResources *sceneResources =
-      pushConst.resourcesAddress.get();
+  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
+  SceneResources* sceneResources = pushConst.resourcesAddress.get();
 
   Instance instance = sceneResources->instances[instanceIndex];
   MeshPrimitive meshIo = sceneResources->meshes[instance.meshIndex];
@@ -23,14 +22,14 @@
 
   float4 pos;
   float4 clipPosition = rasterClipPosition(posMesh, instance.transform,
-                                          sceneInfo.viewProjMatrix, pos);
+                                           sceneInfo.viewProjMatrix, pos);
 
   FragmentInput output;
   output.debugColor = colorFromIndex(vertexIndex);
   output.instanceIndex = instanceIndex;
   output.sv_position = clipPosition;
   output.worldPos = pos.xyz;
-  output.worldNormal = normalize(mul(normal, float3x3(pushConst.normalMatrix)));
+  output.worldNormal = normalize(mul(normal, float3x3(instance.normalMatrix)));
   output.worldTexCoord = texCoord;
   output.lightmapTexCoord = getAttribute<float2>(
       meshIo.buffer, meshIo.triMesh.lightmapUvs, vertexIndex);

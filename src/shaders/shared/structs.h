@@ -146,6 +146,7 @@ struct Instance
   float4 rotation = float4(0, 0, 0, 1);
   float3 scale = float3(1);
   float4x4 transform;
+  float3x4 normalMatrix;
   uint32_t materialIndex;
   uint32_t meshIndex;
   MaterialType hit_group;
@@ -322,7 +323,6 @@ CHECK_STRUCT_ALIGNMENT(SceneInfo)
 
 struct PushConstant
 {
-  float3x3 normalMatrix;
   int instanceIndex;
   DevicePtr<SceneInfo> sceneInfoAddress;
   DevicePtr<SceneResources> resourcesAddress;

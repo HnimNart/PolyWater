@@ -225,6 +225,7 @@ TEST(LightDataProcessor, AreaLightsRetainInstanceAndPrimitiveIdentity)
   scene.materials.push_back(material);
   shaderio::Instance instance{};
   instance.transform = glm::mat4(1.0f);
+  instance.normalMatrix = glm::mat3x4(1.0f);
   instance.hit_group = MaterialType::eDiffuse;
   scene.instances.push_back(instance);
   instance.hit_group = MaterialType::eEmissive;

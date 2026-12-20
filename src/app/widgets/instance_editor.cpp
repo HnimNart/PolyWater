@@ -53,6 +53,7 @@ bool InstanceEditor::render(
       shaderio::Instance newInst;
       newInst.transform = core::composeTransform(
           newInst.translation, newInst.rotation, newInst.scale);
+      newInst.normalMatrix = core::computeNormalMatrix(newInst.transform);
       newInst.materialIndex = 0;
       newInst.meshIndex = 0;
       newInst.hit_group = MaterialType::eDiffuse;
@@ -162,6 +163,7 @@ bool InstanceEditor::render(
           inst.rotation = core::fromQuat(quat);
           inst.transform = core::composeTransform(inst.translation,
                                                   inst.rotation, inst.scale);
+          inst.normalMatrix = core::computeNormalMatrix(inst.transform);
           changed = true;
         }
 

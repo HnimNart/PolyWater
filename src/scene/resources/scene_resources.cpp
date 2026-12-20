@@ -17,10 +17,10 @@
 #include <glm/gtx/string_cast.hpp>
 
 #include "core/path_utils.hpp"
+#include "light_resource_manager.hpp"
 #include "models/gltf_utils.hpp"
 #include "models/obj_utils.hpp"
 #include "models/optimizer.hpp"
-#include "light_resource_manager.hpp"
 
 namespace
 {
@@ -96,13 +96,12 @@ void SceneResourcesManager::init(std::shared_ptr<IDeviceAssets> deviceResource)
 /**********************************************************/
 {
   m_device_resources = std::move(deviceResource);
-  m_lightResources->init(
-      m_device_resources, m_scene_resources,
-      [this](bool geometryChanged)
-      {
-        m_dirty = true;
-        m_rebuild |= geometryChanged;
-      });
+  m_lightResources->init(m_device_resources, m_scene_resources,
+                         [this](bool geometryChanged)
+                         {
+                           m_dirty = true;
+                           m_rebuild |= geometryChanged;
+                         });
 }
 
 /**********************************************************/
@@ -380,6 +379,7 @@ InstanceID SceneResourcesManager::addInstance(shaderio::Instance&& instance,
 {
   instance.transform = core::composeTransform(
       instance.translation, instance.rotation, instance.scale);
+  instance.normalMatrix = core::computeNormalMatrix(instance.transform);
   name = core::trim(name);
   auto it = m_instanceMap.find(name);
   if (it != m_instanceMap.end())
@@ -541,7 +541,6 @@ void SceneResourcesManager::clear()
   m_pendingMeshes = 0;
   m_pendingOptimizedMesh.clear();
   m_pendingTextures.clear();
-
 }
 
 /**********************************************************/
