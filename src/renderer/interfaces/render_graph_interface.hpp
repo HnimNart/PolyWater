@@ -9,9 +9,6 @@
 #include "backend/interfaces/rhi_definitions.hpp"
 #include "render_pass_interface.hpp"
 
-#ifdef PROFILE_APP
-#include "nvvk/profiler_vk.hpp"
-#endif
 
 class RenderGraph
 {

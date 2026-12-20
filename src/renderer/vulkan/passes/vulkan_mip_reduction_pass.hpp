@@ -25,7 +25,7 @@ public:
   void execute(IRenderContext& ctx) override;
   std::string_view name() const override { return "MipReduction"; }
 #ifdef PROFILE_APP
-  void setGpuTimer(nvvk::ProfilerGpuTimer* t) { m_gpuTimer = t; }
+  void setGpuTimer(nvvk::ProfilerGpuTimer* t) override { m_gpuTimer = t; }
 #endif
 
 private:

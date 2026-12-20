@@ -31,7 +31,7 @@ public:
   void execute(IRenderContext& ctx) override;
   std::string_view name() const override { return "ToneMap"; }
 #ifdef PROFILE_APP
-  void setGpuTimer(nvvk::ProfilerGpuTimer* t) { m_gpuTimer = t; }
+  void setGpuTimer(nvvk::ProfilerGpuTimer* t) override { m_gpuTimer = t; }
 #endif
 
   // Explicitly non-copyable
