@@ -23,6 +23,7 @@
 #include "app/widgets/file_dialog.hpp"
 #include "app/widgets/property_editor.hpp"
 #include "app/widgets/tonemapper.hpp"
+#include "app/widgets/undo_menu.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
 #include "core/image.hpp"
 #include "core/path_utils.hpp"
@@ -30,6 +31,7 @@
 #include "core/timers.hpp"
 #include "renderer/interfaces/tone_mapper_interface.hpp"
 #include "renderer/vulkan/vulkan_renderer.hpp"
+#include "scene/scene_edits.hpp"
 #include "scene/scene_loader.hpp"
 #include "scene/scene_saver.hpp"
 #include "widgets/tooltip.hpp"
@@ -57,6 +59,11 @@ void VulkanRendererElement::onAttach(app::Application* app)
           { return m_renderer->bakeIndirectLightmap(params); }});
 
   loadScene(m_sceneFile);
+
+  auto& resources = m_sceneManager.sceneResourceManager();
+  m_instanceEdits = scene::trackInstances(m_history, resources);
+  m_lightEdits = scene::trackPunctualLights(
+      m_history, resources, [this] { m_selectionEditor.clearLight(); });
 }
 
 /**********************************************************/
@@ -478,12 +485,16 @@ void VulkanRendererElement::onUIRender()
     }
   }
   ImGui::End();
+
+  app::recordEdits(m_history);
 }
 
 /**********************************************************/
 void VulkanRendererElement::onUIMenu()
 /**********************************************************/
 {
+  app::undoMenu(m_history);
+
   bool reload = false;
   if (ImGui::BeginMenu("Tools"))
   {
@@ -540,6 +551,9 @@ void VulkanRendererElement::processPendingResources()
     clear();
     loadScene(m_sceneFile);
     m_sceneFile.clear();
+    // The steps refer to instances and lights of the old scene
+    m_history.clear(m_instanceEdits);
+    m_history.clear(m_lightEdits);
   }
 
   // Model Loading

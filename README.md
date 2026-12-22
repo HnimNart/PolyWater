@@ -16,6 +16,7 @@ Parts of this framework were written with help from AI.
 **Scene & Asset Pipeline**
 - glTF scene loading with support for meshes, materials, instances, and lights
 - Object and light picker with a move/rotate/scale gizmo in the viewport and a window with all options of the selected object (click to select, Esc to deselect, 1/2/3 to switch tool, Ctrl+L to show or hide light gizmos, Ctrl+Q to quit the app)
+- Undo and redo of instance and light edits (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo)
 - Scene manager with support for instancing and scene graph traversal
 
 **Shading & Materials**

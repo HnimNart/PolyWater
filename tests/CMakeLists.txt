@@ -35,6 +35,7 @@ set(TEST_SOURCES
     test_frustum.cpp
     test_bounding_box.cpp
     test_discrete_pdf.cpp
+    test_edit_history.cpp
     test_bimap.cpp
     test_string_utils.cpp
     test_lightmap_uv.cpp
@@ -49,6 +50,7 @@ if(TESTS_STANDALONE)
         ${CORE_SRC_DIR}/frustum.cpp
         ${CORE_SRC_DIR}/bounding_box.cpp
         ${CORE_SRC_DIR}/discrete_pdf.cpp
+        ${CORE_SRC_DIR}/edit_history.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lightmap/lightmap_uv.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/../src/scene/lightmap/lightmap_surface.cpp
     )
@@ -110,6 +112,7 @@ else()
                                       test_lightmap_fingerprint.cpp
                                       test_lightmap_cache.cpp
                                       test_scene_saver.cpp
+                                      test_scene_edits.cpp
                                       test_scene_picker.cpp
                                       test_shader_compiler.cpp)
     target_link_libraries(unit_tests

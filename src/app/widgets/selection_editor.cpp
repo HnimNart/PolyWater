@@ -32,6 +32,16 @@ void SelectionEditor::clear()
 }
 
 /**********************************************************/
+void SelectionEditor::clearLight()
+/**********************************************************/
+{
+  if (m_selection.type == Selection::Type::ePunctualLight)
+  {
+    clear();
+  }
+}
+
+/**********************************************************/
 void SelectionEditor::beginFrame(const scene::SceneResourcesManager& resources)
 /**********************************************************/
 {
@@ -40,10 +50,9 @@ void SelectionEditor::beginFrame(const scene::SceneResourcesManager& resources)
 
   // Removing a light shifts the others, so the index may be another light
   const int lightCount = resources.data().sceneInfo.light.punctual.numLights;
-  if (m_selection.type == Selection::Type::ePunctualLight &&
-      lightCount < m_lightCount)
+  if (lightCount < m_lightCount)
   {
-    clear();
+    clearLight();
   }
   m_lightCount = lightCount;
 }

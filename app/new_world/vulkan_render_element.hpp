@@ -16,6 +16,7 @@
 #include "app/widgets/selection_editor.hpp"
 #include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
+#include "core/edit_history.hpp"
 #include "scene/lightmap_controller.hpp"
 #include "scene/scene_definition.hpp"
 #include "scene/scene_manager.hpp"
@@ -113,6 +114,11 @@ private:
   app::TextureEditor m_textureEditor;
   app::LightmapEditor m_lightmapEditor;
   app::SelectionEditor m_selectionEditor;
+
+  // Undo and redo
+  core::EditHistory m_history;
+  core::EditHistory::SourceId m_instanceEdits{};
+  core::EditHistory::SourceId m_lightEdits{};
 
   std::string m_sceneFile{};
   std::filesystem::path m_currentSceneFile{};

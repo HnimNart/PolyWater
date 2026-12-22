@@ -62,8 +62,13 @@ bool TransformGizmo::s_dragging = false;
 void TransformGizmo::beginFrame()
 /**********************************************************/
 {
+  // ImGuizmo keeps a drag while the handles are hidden, and would continue it
+  // when they are back
+  if (s_dragging && !m_visible)
+  {
+    cancelDrag();
+  }
   m_visible = false;
-  s_dragging = s_dragging && ImGui::IsMouseDown(ImGuiMouseButton_Left);
   ImGuizmo::BeginFrame();
 }
 

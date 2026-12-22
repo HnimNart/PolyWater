@@ -25,6 +25,7 @@ class SelectionEditor
 public:
   void select(const Selection& selection);
   void clear();
+  void clearLight();  // Keeps a selected instance
 
   // Call once per UI frame, before the viewport window is opened.
   void beginFrame(const scene::SceneResourcesManager& resources);
