@@ -4,6 +4,7 @@
 #include <core/timers.hpp>
 
 #include "scene/resources/scene.hpp"
+#include "scene/resources/scene_resources.hpp"
 
 // BVH Implementation Headers
 #include <bvh/v2/bbox.h>
@@ -22,15 +23,10 @@ using BBox = bvh::v2::BBox<Scalar, 3>;
 using Ray = bvh::v2::Ray<Scalar, 3>;
 
 /**********************************************************/
-bool InstanceAccelerator::build(const Scene& scene)
+void InstanceAccelerator::build(const Scene& scene)
 /**********************************************************/
 {
   SCOPED_TIMER("Build BVH");
-
-  if (scene.instances.empty())
-  {
-    return false;
-  }
 
   m_scene = &scene;
 
@@ -53,6 +49,8 @@ bool InstanceAccelerator::build(const Scene& scene)
 
     const uint8_t* bufferPtr = scene.meshData[mesh.rawBufferIndex].data();
     uint32_t triCount = mesh.triMesh.indices.count / 3;
+    if (triCount == 0)
+      continue;
 
     std::vector<BBox> triBboxes(triCount);
     std::vector<Vec3> triCenters(triCount);
@@ -78,9 +76,29 @@ bool InstanceAccelerator::build(const Scene& scene)
         bvh::v2::DefaultBuilder<Node>::build(triBboxes, triCenters, config);
   }
 
-  // ------------------------------------------------------------
-  // Build TLAS (Top-Level BVH) for Instances
-  // ------------------------------------------------------------
+  updateInstances();
+}
+
+/**********************************************************/
+void InstanceAccelerator::updateInstances()
+/**********************************************************/
+{
+  SCOPED_TIMER_FUNC();
+  if (!m_scene)
+  {
+    return;
+  }
+
+  const Scene& scene = *m_scene;
+  if (scene.instances.empty())
+  {
+    m_tlas = {};
+    return;
+  }
+
+  bvh::v2::DefaultBuilder<Node>::Config config;
+  config.quality = bvh::v2::DefaultBuilder<Node>::Quality::High;
+
   std::vector<BBox> instBboxes(scene.instances.size());
   std::vector<Vec3> instCenters(scene.instances.size());
 
@@ -113,7 +131,22 @@ bool InstanceAccelerator::build(const Scene& scene)
 
   m_tlas =
       bvh::v2::DefaultBuilder<Node>::build(instBboxes, instCenters, config);
-  return true;
+}
+
+/**********************************************************/
+void InstanceAccelerator::sync(const SceneResourcesManager& resources)
+/**********************************************************/
+{
+  if (m_meshRevision != resources.meshRevision())
+  {
+    build(resources.data());
+  }
+  else if (m_contentRevision != resources.contentRevision())
+  {
+    updateInstances();
+  }
+  m_meshRevision = resources.meshRevision();
+  m_contentRevision = resources.contentRevision();
 }
 
 // --------------------------------------------------------------------------

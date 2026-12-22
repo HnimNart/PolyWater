@@ -496,6 +496,7 @@ void SceneResourcesManager::finalizeSceneResources()
 /**********************************************************/
 {
   ++m_contentRevision;
+  ++m_meshRevision;
   // Start the upload
   m_device_resources->beginUploading();
 
@@ -523,6 +524,7 @@ void SceneResourcesManager::clear()
 /**********************************************************/
 {
   ++m_contentRevision;
+  ++m_meshRevision;
   // Reset the core data structures
   m_scene_resources = Scene{};  // This handles instances, materials, etc.
 
@@ -629,6 +631,7 @@ void SceneResourcesManager::installLightmapMeshes(
 /**********************************************************/
 {
   m_lightResources->installLightmapMeshes(std::move(meshes));
+  ++m_meshRevision;
 }
 
 /**********************************************************/

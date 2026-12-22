@@ -24,10 +24,10 @@
 #include "app/elements/camera.hpp"
 #include "app/elements/default_menu.hpp"
 #include "app/elements/default_title.hpp"
-#include "app/elements/geometry_picker.hpp"
 #include "app/elements/gpu_monitor.hpp"
 #include "app/elements/logger.hpp"
 #include "app/elements/profiler.hpp"
+#include "app/elements/selection_picker.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
 #include "backend/vulkan/gui/vulkan_imgui_system.hpp"
 #include "core/path_utils.hpp"
@@ -82,7 +82,7 @@ int main(int argc, char** argv)
   auto elemCamera = std::make_shared<app::ElementCamera>();
   auto windowTitle = std::make_shared<app::ElementDefaultWindowTitle>();
   auto windowMenu = std::make_shared<app::ElementDefaultMenu>();
-  auto geometryPicker = std::make_shared<app::GeometryPickerElement>(
+  auto selectionPicker = std::make_shared<app::SelectionPickerElement>(
       renderElement->getSceneManager().sceneResourceManager(),
       renderElement->getCameraManipulator());
 
@@ -94,7 +94,7 @@ int main(int argc, char** argv)
   application.addElement(logger);
   application.addElement(renderElement);
   application.addElement(elemCamera);
-  application.addElement(geometryPicker);
+  application.addElement(selectionPicker);
 
   // =========================================================================
   // Connect Elements & Set up Callbacks (Wiring)
@@ -102,10 +102,10 @@ int main(int argc, char** argv)
   elemCamera->setCameraManipulator(renderElement->getCameraManipulator());
   windowTitle->setRenderer(renderElement->getRenderer());
   windowMenu->setRenderer(renderElement->getRenderer());
-  renderElement->setGeometryPicker(geometryPicker);
+  renderElement->setSelectionPicker(selectionPicker);
 
-  geometryPicker->setSelectionCallback(
-      std::bind(&VulkanRendererElement::onGeometryPicked, renderElement.get(),
+  selectionPicker->setSelectionCallback(
+      std::bind(&VulkanRendererElement::onObjectPicked, renderElement.get(),
                 std::placeholders::_1));
 
   windowMenu->addFileSelectedCallback(

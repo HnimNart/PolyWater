@@ -24,6 +24,22 @@ bool projectToScreen(const glm::vec3& worldPos, const glm::mat4& viewProj,
   outScreen.y = viewportMin.y + (ndc.y * 0.5f + 0.5f) * viewportSize.y;
   return true;
 }
+
+/**********************************************************/
+float markerScale(const shaderio::PunctualLight& light)
+/**********************************************************/
+{
+  return std::clamp(
+      0.6f + 0.35f * std::log10(1.0f + std::max(0.0f, light.intensity)), 0.6f,
+      2.2f);
+}
+
+/**********************************************************/
+float markerOuterRadius(const shaderio::PunctualLight& light)
+/**********************************************************/
+{
+  return 11.0f * markerScale(light);
+}
 }  // namespace
 
 /**********************************************************/
@@ -68,11 +84,9 @@ void drawLights(const shaderio::SceneInfo& sceneInfo, const glm::mat4& viewProj,
         ImVec4(dispCol.x, dispCol.y, dispCol.z, 0.35f));
     ImU32 borderCol = IM_COL32(255, 255, 255, 220);
 
-    float intensityScale = std::clamp(
-        0.6f + 0.35f * std::log10(1.0f + std::max(0.0f, light.intensity)),
-        0.6f, 2.2f);
+    float intensityScale = markerScale(light);
     float radius = 6.0f * intensityScale * dpiScale;
-    float outerRadius = 11.0f * intensityScale * dpiScale;
+    float outerRadius = markerOuterRadius(light) * dpiScale;
 
     drawList->AddCircle(center, outerRadius, ringCol, 16, 1.5f * dpiScale);
     drawList->AddCircleFilled(center, radius, fillCol, 16);
@@ -173,6 +187,42 @@ void drawLights(const shaderio::SceneInfo& sceneInfo, const glm::mat4& viewProj,
   }
 
   drawList->PopClipRect();
+}
+
+/**********************************************************/
+std::optional<uint32_t> pickLight(const shaderio::SceneInfo& sceneInfo,
+                                  const glm::mat4& viewProj, ImVec2 viewportMin,
+                                  ImVec2 viewportSize, ImVec2 mousePos,
+                                  float dpiScale)
+/**********************************************************/
+{
+  std::optional<uint32_t> picked;
+  float pickedDepth = 0.0f;
+  const int lightCount =
+      std::clamp(sceneInfo.light.punctual.numLights, 0, MAX_LIGHTS);
+  for (int i = 0; i < lightCount; ++i)
+  {
+    const auto& light = sceneInfo.light.punctual.lights[i];
+    ImVec2 center;
+    if (light.type == shaderio::LightType::eDirectional ||
+        !projectToScreen(light.position, viewProj, viewportMin, viewportSize,
+                         center))
+    {
+      continue;
+    }
+
+    const float dx = mousePos.x - center.x;
+    const float dy = mousePos.y - center.y;
+    const float radius = markerOuterRadius(light) * dpiScale;
+    const float depth = (viewProj * glm::vec4(light.position, 1.0f)).w;
+    if (dx * dx + dy * dy <= radius * radius &&
+        (!picked || depth < pickedDepth))
+    {
+      picked = static_cast<uint32_t>(i);
+      pickedDepth = depth;
+    }
+  }
+  return picked;
 }
 
 }  // namespace app

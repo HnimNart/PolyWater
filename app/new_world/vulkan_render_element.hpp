@@ -6,13 +6,14 @@
 #include <renderer/vulkan/vulkan_renderer.hpp>
 
 #include "app/app_element_interface.hpp"
-#include "app/elements/geometry_picker.hpp"
+#include "app/elements/selection_picker.hpp"
 #include "app/widgets/instance_editor.hpp"
 #include "app/widgets/light_editor.hpp"
 #include "app/widgets/lightmap_editor.hpp"
 #include "app/widgets/material_editor.hpp"
 #include "app/widgets/meshes_editor.hpp"
 #include "app/widgets/render_editor.hpp"
+#include "app/widgets/selection_editor.hpp"
 #include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
 #include "scene/lightmap_controller.hpp"
@@ -57,7 +58,7 @@ public:
   void onUIRender() override;
 
   // Picked interaction
-  void onGeometryPicked(InstanceID id);
+  void onObjectPicked(const app::Selection& selection);
 
   // -------------------------------------------------------------------------
   // Accessors
@@ -69,13 +70,13 @@ public:
   //
 
   /**********************************************************/
-  void setGeometryPicker(std::shared_ptr<app::GeometryPickerElement> picker)
+  void setSelectionPicker(std::shared_ptr<app::SelectionPickerElement> picker)
   /**********************************************************/
   {
-    m_geometryPicker = std::move(picker);
-    if (m_geometryPicker && !m_sceneManager.gltfResources().instances.empty())
+    m_selectionPicker = std::move(picker);
+    if (m_selectionPicker && !m_sceneManager.gltfResources().instances.empty())
     {
-      m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
+      m_selectionPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
     }
   }
 
@@ -98,7 +99,7 @@ private:
   std::unique_ptr<vkb::VulkanRenderer> m_renderer = nullptr;
   scene::SceneManager m_sceneManager{};
 
-  std::shared_ptr<app::GeometryPickerElement> m_geometryPicker = nullptr;
+  std::shared_ptr<app::SelectionPickerElement> m_selectionPicker = nullptr;
 
   // Editor/Render state
   bool m_hasChanged = false;
@@ -111,6 +112,7 @@ private:
   app::MeshEditor m_meshEditor;
   app::TextureEditor m_textureEditor;
   app::LightmapEditor m_lightmapEditor;
+  app::SelectionEditor m_selectionEditor;
 
   std::string m_sceneFile{};
   std::filesystem::path m_currentSceneFile{};

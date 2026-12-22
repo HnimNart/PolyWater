@@ -7,13 +7,109 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "core/camera.hpp"
 #include "core/image.hpp"
+#include "light_gizmo.hpp"
 #include "property_editor.hpp"
 #include "renderer/interfaces/device_assets_interface.hpp"
 #include "shaders/shared/structs.h"
 
+namespace
+{
+
+constexpr float kMinDirectionLength = 1e-4f;
+constexpr const char* kLightTypeNames[] = {"Point", "Spot", "Directional",
+                                           "Area"};
+constexpr int kPunctualTypeCount = 3;  // Without area lights
+
+}  // namespace
+
 namespace app
 {
+
+/**********************************************************/
+bool lightFields(shaderio::PunctualLight& light, CachedField& direction)
+/**********************************************************/
+{
+  namespace PE = app;
+  bool changed = false;
+  int type = static_cast<int>(light.type);
+  if (PE::Combo("Type", &type, kLightTypeNames, kPunctualTypeCount))
+  {
+    light.type = static_cast<shaderio::LightType>(type);
+    changed = true;
+  }
+
+  if (light.type != shaderio::LightType::eDirectional)
+  {
+    changed |= PE::DragFloat3("Position", glm::value_ptr(light.position), 0.1f);
+  }
+
+  if (light.type != shaderio::LightType::ePoint)
+  {
+    if (direction.stored != glm::vec4(light.direction, 0.0f))
+    {
+      direction.stored = glm::vec4(light.direction, 0.0f);
+      direction.shown = light.direction;
+    }
+    // The numbers are kept as typed, only the light gets the unit vector
+    if (PE::SliderFloat3("Direction", glm::value_ptr(direction.shown), -1.0f,
+                         1.0f) &&
+        glm::length(direction.shown) > kMinDirectionLength)
+    {
+      light.direction = glm::normalize(direction.shown);
+      direction.stored = glm::vec4(light.direction, 0.0f);
+      changed = true;
+    }
+  }
+
+  changed |= PE::DragFloat("Intensity", &light.intensity, 1.0f, 0.0f, 10000.0f,
+                           "%.2f");
+  changed |= PE::ColorEdit3("Color", glm::value_ptr(light.color));
+  if (light.type == shaderio::LightType::eSpot)
+  {
+    changed |= PE::SliderAngle("Cone Angle", &light.coneAngle, 0.0f, 90.0f);
+  }
+  return changed;
+}
+
+/**********************************************************/
+void removeLight(shaderio::PunctualLights& lights, int index)
+/**********************************************************/
+{
+  const int lightCount = std::clamp(lights.numLights, 0, MAX_LIGHTS);
+  if (index < 0 || index >= lightCount)
+  {
+    return;
+  }
+  for (int i = index; i < lightCount - 1; ++i)
+  {
+    lights.lights[i] = lights.lights[i + 1];
+  }
+  lights.numLights = lightCount - 1;
+}
+
+/**********************************************************/
+void LightEditor::renderGizmos(const shaderio::SceneInfo& sceneInfo,
+                               const core::CameraManipulator& camera,
+                               ImVec2 viewportMin, ImVec2 viewportSize)
+/**********************************************************/
+{
+  // Matches the modifiers exactly, because Ctrl+Shift+L toggles the log
+  if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_L) &&
+      !ImGui::GetIO().WantTextInput)
+  {
+    m_showGizmos = !m_showGizmos;
+  }
+
+  if (!m_showGizmos)
+  {
+    return;
+  }
+  const glm::mat4 viewProj =
+      camera.getPerspectiveMatrix() * camera.getViewMatrix();
+  drawLights(sceneInfo, viewProj, viewportMin, viewportSize);
+}
 
 /**********************************************************/
 scene::LightChangedBitMask
@@ -182,7 +278,8 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
   if (ImGui::TreeNodeEx(punctualHeader, ImGuiTreeNodeFlags_DefaultOpen))
   {
-    ImGui::Checkbox("Show Light Gizmos", &m_showGizmos);
+    ImGui::Checkbox("Show Light Gizmos (Ctrl+L)###ShowLightGizmos",
+                    &m_showGizmos);
 
     if (lightCount < MAX_LIGHTS && ImGui::Button("+ Add Light"))
     {
@@ -207,8 +304,6 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       mask |= scene::LightChangedBitMask::All;
     }
 
-    static constexpr const char* kLightTypeNames[] = {"Point", "Spot",
-                                                      "Directional", "Area"};
     int removeIndex = -1;
 
     for (int i = 0; i < lightCount; ++i)
@@ -240,35 +335,10 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       {
         if (PE::begin("LightTable"))
         {
-          int typeInt = static_cast<int>(light.type);
-          if (PE::Combo("Type", &typeInt, "Point\0Spot\0Directional\0"))
-          {
-            light.type = (shaderio::LightType) typeInt;
-            mask |= scene::LightChangedBitMask::PunctualLightChanged;
-          }
-
-          if (light.type != shaderio::LightType::eDirectional)
-            if (PE::DragFloat3("Position", glm::value_ptr(light.position),
-                               0.1f))
-              mask |= scene::LightChangedBitMask::PunctualLightChanged;
-
-          if (light.type != shaderio::LightType::ePoint)
-            if (PE::SliderFloat3("Direction", glm::value_ptr(light.direction),
-                                 -1.0f, 1.0f))
-              mask |= scene::LightChangedBitMask::PunctualLightChanged;
-
-          if (PE::DragFloat("Intensity", &light.intensity, 1.0f, 0.0f, 10000.0f,
-                            "%.2f"))
+          if (lightFields(light, m_directions[i]))
           {
             mask |= scene::LightChangedBitMask::PunctualLightChanged;
           }
-          if (PE::ColorEdit3("Color", glm::value_ptr(light.color)))
-            mask |= scene::LightChangedBitMask::PunctualLightChanged;
-
-          if (light.type == shaderio::LightType::eSpot)
-            if (PE::SliderAngle("Cone Angle", &light.coneAngle, 0.0f, 90.0f))
-              mask |= scene::LightChangedBitMask::PunctualLightChanged;
-
           PE::end();
         }
 
@@ -279,11 +349,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     if (removeIndex >= 0)
     {
-      for (int i = removeIndex; i < lightCount - 1; ++i)
-      {
-        sceneInfo.light.punctual.lights[i] = sceneInfo.light.punctual.lights[i + 1];
-      }
-      sceneInfo.light.punctual.numLights = std::max(0, lightCount - 1);
+      removeLight(sceneInfo.light.punctual, removeIndex);
       mask |= scene::LightChangedBitMask::PunctualLightChanged;
     }
 

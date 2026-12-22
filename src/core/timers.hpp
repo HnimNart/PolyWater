@@ -115,7 +115,9 @@ private:
 #  define FUNC_SIG __func__
 #endif
 
-#if defined(NDEBUG) || defined(ENABLE_PROFILING)
+// Set by CMake for Debug and RelWithDebInfo. NDEBUG does not tell them apart
+// from Release, because RelWithDebInfo defines it too.
+#if defined(PROFILE_APP)
    // --- Helpers for __LINE__ expansion ---
 #  define TIMER_CONCAT_INNER(a, b) a##b
 #  define TIMER_CONCAT(a, b) TIMER_CONCAT_INNER(a, b)

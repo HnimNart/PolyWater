@@ -1,47 +1,4 @@
 {
-  "sceneInfo": {
-    "backgroundColor": [
-      0.08,
-      0.08,
-      0.08
-    ],
-    "useSky": true,
-    "camera": {
-      "eye": [
-      12.0, 2.5, -0.5
-      ],
-      "center": [
-          -8.0,
-          5.5,
-          -1.4
-      ],
-      "up": [
-        0.0,
-        1.0,
-        0.0
-      ],
-      "clip": [
-        0.1,
-        1000.0
-      ]
-    },
-    "lights": [
-      {
-        "type": "Point",
-        "position": [
-          0.0,
-          8.0,
-          0.0
-        ],
-        "color": [
-          1.0,
-          1.0,
-          1.0
-        ],
-        "intensity": 200.0
-      }
-    ]
-  },
   "assets": {
     "meshes": {
       "sponza": "models/sponza.gltf"
@@ -49,13 +6,6 @@
     "textures": {
       "sponza_texture_0": "textures/roof_tiles_01_baseColor.png",
       "sponza_texture_1": "textures/stones_01_tile_baseColor.png",
-      "sponza_texture_2": "textures/metal_door_baseColor.png",
-      "sponza_texture_3": "textures/brickwall_02_baseColor.png",
-      "sponza_texture_4": "textures/brickwall_01_baseColor.png",
-      "sponza_texture_5": "textures/window_frame_01_baseColor.png",
-      "sponza_texture_7": "textures/door_stoneframe_02_baseColor.png",
-      "sponza_texture_8": "textures/door_stoneframe_01_baseColor.png",
-      "sponza_texture_9": "textures/stones_2ndfloor_baseColor.png",
       "sponza_texture_10": "textures/ornament_lion_baseColor.png",
       "sponza_texture_11": "textures/arch_stone_wall_01_baseColor.png",
       "sponza_texture_12": "textures/stone_trims_01_baseColor.png",
@@ -65,2149 +15,3856 @@
       "sponza_texture_16": "textures/wood_door_01_baseColor.png",
       "sponza_texture_17": "textures/ceiling_plaster_02_baseColor.png",
       "sponza_texture_18": "textures/stone_trims_02_baseColor.png",
+      "sponza_texture_2": "textures/metal_door_baseColor.png",
       "sponza_texture_21": "textures/column_head_1stfloor_baseColor.png",
       "sponza_texture_22": "textures/dirt_decal_baseColor.png",
       "sponza_texture_23": "textures/column_1stfloor_baseColor.png",
       "sponza_texture_24": "textures/ceiling_plaster_02_baseColor.png",
       "sponza_texture_25": "textures/column_head_2ndfloor_03_baseColor.png",
       "sponza_texture_26": "textures/column_brickwall_01_baseColor.png",
-      "sponza_texture_27": "textures/column_head_2ndfloor_02_baseColor.png"
+      "sponza_texture_27": "textures/column_head_2ndfloor_02_baseColor.png",
+      "sponza_texture_3": "textures/brickwall_02_baseColor.png",
+      "sponza_texture_4": "textures/brickwall_01_baseColor.png",
+      "sponza_texture_5": "textures/window_frame_01_baseColor.png",
+      "sponza_texture_7": "textures/door_stoneframe_02_baseColor.png",
+      "sponza_texture_8": "textures/door_stoneframe_01_baseColor.png",
+      "sponza_texture_9": "textures/stones_2ndfloor_baseColor.png"
     }
   },
+  "instances": [
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_0",
+      "meshId": "roof_floor_03_01_roof_tiles_01_0",
+      "name": "roof_floor_03_01_roof_tiles_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_0",
+      "meshId": "roof_floor_03_01_roof_tiles_01_0_1",
+      "name": "roof_floor_03_01_roof_tiles_01_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_0",
+      "meshId": "roof_floor_03_01_roof_tiles_01_0_2",
+      "name": "roof_floor_03_01_roof_tiles_01_0_2",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_0",
+      "meshId": "roof_floor_03_01_roof_tiles_01_0_3",
+      "name": "roof_floor_03_01_roof_tiles_01_0_3",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_0",
+      "meshId": "roof_floor_03_01_roof_tiles_01_0_4",
+      "name": "roof_floor_03_01_roof_tiles_01_0_4",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "roof_floor_03_01_stones_01_tile_0",
+      "name": "roof_floor_03_01_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "roof_floor_03_01_metal_door_0",
+      "name": "roof_floor_03_01_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "roof_floor_03_01_brickwall_02_0",
+      "name": "roof_floor_03_01_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "roof_floor_03_01_brickwall_01_0",
+      "name": "roof_floor_03_01_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_5",
+      "meshId": "roof_floor_03_01_window_frame_01_0",
+      "name": "roof_floor_03_01_window_frame_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "roof_floor_03_01_glass_0",
+      "name": "roof_floor_03_01_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_7",
+      "meshId": "ornament_doors_09_door_stoneframe_02_0",
+      "name": "ornament_doors_09_door_stoneframe_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_doors_09_metal_door_0",
+      "name": "ornament_doors_09_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_doors_09_metal_door_0_1",
+      "name": "ornament_doors_09_metal_door_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_doors_09_metal_door_0_2",
+      "name": "ornament_doors_09_metal_door_0_2",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_5",
+      "meshId": "ornament_doors_09_window_frame_01_0",
+      "name": "ornament_doors_09_window_frame_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "ornament_doors_09_glass_0",
+      "name": "ornament_doors_09_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_8",
+      "meshId": "ornament_doors_09_door_stoneframe_01_0",
+      "name": "ornament_doors_09_door_stoneframe_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "ornament_doors_09_stones_01_tile_0",
+      "name": "ornament_doors_09_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_9",
+      "meshId": "ornament_doors_09_stones_2ndfloor_0",
+      "name": "ornament_doors_09_stones_2ndfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_10",
+      "meshId": "lionhead_ornament_lion_0",
+      "name": "lionhead_ornament_lion_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "walls_floor_03_stones_01_tile_0",
+      "name": "walls_floor_03_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_8",
+      "meshId": "walls_floor_03_door_stoneframe_01_0",
+      "name": "walls_floor_03_door_stoneframe_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "walls_floor_03_arch_stone_wall_01_0",
+      "name": "walls_floor_03_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "walls_floor_03_brickwall_01_0",
+      "name": "walls_floor_03_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "walls_floor_03_stone_trims_01_0",
+      "name": "walls_floor_03_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "walls_floor_03_brickwall_02_0",
+      "name": "walls_floor_03_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "ornament_roof_stone_trims_01_0",
+      "name": "ornament_roof_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_roof_metal_door_0",
+      "name": "ornament_roof_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_13",
+      "meshId": "sponza_ornament_ornament_01_0",
+      "name": "sponza_ornament_ornament_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_8",
+      "meshId": "ornament_windows_door_stoneframe_01_0",
+      "name": "ornament_windows_door_stoneframe_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_windows_metal_door_0",
+      "name": "ornament_windows_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "ornament_windows_glass_0",
+      "name": "ornament_windows_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "ornament_windows_stone_trims_01_0",
+      "name": "ornament_windows_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "ornament_stones_2ndfloor_stone_trims_01_0",
+      "name": "ornament_stones_2ndfloor_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_9",
+      "meshId": "stone_walls_2ndfloor_stones_2ndfloor_0",
+      "name": "stone_walls_2ndfloor_stones_2ndfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "stone_walls_2ndfloor_brickwall_01_0",
+      "name": "stone_walls_2ndfloor_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_14",
+      "meshId": "stone_walls_2ndfloor_floor_01_0",
+      "name": "stone_walls_2ndfloor_floor_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "stone_walls_2ndfloor_brickwall_02_0",
+      "name": "stone_walls_2ndfloor_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "arch_wall_2ndfloor_stone_trims_01_0",
+      "name": "arch_wall_2ndfloor_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "arch_wall_2ndfloor_brickwall_01_0",
+      "name": "arch_wall_2ndfloor_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "arch_wall_2ndfloor_metal_door_0",
+      "name": "arch_wall_2ndfloor_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_15",
+      "meshId": "wooden_parts_wood_01_0",
+      "name": "wooden_parts_wood_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "wooden_parts_metal_door_0",
+      "name": "wooden_parts_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_16",
+      "meshId": "wooden_parts_wood_door_01_0",
+      "name": "wooden_parts_wood_door_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "wooden_parts_glass_0",
+      "name": "wooden_parts_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_16",
+      "meshId": "wood_door_wood_door_01_0",
+      "name": "wood_door_wood_door_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_15",
+      "meshId": "wood_door_wood_01_0",
+      "name": "wood_door_wood_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "walls_1stfloor_01_brickwall_01_0",
+      "name": "walls_1stfloor_01_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_17",
+      "meshId": "walls_1stfloor_01_ceiling_plaster_02_0",
+      "name": "walls_1stfloor_01_ceiling_plaster_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "walls_1stfloor_01_stones_01_tile_0",
+      "name": "walls_1stfloor_01_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_5",
+      "meshId": "walls_1stfloor_01_window_frame_01_0",
+      "name": "walls_1stfloor_01_window_frame_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "walls_1stfloor_01_metal_door_0",
+      "name": "walls_1stfloor_01_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "walls_1stfloor_01_glass_0",
+      "name": "walls_1stfloor_01_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "walls_1stfloor_01_stone_trims_01_0",
+      "name": "walls_1stfloor_01_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_14",
+      "meshId": "walls_1stfloor_01_floor_01_0",
+      "name": "walls_1stfloor_01_floor_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "walls_1stfloor_01_arch_stone_wall_01_0",
+      "name": "walls_1stfloor_01_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_18",
+      "meshId": "walls_1stfloor_01_stone_trims_02_0",
+      "name": "walls_1stfloor_01_stone_trims_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_7",
+      "meshId": "walls_1stfloor_01_door_stoneframe_02_0",
+      "name": "walls_1stfloor_01_door_stoneframe_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "walls_1stfloor_01_brickwall_02_0",
+      "name": "walls_1stfloor_01_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_9",
+      "meshId": "walls_1stfloor_01_stones_2ndfloor_0",
+      "name": "walls_1stfloor_01_stones_2ndfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "ornament_stones_01_stone_trims_01_0",
+      "name": "ornament_stones_01_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "exterior_brickwall_01_0",
+      "name": "exterior_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "exterior_stones_01_tile_0",
+      "name": "exterior_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "exterior_arch_stone_wall_01_0",
+      "name": "exterior_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "arch_stones_01_stone_trims_01_0",
+      "name": "arch_stones_01_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "arch_stones_01_stone_trims_01_0_1",
+      "name": "arch_stones_01_stone_trims_01_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "arch_stones_01_arch_stone_wall_01_0",
+      "name": "arch_stones_01_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "arch_stones_01_brickwall_02_0",
+      "name": "arch_stones_01_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "arch_stones_01_metal_door_0",
+      "name": "arch_stones_01_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "lamps_2ndflloor_01_metal_door_0",
+      "name": "lamps_2ndflloor_01_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "lamps_2ndflloor_01_metal_door_0_1",
+      "name": "lamps_2ndflloor_01_metal_door_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_19",
+      "meshId": "lamps_2ndflloor_01_light_bulb_0",
+      "name": "lamps_2ndflloor_01_light_bulb_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_20",
+      "meshId": "lamps_2ndflloor_01_lamp_glass_01_0",
+      "name": "lamps_2ndflloor_01_lamp_glass_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_21",
+      "meshId": "lamps_2ndflloor_01_column_head_1stfloor_0",
+      "name": "lamps_2ndflloor_01_column_head_1stfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "ornament_door_2ndfloor_15_stones_01_tile_0",
+      "name": "ornament_door_2ndfloor_15_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "ornament_door_2ndfloor_15_brickwall_02_0",
+      "name": "ornament_door_2ndfloor_15_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_8",
+      "meshId": "ornament_door_2ndfloor_15_door_stoneframe_01_0",
+      "name": "ornament_door_2ndfloor_15_door_stoneframe_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "ornament_door_2ndfloor_15_arch_stone_wall_01_0",
+      "name": "ornament_door_2ndfloor_15_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_door_2ndfloor_15_metal_door_0",
+      "name": "ornament_door_2ndfloor_15_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_door_2ndfloor_15_metal_door_0_1",
+      "name": "ornament_door_2ndfloor_15_metal_door_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_door_2ndfloor_15_metal_door_0_2",
+      "name": "ornament_door_2ndfloor_15_metal_door_0_2",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ornament_door_2ndfloor_15_metal_door_0_3",
+      "name": "ornament_door_2ndfloor_15_metal_door_0_3",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_7",
+      "meshId": "ornament_door_2ndfloor_15_door_stoneframe_02_0",
+      "name": "ornament_door_2ndfloor_15_door_stoneframe_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_5",
+      "meshId": "ornament_door_2ndfloor_15_window_frame_01_0",
+      "name": "ornament_door_2ndfloor_15_window_frame_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "ornament_door_2ndfloor_15_glass_0",
+      "name": "ornament_door_2ndfloor_15_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_22",
+      "meshId": "decals_1st_floor1_dirt_decal_0",
+      "name": "decals_1st_floor1_dirt_decal_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_23",
+      "meshId": "Materials_column_1stfloor_0",
+      "name": "Materials_column_1stfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_10",
+      "meshId": "Materials_ornament_lion_0",
+      "name": "Materials_ornament_lion_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_22",
+      "meshId": "Materials_dirt_decal_0",
+      "name": "Materials_dirt_decal_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_24",
+      "meshId": "Materials_ceiling_plaster_01_0",
+      "name": "Materials_ceiling_plaster_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "Materials_arch_stone_wall_01_0",
+      "name": "Materials_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_25",
+      "meshId": "Materials_column_head_2ndfloor_03_0",
+      "name": "Materials_column_head_2ndfloor_03_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_13",
+      "meshId": "Materials_ornament_01_0",
+      "name": "Materials_ornament_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_0",
+      "meshId": "Materials_roof_tiles_01_0",
+      "name": "Materials_roof_tiles_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_18",
+      "meshId": "Materials_stone_trims_02_0",
+      "name": "Materials_stone_trims_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_26",
+      "meshId": "Materials_column_brickwall_01_0",
+      "name": "Materials_column_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_27",
+      "meshId": "Materials_column_head_2ndfloor_02_0",
+      "name": "Materials_column_head_2ndfloor_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_3",
+      "meshId": "Materials_brickwall_02_0",
+      "name": "Materials_brickwall_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_4",
+      "meshId": "Materials_brickwall_01_0",
+      "name": "Materials_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_20",
+      "meshId": "Materials_lamp_glass_01_0",
+      "name": "Materials_lamp_glass_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_6",
+      "meshId": "Materials_glass_0",
+      "name": "Materials_glass_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "Materials_metal_door_0",
+      "name": "Materials_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_7",
+      "meshId": "Materials_door_stoneframe_02_0",
+      "name": "Materials_door_stoneframe_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_8",
+      "meshId": "Materials_door_stoneframe_01_0",
+      "name": "Materials_door_stoneframe_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_9",
+      "meshId": "Materials_stones_2ndfloor_0",
+      "name": "Materials_stones_2ndfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_14",
+      "meshId": "Materials_floor_01_0",
+      "name": "Materials_floor_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "Materials_stones_01_tile_0",
+      "name": "Materials_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "Materials_stone_trims_01_0",
+      "name": "Materials_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_5",
+      "meshId": "Materials_window_frame_01_0",
+      "name": "Materials_window_frame_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_21",
+      "meshId": "Materials_column_head_1stfloor_0",
+      "name": "Materials_column_head_1stfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_19",
+      "meshId": "Materials_light_bulb_0",
+      "name": "Materials_light_bulb_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_17",
+      "meshId": "Materials_ceiling_plaster_02_0",
+      "name": "Materials_ceiling_plaster_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_16",
+      "meshId": "Materials_wood_door_01_0",
+      "name": "Materials_wood_door_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_15",
+      "meshId": "Materials_wood_01_0",
+      "name": "Materials_wood_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "column_2ndfloor_19_stones_01_tile_0",
+      "name": "column_2ndfloor_19_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_27",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_27",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_1",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_27",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_2",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_2",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_27",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_3",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_3",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_27",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_4",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_4",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_26",
+      "meshId": "column_2ndfloor_19_column_brickwall_01_0",
+      "name": "column_2ndfloor_19_column_brickwall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_25",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_25",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0_1",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_1",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_25",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0_2",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_2",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_25",
+      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0_3",
+      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_3",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "column_2ndfloor_19_stone_trims_01_0",
+      "name": "column_2ndfloor_19_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_23",
+      "meshId": "column_2ndfloor_19_column_1stfloor_0",
+      "name": "column_2ndfloor_19_column_1stfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_21",
+      "meshId": "column_2ndfloor_19_column_head_1stfloor_0",
+      "name": "column_2ndfloor_19_column_head_1stfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_9",
+      "meshId": "ceiling_2ndfloor_stones_2ndfloor_0",
+      "name": "ceiling_2ndfloor_stones_2ndfloor_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_2",
+      "meshId": "ceiling_2ndfloor_metal_door_0",
+      "name": "ceiling_2ndfloor_metal_door_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_11",
+      "meshId": "ceiling_2ndfloor_arch_stone_wall_01_0",
+      "name": "ceiling_2ndfloor_arch_stone_wall_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_1",
+      "meshId": "ceiling_2ndfloor_stones_01_tile_0",
+      "name": "ceiling_2ndfloor_stones_01_tile_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_24",
+      "meshId": "ceiling_2ndfloor_ceiling_plaster_01_0",
+      "name": "ceiling_2ndfloor_ceiling_plaster_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_17",
+      "meshId": "ceiling_2ndfloor_ceiling_plaster_02_0",
+      "name": "ceiling_2ndfloor_ceiling_plaster_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_18",
+      "meshId": "ceiling_2ndfloor_stone_trims_02_0",
+      "name": "ceiling_2ndfloor_stone_trims_02_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_12",
+      "meshId": "ceiling_2ndfloor_stone_trims_01_0",
+      "name": "ceiling_2ndfloor_stone_trims_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "hitGroup": "Diffuse",
+      "materialId": "sponza_material_5",
+      "meshId": "ceiling_2ndfloor_window_frame_01_0",
+      "name": "ceiling_2ndfloor_window_frame_01_0",
+      "transform": {
+        "rotate": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "scale": [
+          0.009999999776482582,
+          0.009999999776482582,
+          0.009999999776482582
+        ],
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
   "materials": [
     {
-      "id": "sponza_material_0",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_0",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_0"
     },
     {
-      "id": "sponza_material_1",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_1",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_1"
     },
     {
-      "id": "sponza_material_2",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_2",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_2"
     },
     {
-      "id": "sponza_material_3",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_3",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_3"
     },
     {
-      "id": "sponza_material_4",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_4",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_4"
     },
     {
-      "id": "sponza_material_5",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_5",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_5"
     },
     {
-      "id": "sponza_material_6",
       "baseColor": [
         0.0,
         0.0,
         0.0,
         0.25
       ],
-      "metallic": 0.0,
-      "roughness": 0.056759030122758514
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_6",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "metallic": 9.999999747378752e-05,
+      "roughness": 0.056759029626846313
     },
     {
-      "id": "sponza_material_7",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_7",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_7"
     },
     {
-      "id": "sponza_material_8",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_8",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_8"
     },
     {
-      "id": "sponza_material_9",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_9",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_9"
     },
     {
-      "id": "sponza_material_10",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_10",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_10"
     },
     {
-      "id": "sponza_material_11",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_11",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_11"
     },
     {
-      "id": "sponza_material_12",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_12",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_12"
     },
     {
-      "id": "sponza_material_13",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_13",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_13"
     },
     {
-      "id": "sponza_material_14",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_14",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_14"
     },
     {
-      "id": "sponza_material_15",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_15",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_15"
     },
     {
-      "id": "sponza_material_16",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_16",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_16"
     },
     {
-      "id": "sponza_material_17",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_17",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_17"
     },
     {
-      "id": "sponza_material_18",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_18",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_18"
     },
     {
-      "id": "sponza_material_19",
       "baseColor": [
         0.5,
         0.5,
         0.5,
         1.0
       ],
-      "metallic": 0.0,
-      "roughness": 0.7885257473
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_19",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "metallic": 9.999999747378752e-05,
+      "roughness": 0.7885257601737976
     },
     {
-      "id": "sponza_material_20",
       "baseColor": [
-        0.4530459196144188,
-        0.20098007611400331,
+        0.45304593443870544,
+        0.200980082154274,
         0.0,
         1.0
       ],
-      "metallic": 0.0,
-      "roughness": 0.7885257473,
       "emission": [
-        0.13836119538577374,
-        0.05113095909802284,
+        0.13836120069026947,
+        0.051130957901477814,
         0.0
-      ]
+      ],
+      "id": "sponza_material_20",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "metallic": 9.999999747378752e-05,
+      "roughness": 0.7885257601737976
     },
     {
-      "id": "sponza_material_21",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_21",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_21"
     },
     {
-      "id": "sponza_material_22",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
       ],
-      "metallic": 0.0,
-      "roughness": 0.7885257473,
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_22",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
+      ],
+      "metallic": 9.999999747378752e-05,
+      "roughness": 0.7885257601737976,
       "textureId": "sponza_texture_22"
     },
     {
-      "id": "sponza_material_23",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_23",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_23"
     },
     {
-      "id": "sponza_material_24",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
       ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_24",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
+      ],
       "metallic": 1.0,
       "roughness": 1.0,
-      "textureId": "sponza_texture_24"
+      "textureId": "sponza_texture_17"
     },
     {
-      "id": "sponza_material_25",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_25",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_25"
     },
     {
-      "id": "sponza_material_26",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
+      ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_26",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
       ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_26"
     },
     {
-      "id": "sponza_material_27",
       "baseColor": [
         1.0,
         1.0,
         1.0,
         1.0
       ],
+      "emission": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "id": "sponza_material_27",
+      "ior": [
+        1.5,
+        1.5,
+        1.5
+      ],
       "metallic": 1.0,
       "roughness": 1.0,
       "textureId": "sponza_texture_27"
     }
   ],
-  "instances": [
-    {
-      "name": "roof_floor_03_01_roof_tiles_01_0",
-      "meshId": "roof_floor_03_01_roof_tiles_01_0",
-      "materialId": "sponza_material_0",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_roof_tiles_01_0_1",
-      "meshId": "roof_floor_03_01_roof_tiles_01_0_1",
-      "materialId": "sponza_material_0",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_roof_tiles_01_0_2",
-      "meshId": "roof_floor_03_01_roof_tiles_01_0_2",
-      "materialId": "sponza_material_0",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_roof_tiles_01_0_3",
-      "meshId": "roof_floor_03_01_roof_tiles_01_0_3",
-      "materialId": "sponza_material_0",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_roof_tiles_01_0_4",
-      "meshId": "roof_floor_03_01_roof_tiles_01_0_4",
-      "materialId": "sponza_material_0",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_stones_01_tile_0",
-      "meshId": "roof_floor_03_01_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_metal_door_0",
-      "meshId": "roof_floor_03_01_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_brickwall_02_0",
-      "meshId": "roof_floor_03_01_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_brickwall_01_0",
-      "meshId": "roof_floor_03_01_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_window_frame_01_0",
-      "meshId": "roof_floor_03_01_window_frame_01_0",
-      "materialId": "sponza_material_5",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "roof_floor_03_01_glass_0",
-      "meshId": "roof_floor_03_01_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_door_stoneframe_02_0",
-      "meshId": "ornament_doors_09_door_stoneframe_02_0",
-      "materialId": "sponza_material_7",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_metal_door_0",
-      "meshId": "ornament_doors_09_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_metal_door_0_1",
-      "meshId": "ornament_doors_09_metal_door_0_1",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_metal_door_0_2",
-      "meshId": "ornament_doors_09_metal_door_0_2",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_window_frame_01_0",
-      "meshId": "ornament_doors_09_window_frame_01_0",
-      "materialId": "sponza_material_5",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_glass_0",
-      "meshId": "ornament_doors_09_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_door_stoneframe_01_0",
-      "meshId": "ornament_doors_09_door_stoneframe_01_0",
-      "materialId": "sponza_material_8",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_stones_01_tile_0",
-      "meshId": "ornament_doors_09_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_doors_09_stones_2ndfloor_0",
-      "meshId": "ornament_doors_09_stones_2ndfloor_0",
-      "materialId": "sponza_material_9",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "lionhead_ornament_lion_0",
-      "meshId": "lionhead_ornament_lion_0",
-      "materialId": "sponza_material_10",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_floor_03_stones_01_tile_0",
-      "meshId": "walls_floor_03_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_floor_03_door_stoneframe_01_0",
-      "meshId": "walls_floor_03_door_stoneframe_01_0",
-      "materialId": "sponza_material_8",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_floor_03_arch_stone_wall_01_0",
-      "meshId": "walls_floor_03_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_floor_03_brickwall_01_0",
-      "meshId": "walls_floor_03_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_floor_03_stone_trims_01_0",
-      "meshId": "walls_floor_03_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_floor_03_brickwall_02_0",
-      "meshId": "walls_floor_03_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_roof_stone_trims_01_0",
-      "meshId": "ornament_roof_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_roof_metal_door_0",
-      "meshId": "ornament_roof_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "sponza_ornament_ornament_01_0",
-      "meshId": "sponza_ornament_ornament_01_0",
-      "materialId": "sponza_material_13",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_windows_door_stoneframe_01_0",
-      "meshId": "ornament_windows_door_stoneframe_01_0",
-      "materialId": "sponza_material_8",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_windows_metal_door_0",
-      "meshId": "ornament_windows_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_windows_glass_0",
-      "meshId": "ornament_windows_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_windows_stone_trims_01_0",
-      "meshId": "ornament_windows_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_stones_2ndfloor_stone_trims_01_0",
-      "meshId": "ornament_stones_2ndfloor_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "stone_walls_2ndfloor_stones_2ndfloor_0",
-      "meshId": "stone_walls_2ndfloor_stones_2ndfloor_0",
-      "materialId": "sponza_material_9",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "stone_walls_2ndfloor_brickwall_01_0",
-      "meshId": "stone_walls_2ndfloor_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "stone_walls_2ndfloor_floor_01_0",
-      "meshId": "stone_walls_2ndfloor_floor_01_0",
-      "materialId": "sponza_material_14",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "stone_walls_2ndfloor_brickwall_02_0",
-      "meshId": "stone_walls_2ndfloor_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_wall_2ndfloor_stone_trims_01_0",
-      "meshId": "arch_wall_2ndfloor_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_wall_2ndfloor_brickwall_01_0",
-      "meshId": "arch_wall_2ndfloor_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_wall_2ndfloor_metal_door_0",
-      "meshId": "arch_wall_2ndfloor_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "wooden_parts_wood_01_0",
-      "meshId": "wooden_parts_wood_01_0",
-      "materialId": "sponza_material_15",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "wooden_parts_metal_door_0",
-      "meshId": "wooden_parts_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "wooden_parts_wood_door_01_0",
-      "meshId": "wooden_parts_wood_door_01_0",
-      "materialId": "sponza_material_16",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "wooden_parts_glass_0",
-      "meshId": "wooden_parts_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "wood_door_wood_door_01_0",
-      "meshId": "wood_door_wood_door_01_0",
-      "materialId": "sponza_material_16",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "wood_door_wood_01_0",
-      "meshId": "wood_door_wood_01_0",
-      "materialId": "sponza_material_15",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_brickwall_01_0",
-      "meshId": "walls_1stfloor_01_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_ceiling_plaster_02_0",
-      "meshId": "walls_1stfloor_01_ceiling_plaster_02_0",
-      "materialId": "sponza_material_17",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_stones_01_tile_0",
-      "meshId": "walls_1stfloor_01_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_window_frame_01_0",
-      "meshId": "walls_1stfloor_01_window_frame_01_0",
-      "materialId": "sponza_material_5",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_metal_door_0",
-      "meshId": "walls_1stfloor_01_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_glass_0",
-      "meshId": "walls_1stfloor_01_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_stone_trims_01_0",
-      "meshId": "walls_1stfloor_01_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_floor_01_0",
-      "meshId": "walls_1stfloor_01_floor_01_0",
-      "materialId": "sponza_material_14",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_arch_stone_wall_01_0",
-      "meshId": "walls_1stfloor_01_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_stone_trims_02_0",
-      "meshId": "walls_1stfloor_01_stone_trims_02_0",
-      "materialId": "sponza_material_18",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_door_stoneframe_02_0",
-      "meshId": "walls_1stfloor_01_door_stoneframe_02_0",
-      "materialId": "sponza_material_7",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_brickwall_02_0",
-      "meshId": "walls_1stfloor_01_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "walls_1stfloor_01_stones_2ndfloor_0",
-      "meshId": "walls_1stfloor_01_stones_2ndfloor_0",
-      "materialId": "sponza_material_9",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_stones_01_stone_trims_01_0",
-      "meshId": "ornament_stones_01_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "exterior_brickwall_01_0",
-      "meshId": "exterior_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "exterior_stones_01_tile_0",
-      "meshId": "exterior_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "exterior_arch_stone_wall_01_0",
-      "meshId": "exterior_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_stones_01_stone_trims_01_0",
-      "meshId": "arch_stones_01_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_stones_01_stone_trims_01_0_1",
-      "meshId": "arch_stones_01_stone_trims_01_0_1",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_stones_01_arch_stone_wall_01_0",
-      "meshId": "arch_stones_01_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_stones_01_brickwall_02_0",
-      "meshId": "arch_stones_01_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "arch_stones_01_metal_door_0",
-      "meshId": "arch_stones_01_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "lamps_2ndflloor_01_metal_door_0",
-      "meshId": "lamps_2ndflloor_01_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "lamps_2ndflloor_01_metal_door_0_1",
-      "meshId": "lamps_2ndflloor_01_metal_door_0_1",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "lamps_2ndflloor_01_light_bulb_0",
-      "meshId": "lamps_2ndflloor_01_light_bulb_0",
-      "materialId": "sponza_material_19",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "lamps_2ndflloor_01_lamp_glass_01_0",
-      "meshId": "lamps_2ndflloor_01_lamp_glass_01_0",
-      "materialId": "sponza_material_20",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "lamps_2ndflloor_01_column_head_1stfloor_0",
-      "meshId": "lamps_2ndflloor_01_column_head_1stfloor_0",
-      "materialId": "sponza_material_21",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_stones_01_tile_0",
-      "meshId": "ornament_door_2ndfloor_15_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_brickwall_02_0",
-      "meshId": "ornament_door_2ndfloor_15_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_door_stoneframe_01_0",
-      "meshId": "ornament_door_2ndfloor_15_door_stoneframe_01_0",
-      "materialId": "sponza_material_8",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_arch_stone_wall_01_0",
-      "meshId": "ornament_door_2ndfloor_15_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_metal_door_0",
-      "meshId": "ornament_door_2ndfloor_15_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_metal_door_0_1",
-      "meshId": "ornament_door_2ndfloor_15_metal_door_0_1",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_metal_door_0_2",
-      "meshId": "ornament_door_2ndfloor_15_metal_door_0_2",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_metal_door_0_3",
-      "meshId": "ornament_door_2ndfloor_15_metal_door_0_3",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_door_stoneframe_02_0",
-      "meshId": "ornament_door_2ndfloor_15_door_stoneframe_02_0",
-      "materialId": "sponza_material_7",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_window_frame_01_0",
-      "meshId": "ornament_door_2ndfloor_15_window_frame_01_0",
-      "materialId": "sponza_material_5",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ornament_door_2ndfloor_15_glass_0",
-      "meshId": "ornament_door_2ndfloor_15_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "decals_1st_floor1_dirt_decal_0",
-      "meshId": "decals_1st_floor1_dirt_decal_0",
-      "materialId": "sponza_material_22",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_column_1stfloor_0",
-      "meshId": "Materials_column_1stfloor_0",
-      "materialId": "sponza_material_23",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_ornament_lion_0",
-      "meshId": "Materials_ornament_lion_0",
-      "materialId": "sponza_material_10",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_dirt_decal_0",
-      "meshId": "Materials_dirt_decal_0",
-      "materialId": "sponza_material_22",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_ceiling_plaster_01_0",
-      "meshId": "Materials_ceiling_plaster_01_0",
-      "materialId": "sponza_material_24",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_arch_stone_wall_01_0",
-      "meshId": "Materials_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_column_head_2ndfloor_03_0",
-      "meshId": "Materials_column_head_2ndfloor_03_0",
-      "materialId": "sponza_material_25",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_ornament_01_0",
-      "meshId": "Materials_ornament_01_0",
-      "materialId": "sponza_material_13",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_roof_tiles_01_0",
-      "meshId": "Materials_roof_tiles_01_0",
-      "materialId": "sponza_material_0",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_stone_trims_02_0",
-      "meshId": "Materials_stone_trims_02_0",
-      "materialId": "sponza_material_18",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_column_brickwall_01_0",
-      "meshId": "Materials_column_brickwall_01_0",
-      "materialId": "sponza_material_26",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_column_head_2ndfloor_02_0",
-      "meshId": "Materials_column_head_2ndfloor_02_0",
-      "materialId": "sponza_material_27",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_brickwall_02_0",
-      "meshId": "Materials_brickwall_02_0",
-      "materialId": "sponza_material_3",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_brickwall_01_0",
-      "meshId": "Materials_brickwall_01_0",
-      "materialId": "sponza_material_4",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_lamp_glass_01_0",
-      "meshId": "Materials_lamp_glass_01_0",
-      "materialId": "sponza_material_20",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_glass_0",
-      "meshId": "Materials_glass_0",
-      "materialId": "sponza_material_6",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_metal_door_0",
-      "meshId": "Materials_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_door_stoneframe_02_0",
-      "meshId": "Materials_door_stoneframe_02_0",
-      "materialId": "sponza_material_7",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_door_stoneframe_01_0",
-      "meshId": "Materials_door_stoneframe_01_0",
-      "materialId": "sponza_material_8",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_stones_2ndfloor_0",
-      "meshId": "Materials_stones_2ndfloor_0",
-      "materialId": "sponza_material_9",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_floor_01_0",
-      "meshId": "Materials_floor_01_0",
-      "materialId": "sponza_material_14",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_stones_01_tile_0",
-      "meshId": "Materials_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_stone_trims_01_0",
-      "meshId": "Materials_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_window_frame_01_0",
-      "meshId": "Materials_window_frame_01_0",
-      "materialId": "sponza_material_5",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_column_head_1stfloor_0",
-      "meshId": "Materials_column_head_1stfloor_0",
-      "materialId": "sponza_material_21",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_light_bulb_0",
-      "meshId": "Materials_light_bulb_0",
-      "materialId": "sponza_material_19",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_ceiling_plaster_02_0",
-      "meshId": "Materials_ceiling_plaster_02_0",
-      "materialId": "sponza_material_17",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_wood_door_01_0",
-      "meshId": "Materials_wood_door_01_0",
-      "materialId": "sponza_material_16",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "Materials_wood_01_0",
-      "meshId": "Materials_wood_01_0",
-      "materialId": "sponza_material_15",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_stones_01_tile_0",
-      "meshId": "column_2ndfloor_19_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0",
-      "materialId": "sponza_material_27",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_1",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_1",
-      "materialId": "sponza_material_27",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_2",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_2",
-      "materialId": "sponza_material_27",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_3",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_3",
-      "materialId": "sponza_material_27",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_02_0_4",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_02_0_4",
-      "materialId": "sponza_material_27",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_brickwall_01_0",
-      "meshId": "column_2ndfloor_19_column_brickwall_01_0",
-      "materialId": "sponza_material_26",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0",
-      "materialId": "sponza_material_25",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_1",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0_1",
-      "materialId": "sponza_material_25",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_2",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0_2",
-      "materialId": "sponza_material_25",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_2ndfloor_03_0_3",
-      "meshId": "column_2ndfloor_19_column_head_2ndfloor_03_0_3",
-      "materialId": "sponza_material_25",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_stone_trims_01_0",
-      "meshId": "column_2ndfloor_19_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_1stfloor_0",
-      "meshId": "column_2ndfloor_19_column_1stfloor_0",
-      "materialId": "sponza_material_23",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "column_2ndfloor_19_column_head_1stfloor_0",
-      "meshId": "column_2ndfloor_19_column_head_1stfloor_0",
-      "materialId": "sponza_material_21",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_stones_2ndfloor_0",
-      "meshId": "ceiling_2ndfloor_stones_2ndfloor_0",
-      "materialId": "sponza_material_9",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_metal_door_0",
-      "meshId": "ceiling_2ndfloor_metal_door_0",
-      "materialId": "sponza_material_2",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_arch_stone_wall_01_0",
-      "meshId": "ceiling_2ndfloor_arch_stone_wall_01_0",
-      "materialId": "sponza_material_11",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_stones_01_tile_0",
-      "meshId": "ceiling_2ndfloor_stones_01_tile_0",
-      "materialId": "sponza_material_1",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_ceiling_plaster_01_0",
-      "meshId": "ceiling_2ndfloor_ceiling_plaster_01_0",
-      "materialId": "sponza_material_24",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_ceiling_plaster_02_0",
-      "meshId": "ceiling_2ndfloor_ceiling_plaster_02_0",
-      "materialId": "sponza_material_17",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_stone_trims_02_0",
-      "meshId": "ceiling_2ndfloor_stone_trims_02_0",
-      "materialId": "sponza_material_18",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_stone_trims_01_0",
-      "meshId": "ceiling_2ndfloor_stone_trims_01_0",
-      "materialId": "sponza_material_12",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    },
-    {
-      "name": "ceiling_2ndfloor_window_frame_01_0",
-      "meshId": "ceiling_2ndfloor_window_frame_01_0",
-      "materialId": "sponza_material_5",
-      "transform": {
-        "scale": [
-          0.01,
-          0.01,
-          0.01
-        ]
-      },
-      "hitGroup": "Diffuse"
-    }
-  ]
+  "sceneInfo": {
+    "backgroundColor": [
+      0.07999999821186066,
+      0.07999999821186066,
+      0.07999999821186066
+    ],
+    "camera": {
+      "center": [
+        19.017969131469727,
+        -4.686258316040039,
+        6.372239112854004
+      ],
+      "clip": [
+        0.10000000149011612,
+        1000.0
+      ],
+      "eye": [
+        -2.4464409351348877,
+        3.1640985012054443,
+        0.12053769826889038
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ]
+    },
+    "lights": [
+      {
+        "color": [
+          1.0,
+          0.9998999834060669,
+          0.9998999834060669
+        ],
+        "intensity": 200.0,
+        "position": [
+          0.0,
+          8.0,
+          0.0
+        ],
+        "type": "Point"
+      }
+    ],
+    "useSky": true
+  }
 }

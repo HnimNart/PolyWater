@@ -90,6 +90,14 @@ public:
   {
     return m_contentRevision;
   }
+  // Changes with the meshes or their data. Unlike contentRevision(), it also
+  // changes for generated lightmap meshes, which do not make a bake outdated.
+  /**********************************************************/
+  [[nodiscard]] uint64_t meshRevision() const noexcept
+  /**********************************************************/
+  {
+    return m_meshRevision;
+  }
 
   // --- Data Accessors (Mutable) ---
   /**********************************************************/
@@ -242,6 +250,7 @@ private:
   bool m_rebuild = false;
   bool m_accelerationUpdate = false;
   uint64_t m_contentRevision = 0;
+  uint64_t m_meshRevision = 0;
 
   // Queues
   std::vector<OptimizedPayload> m_pendingOptimizedMesh;

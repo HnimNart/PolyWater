@@ -503,6 +503,8 @@ const std::string& CameraManipulator::getHelp()
 /**********************************************************/
 {
   static std::string helpText = "LMB: rotate around the target\n"
+                                "LMB click: Select object or light\n"
+                                "Esc: Deselect\n"
                                 "RMB: Dolly in/out\n"
                                 "MMB: Pan along view plane\n"
                                 "LMB + Shift: Dolly in/out\n"

@@ -16,6 +16,26 @@ glm::mat4 core::composeTransform(const glm::vec3& translation,
 }
 
 /**********************************************************/
+glm::vec3 core::pivotToWorld(const glm::vec3& translation,
+                             const glm::vec4& rotationRaw,
+                             const glm::vec3& scale,
+                             const glm::vec3& localPivot)
+/**********************************************************/
+{
+  return translation + toQuat(rotationRaw) * (scale * localPivot);
+}
+
+/**********************************************************/
+glm::vec3 core::translationForPivot(const glm::vec3& worldPivot,
+                                    const glm::vec4& rotationRaw,
+                                    const glm::vec3& scale,
+                                    const glm::vec3& localPivot)
+/**********************************************************/
+{
+  return worldPivot - toQuat(rotationRaw) * (scale * localPivot);
+}
+
+/**********************************************************/
 glm::mat3x4 core::computeNormalMatrix(const glm::mat4& transform)
 /**********************************************************/
 {

@@ -4,6 +4,7 @@
 #include <bvh/v2/node.h>
 #include <bvh/v2/vec.h>
 
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -18,6 +19,7 @@ namespace scene
 {
 
 struct Scene;
+class SceneResourcesManager;
 
 struct RayHit
 {
@@ -38,9 +40,22 @@ public:
   InstanceAccelerator() = default;
 
   /**
-   * @brief Builds the TLAS (Instances) and BLAS (Meshes) for the scene.
+   * @brief Builds the TLAS (Instances) and BLAS (Meshes) for the scene. Nothing
+   * is hit in a scene without instances.
    */
-  [[nodiscard]] bool build(const Scene& scene);
+  void build(const Scene& scene);
+
+  /**
+   * @brief Rebuilds only the TLAS, after instances were moved or added. The
+   * meshes must be the ones passed to the last build().
+   */
+  void updateInstances();
+
+  /**
+   * @brief Rebuilds what changed since the last call: everything if the meshes
+   * changed, otherwise only the TLAS. Always pass the same resources.
+   */
+  void sync(const SceneResourcesManager& resources);
 
   /**
    * @brief Raycasts against the scene structure.
@@ -52,6 +67,10 @@ private:
   Bvh m_tlas;                   // TLAS
   std::vector<Bvh> m_meshBvhs;  // BLAS(one per mesh)
   const Scene* m_scene = nullptr;
+
+  // Revisions of the resources at the last sync()
+  std::optional<uint64_t> m_meshRevision;
+  std::optional<uint64_t> m_contentRevision;
 };
 
 }  // namespace scene

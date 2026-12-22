@@ -19,6 +19,7 @@
 
 #include "camera.hpp"
 
+#include <app/widgets/transform_gizmo.hpp>
 #include <app/widgets/window.hpp>
 #include <core/logger.hpp>
 
@@ -38,7 +39,18 @@ void app::ElementCamera::updateCamera(
   if (!app::isWindowHovered(viewportWindow))
     return;
 
-  inputs.lmb = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+  const ImVec2 mousePos = ImGui::GetMousePos();
+
+  // The mouse is moving an object, not the camera
+  if (app::TransformGizmo::isDragging())
+  {
+    cameraManip->setMousePosition({mousePos.x, mousePos.y});
+    return;
+  }
+
+  // The left button also selects, so it only moves the camera once it is too
+  // far for a click. SelectionPickerElement uses the same distance.
+  inputs.lmb = ImGui::IsMouseDragging(ImGuiMouseButton_Left);
   inputs.rmb = ImGui::IsMouseDown(ImGuiMouseButton_Right);
   inputs.mmb = ImGui::IsMouseDown(ImGuiMouseButton_Middle);
   inputs.ctrl = ImGui::IsKeyDown(ImGuiKey_LeftCtrl) ||
@@ -47,7 +59,6 @@ void app::ElementCamera::updateCamera(
                  ImGui::IsKeyDown(ImGuiKey_RightShift);
   inputs.alt =
       ImGui::IsKeyDown(ImGuiKey_LeftAlt) || ImGui::IsKeyDown(ImGuiKey_RightAlt);
-  ImVec2 mousePos = ImGui::GetMousePos();
 
   // None of the modifiers should be pressed for the single key: WASD and arrows
   if (!inputs.alt)
@@ -113,11 +124,15 @@ void app::ElementCamera::updateCamera(
     cameraManip->setMousePosition({mousePos.x, mousePos.y});
   }
 
-  if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 1.0F) ||
-      ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 1.0F) ||
+  if (inputs.lmb || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 1.0F) ||
       ImGui::IsMouseDragging(ImGuiMouseButton_Right, 1.0F))
   {
     cameraManip->mouseMove({mousePos.x, mousePos.y}, inputs);
+  }
+  else if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
+  {
+    // Follow the mouse, so that the camera does not jump when the drag starts
+    cameraManip->setMousePosition({mousePos.x, mousePos.y});
   }
 
   // Mouse Wheel

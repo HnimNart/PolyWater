@@ -35,6 +35,7 @@ target_link_libraries(${LIB_NAME}
         imgui
         implot
     PRIVATE
+        imguizmo
         backend_interfaces  
         core_lib
         scene_lib

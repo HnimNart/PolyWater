@@ -42,8 +42,8 @@ float LightDataProcessor::computeSkyLightContribution(
       std::clamp(sky.angularSizeOfLight * 0.5f + sky.glowSize, 0.001f, pi);
   const float sinHalfRadius = std::sin(radius * 0.5f);
   const float sunSolidAngle = 4.0f * pi * sinHalfRadius * sinHalfRadius;
-  const float backgroundPower =
-      std::max(0.0f, std::max(background.x, std::max(background.y, background.z)));
+  const float backgroundPower = std::max(
+      0.0f, std::max(background.x, std::max(background.y, background.z)));
   const float sunPower =
       std::max(0.0f, std::max(sun.x, std::max(sun.y, sun.z)));
   return 4.0f * pi * backgroundPower + sunSolidAngle * sunPower;
@@ -56,7 +56,6 @@ void LightDataProcessor::uploadAreaLights(
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
-
   auto [weights, triangleLights] = extractAreaLights(scene);
 
   if (triangleLights.empty())
@@ -199,8 +198,8 @@ LightDataProcessor::extractAreaLights(const Scene& scene)
 
 /**********************************************************/
 const EnvmapInfo&
-LightDataProcessor::loadEnvmap(const std::filesystem::path& filename, float scale,
-                         float rotation)
+LightDataProcessor::loadEnvmap(const std::filesystem::path& filename,
+                               float scale, float rotation)
 /**********************************************************/
 {
   if (filename == m_envmapInfo.filename && scale == m_envmapInfo.scale &&
@@ -337,8 +336,8 @@ void LightDataProcessor::uploadEnvmap(
     if (!deviceResources->addAndUploadTexture(info.image,
                                               envmapLight.envTextureIdx, true))
     {
-      throw std::runtime_error(
-          "[LightDataProcessor] Failed to add and upload environment map texture.");
+      throw std::runtime_error("[LightDataProcessor] Failed to add and upload "
+                               "environment map texture.");
     }
 
     // Upload CDF Row Data (Conditional CDF)

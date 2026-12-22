@@ -169,3 +169,48 @@ TEST(RayAABBIntersection, RayBehindBox)
 
   EXPECT_FALSE(hit);
 }
+
+// -----------------------------------------------------------------------
+// translationForPivot
+// -----------------------------------------------------------------------
+
+TEST(TranslationForPivot, placesPivotAtWorldPosition)
+{
+  const glm::vec4 rotation = core::eulerToQuat({30.0f, -45.0f, 80.0f});
+  const glm::vec3 scale(0.5f, -2.0f, 3.0f);
+  const glm::vec3 localPivot(4.0f, 5.0f, -6.0f);
+  const glm::vec3 worldPivot(-1.0f, 2.0f, 7.0f);
+
+  const glm::vec3 translation =
+      core::translationForPivot(worldPivot, rotation, scale, localPivot);
+  const glm::vec3 result =
+      glm::vec3(core::composeTransform(translation, rotation, scale) *
+                glm::vec4(localPivot, 1.0f));
+
+  EXPECT_NEAR(result.x, worldPivot.x, 1e-4f);
+  EXPECT_NEAR(result.y, worldPivot.y, 1e-4f);
+  EXPECT_NEAR(result.z, worldPivot.z, 1e-4f);
+}
+
+TEST(TranslationForPivot, keepsPivotInPlaceWhenRotatingAndScaling)
+{
+  const glm::vec3 localPivot(40.0f, 5.0f, -60.0f);
+  const glm::vec3 translation(1.0f, -2.0f, 3.0f);
+  const glm::vec4 rotation = core::eulerToQuat({10.0f, 20.0f, -30.0f});
+  const glm::vec3 scale(1.0f, 2.0f, -0.5f);
+  const glm::vec3 before =
+      core::pivotToWorld(translation, rotation, scale, localPivot);
+
+  const glm::vec4 newRotation = core::eulerToQuat({10.0f, 110.0f, -30.0f});
+  const glm::vec3 newScale(3.0f, 0.1f, -0.5f);
+  const glm::vec3 newTranslation =
+      core::translationForPivot(before, newRotation, newScale, localPivot);
+  const glm::vec3 after =
+      glm::vec3(core::composeTransform(newTranslation, newRotation, newScale) *
+                glm::vec4(localPivot, 1.0f));
+
+  EXPECT_NEAR(after.x, before.x, 1e-3f);
+  EXPECT_NEAR(after.y, before.y, 1e-3f);
+  EXPECT_NEAR(after.z, before.z, 1e-3f);
+  EXPECT_GT(glm::distance(newTranslation, translation), 1.0f);
+}

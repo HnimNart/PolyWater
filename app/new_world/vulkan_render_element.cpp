@@ -21,7 +21,6 @@
 #include "app/widgets/axis.hpp"
 #include "app/widgets/camera.hpp"
 #include "app/widgets/file_dialog.hpp"
-#include "app/widgets/light_gizmo.hpp"
 #include "app/widgets/property_editor.hpp"
 #include "app/widgets/tonemapper.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
@@ -80,6 +79,7 @@ void VulkanRendererElement::clear()
   if (m_lightmaps)
     m_lightmaps->reset();
   m_lightmapEditor.reset();
+  m_selectionEditor.clear();
   m_renderer->clear();
   m_sceneManager.clear();
 }
@@ -119,8 +119,8 @@ void VulkanRendererElement::onFileDrop(const std::filesystem::path& filename,
   }
   else if (ext == ".png" || ext == ".jpg")
   {
-    assert(m_geometryPicker);
-    std::optional<InstanceID> id = m_geometryPicker->pickObject(mousePos);
+    assert(m_selectionPicker);
+    std::optional<InstanceID> id = m_selectionPicker->pickInstance(mousePos);
     m_pendingTexture.emplace(
         PendingTexture{.filename = filename, .id = id.value_or(-1)});
   }
@@ -252,13 +252,14 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
   }
 
   m_sceneManager.sceneResourceManager().finalizeSceneResources();
-  if (m_geometryPicker)
-  {
-    m_geometryPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
-  }
 
   m_renderer->init(m_renderMode);
   m_lightmaps->load(filepath);
+  // After the lightmaps, because they can replace meshes
+  if (m_selectionPicker)
+  {
+    m_selectionPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
+  }
   m_sceneFile.clear();
 }
 
@@ -360,21 +361,29 @@ void VulkanRendererElement::onUIRender()
   auto* renderer = m_renderer.get();
 
   // --- VIEWPORT WINDOW ---
+  m_selectionEditor.beginFrame(resourceManager);
   if (ImGui::Begin("Viewport") && !m_app->isPaused())
   {
     ImTextureID outputId = ImTextureID(
         renderer->getImageDescriptor(m_renderEditor.currentOutput()));
     ImGui::Image(outputId, ImGui::GetContentRegionAvail());
-    if (m_lightEditor.showGizmos())
-    {
-      glm::mat4 viewProj =
-          camera->getPerspectiveMatrix() * camera->getViewMatrix();
-      app::drawLights(resourceManager.sceneInfo(), viewProj,
-                      ImGui::GetItemRectMin(), ImGui::GetItemRectSize());
-    }
+    const ImVec2 viewportMin = ImGui::GetItemRectMin();
+    const ImVec2 viewportSize = ImGui::GetItemRectSize();
+    m_lightEditor.renderGizmos(resourceManager.sceneInfo(), *camera,
+                               viewportMin, viewportSize);
     app::drawAxis(camera->getViewProjection());
+    m_selectionEditor.renderHandles(resourceManager, *camera, viewportMin,
+                                    viewportSize);
   }
   ImGui::End();
+  m_selectionEditor.renderWindow(resourceManager,
+                                 renderer->getShaderManager().getRegistry());
+
+  if (m_selectionPicker)
+  {
+    m_selectionPicker->setLightsPickable(m_lightEditor.showGizmos());
+    m_selectionPicker->setBlocked(m_selectionEditor.isGizmoHovered());
+  }
 
   // --- SETTINGS WINDOW ---
   if (ImGui::Begin("Settings"))
@@ -513,9 +522,10 @@ CameraPtr VulkanRendererElement::getCameraManipulator() const
 }
 
 /**********************************************************/
-void VulkanRendererElement::onGeometryPicked(InstanceID)
+void VulkanRendererElement::onObjectPicked(const app::Selection& selection)
 /**********************************************************/
-{ /* Selection logic here */
+{
+  m_selectionEditor.select(selection);
 }
 
 /**********************************************************/
@@ -537,9 +547,9 @@ void VulkanRendererElement::processPendingResources()
   {
     resourceMgr.loadModel(m_modelFileToLoad);
     resourceMgr.finalizeSceneResources();
-    if (m_geometryPicker)
+    if (m_selectionPicker)
     {
-      m_geometryPicker->onSceneUpdate(resourceMgr);
+      m_selectionPicker->onSceneUpdate(resourceMgr);
     }
     m_modelFileToLoad.clear();
   }

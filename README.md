@@ -15,7 +15,7 @@ Parts of this framework were written with help from AI.
 
 **Scene & Asset Pipeline**
 - glTF scene loading with support for meshes, materials, instances, and lights
-- Geometry picker for interactive object selection in the scene
+- Object and light picker with a move/rotate/scale gizmo in the viewport and a window with all options of the selected object (click to select, Esc to deselect, 1/2/3 to switch tool, Ctrl+L to show or hide light gizmos, Ctrl+Q to quit the app)
 - Scene manager with support for instancing and scene graph traversal
 
 **Shading & Materials**
@@ -262,7 +262,7 @@ make help
 - [x] Add SceneSaver support
 - [ ] Profiling Integration: Evaluate NVIDIA Nsight Graphics vs. Nsight Systems.
 - [ ] Concurrent Rendering: Explore multi-queue submission or async compute.
-- [ ] Add a geometry picker and widget
+- [x] Add a geometry picker and widget
 - [x] Add OIDN denoiser
 - [ ] Add Mac OS support
 - [ ] Add probe light/light cuts rendering

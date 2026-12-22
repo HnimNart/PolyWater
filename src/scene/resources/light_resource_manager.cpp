@@ -1,10 +1,10 @@
+#include "light_resource_manager.hpp"
+
 #include <cstring>
 #include <exception>
 #include <span>
 #include <stdexcept>
 #include <utility>
-
-#include "light_resource_manager.hpp"
 
 #include "core/logger.hpp"
 #include "core/timers.hpp"
@@ -76,9 +76,8 @@ bool sameGeometry(const shaderio::MeshPrimitive& oldMesh,
 }  // namespace
 
 /**********************************************************/
-void LightResourceManager::init(
-    std::shared_ptr<IDeviceAssets> deviceResources, Scene& scene,
-    ChangeCallback onChanged)
+void LightResourceManager::init(std::shared_ptr<IDeviceAssets> deviceResources,
+                                Scene& scene, ChangeCallback onChanged)
 /**********************************************************/
 {
   m_deviceResources = std::move(deviceResources);
@@ -98,8 +97,8 @@ void LightResourceManager::clear()
 }
 
 /**********************************************************/
-void LightResourceManager::queueEnvmap(
-    const std::filesystem::path& filename, float scale, float rotation)
+void LightResourceManager::queueEnvmap(const std::filesystem::path& filename,
+                                       float scale, float rotation)
 /**********************************************************/
 {
   m_envmapSourcePath = filename;
@@ -112,7 +111,8 @@ void LightResourceManager::prepareSceneInfo(
 /**********************************************************/
 {
   sceneInfo.light.totalSkyPower =
-      LightDataProcessor::computeSkyLightContribution(sceneInfo.light.skySimpleParam);
+      LightDataProcessor::computeSkyLightContribution(
+          sceneInfo.light.skySimpleParam);
 }
 
 /**********************************************************/
@@ -139,13 +139,14 @@ void LightResourceManager::uploadLights(LightChangedBitMask mask)
 
   if (mask & LightChangedBitMask::EnvmapChanged)
     sceneInfo.light.totalSkyPower =
-        LightDataProcessor::computeSkyLightContribution(sceneInfo.light.skySimpleParam);
+        LightDataProcessor::computeSkyLightContribution(
+            sceneInfo.light.skySimpleParam);
 
   if ((mask & LightChangedBitMask::EnvmapChanged) && m_pendingEnvmap)
   {
-    const EnvmapInfo& envmapInfo = m_lights.loadEnvmap(
-        m_pendingEnvmap->filepath, m_pendingEnvmap->scale,
-        m_pendingEnvmap->rotation);
+    const EnvmapInfo& envmapInfo =
+        m_lights.loadEnvmap(m_pendingEnvmap->filepath, m_pendingEnvmap->scale,
+                            m_pendingEnvmap->rotation);
     m_lights.uploadEnvmap(envmapInfo, m_deviceResources,
                           sceneInfo.light.envmapLight);
     m_envmapImage = envmapInfo.image;
@@ -201,9 +202,9 @@ void LightResourceManager::installLightmapMeshes(
     const auto& previous = scene.meshes[upload.meshIndex];
     if (!geometryChanged &&
         (previous.rawBufferIndex >= scene.meshData.size() ||
-         !sameGeometry(
-             previous, scene.meshData[previous.rawBufferIndex],
-             upload.payload.primitives.front(), upload.payload.rawBuffer)))
+         !sameGeometry(previous, scene.meshData[previous.rawBufferIndex],
+                       upload.payload.primitives.front(),
+                       upload.payload.rawBuffer)))
       geometryChanged = true;
   }
   auto newMeshes = scene.meshes;
@@ -263,8 +264,8 @@ void LightResourceManager::installLightmapMeshes(
   for (size_t i = 0; i < meshes.size(); ++i)
   {
     auto& upload = meshes[i];
-    m_lightmapSourceMeshes.try_emplace(
-        upload.meshIndex, scene.meshes[upload.meshIndex]);
+    m_lightmapSourceMeshes.try_emplace(upload.meshIndex,
+                                       scene.meshes[upload.meshIndex]);
     auto previous = m_lightmapMeshes.find(upload.meshIndex);
     if (previous == m_lightmapMeshes.end())
       scene.meshData.push_back(std::move(upload.payload.rawBuffer));
@@ -293,7 +294,8 @@ void LightResourceManager::installLightmapTextures(
   {
     if (upload.instanceIndex >= instanceSeen.size() ||
         instanceSeen[upload.instanceIndex] ||
-        scene.instances[upload.instanceIndex].meshIndex >= scene.meshes.size() ||
+        scene.instances[upload.instanceIndex].meshIndex >=
+            scene.meshes.size() ||
         !m_lightmapMeshes.contains(
             scene.instances[upload.instanceIndex].meshIndex) ||
         upload.image.width == 0 || upload.image.height == 0 ||

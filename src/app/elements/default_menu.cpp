@@ -56,7 +56,7 @@ void app::ElementDefaultMenu::onUIMenu()
         callback();
       }
     }
-    if (ImGui::MenuItem(ICON_MS_POWER_SETTINGS_NEW " Exit", "ESC"))
+    if (ImGui::MenuItem(ICON_MS_POWER_SETTINGS_NEW " Exit", "Ctrl+Q"))
     {
       close_app = true;
     }
@@ -77,7 +77,8 @@ void app::ElementDefaultMenu::onUIMenu()
   }
 
   // Shortcuts
-  if (ImGui::IsKeyPressed(ImGuiKey_Escape))
+  if (ImGui::IsKeyPressed(ImGuiKey_Q, false) &&
+      ImGui::IsKeyDown(ImGuiKey_LeftCtrl))
   {
     close_app = true;
   }

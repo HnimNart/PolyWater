@@ -126,6 +126,24 @@ if(APPLE AND TARGET imgui)
     )
 endif()
 
+# imguizmo
+if(NOT TARGET imguizmo)
+  set(IMGUIZMO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/imguizmo")
+  add_library(imguizmo STATIC
+      "${IMGUIZMO_DIR}/ImGuizmo.cpp" "${IMGUIZMO_DIR}/ImGuizmo.h"
+  )
+
+  if(MSVC)
+    target_compile_options(imguizmo PRIVATE /W0)
+  else()
+    target_compile_options(imguizmo PRIVATE -w)
+  endif()
+
+  target_include_directories(imguizmo SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_link_libraries(imguizmo PRIVATE imgui)
+  set_property(TARGET imguizmo PROPERTY FOLDER "ThirdParty")
+endif()
+
 # implot
 if(NOT TARGET implot)
   set(IMPLOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/implot")

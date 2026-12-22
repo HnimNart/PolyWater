@@ -9,10 +9,6 @@ include(DownloadZlibng)
 add_library(${LIB_NAME} INTERFACE)
 
 target_compile_definitions(${LIB_NAME} INTERFACE
-    $<$<CONFIG:Debug>:ENABLE_PROFILING>
-    $<$<CONFIG:RelWithDebInfo>:ENABLE_PROFILING>
-)
-target_compile_definitions(${LIB_NAME} INTERFACE
     $<$<CONFIG:Debug>:PROFILE_APP>
     $<$<CONFIG:RelWithDebInfo>:PROFILE_APP>
 )
