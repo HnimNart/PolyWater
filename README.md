@@ -274,3 +274,5 @@ make help
 - [ ] Add Surface Cache GI like GI
 - [ ] Add reflection propes
 - [ ] Add wavefront path-tracing
+- [ ] add octahedral normal mapping
+- [ ] update to oidn 3.0 denoiser
