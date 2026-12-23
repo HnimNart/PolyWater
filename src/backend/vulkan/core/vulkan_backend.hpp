@@ -31,6 +31,7 @@ public:
 
   IRenderContext& getCurrentContext() override;
   void waitForDeviceIdle() override;
+  void waitForFrame() override;
   void setVsync(bool enabled) override;
 
   // Manager accessors

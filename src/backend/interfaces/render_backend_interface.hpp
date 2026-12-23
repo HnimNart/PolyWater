@@ -107,6 +107,11 @@ public:
   //----------------------------------------------------------
   virtual IRenderContext& getCurrentContext() = 0;
 
+  /** @brief Wait until the GPU has finished the frame slot that is used next.
+   *  Called before the input is read, so that the input is not older than
+   *  needed. Returns at once if beginFrame() already waited for the slot. */
+  virtual void waitForFrame() {}
+
   /** @brief Begin a new frame. Returns nullptr if the frame should be
    *  skipped (e.g. window minimized). */
   /**********************************************************/

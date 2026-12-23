@@ -44,8 +44,9 @@ bool VulkanBackend::initVulkan(const app::ApplicationCreateInfo& appInfo)
     return false;
   }
   m_frameSyncManager = std::make_unique<VulkanFrameSynchronizationManager>();
-  uint32_t numFrames = appInfo.headless ? 2 : 3;
-  m_frameSyncManager->init(*m_coreManager, numFrames);
+  // More frames in flight would only add input lag when the GPU is the limit
+  constexpr uint32_t kFramesInFlight = 2;
+  m_frameSyncManager->init(*m_coreManager, kFramesInFlight);
 
   return ok;
 }
@@ -139,10 +140,17 @@ IRenderContext& VulkanBackend::getCurrentContext()
 }
 
 /**********************************************************/
-IRenderContext* VulkanBackend::doBeginFrame()
+void VulkanBackend::waitForFrame()
 /**********************************************************/
 {
   m_frameSyncManager->waitForFrameCompletion();
+}
+
+/**********************************************************/
+IRenderContext* VulkanBackend::doBeginFrame()
+/**********************************************************/
+{
+  waitForFrame();
   if (m_swapchainManager && !m_swapchainManager->beginFrame(*m_coreManager))
   {
     return nullptr;

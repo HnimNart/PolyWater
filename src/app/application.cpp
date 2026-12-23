@@ -255,6 +255,13 @@ void Application::runOneFrame()
   const auto profiledSection = m_profileTimeline->frameSection(__func__);
 #endif
 
+  {
+#ifdef PROFILE_APP
+    const auto waitSection = m_profileTimeline->frameSection("waitForFrame");
+#endif
+    m_backend->waitForFrame();
+  }
+
   if (m_vsyncWanted)
   {
     m_framePacer.pace();
