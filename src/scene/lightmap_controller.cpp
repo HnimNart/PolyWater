@@ -13,9 +13,11 @@
 #include <utility>
 
 #include "core/logger.hpp"
+#include "core/parallel.hpp"
+#include "core/timers.hpp"
 #include "lightmap/lightmap_cache.hpp"
-#include "lightmap_fingerprint.hpp"
 #include "lightmap/lightmap_mesh.hpp"
+#include "lightmap_fingerprint.hpp"
 
 namespace scene
 {
@@ -99,6 +101,40 @@ bool sameLightmapUvs(
         return false;
   }
   return true;
+}
+
+/**********************************************************/
+std::map<MeshID, LightmapController::PreparedMesh>
+prepareCachedMeshes(const SceneResourcesManager& resources,
+                    const std::vector<CachedLightmapMesh>& cachedMeshes)
+/**********************************************************/
+{
+  std::vector<MeshID> ids;
+  ids.reserve(cachedMeshes.size());
+  for (const auto& mesh : cachedMeshes)
+  {
+    const auto it = resources.meshMap().find(mesh.name);
+    if (it == resources.meshMap().end())
+      throw std::runtime_error("Cached lightmap mesh is missing");
+    ids.push_back(it->second);
+  }
+
+  std::vector<LightmapController::PreparedMesh> prepared(ids.size());
+  const auto& meshData = resources.data().meshData;
+  core::parallelFor(
+      ids.size(),
+      [&](size_t i)
+      {
+        const std::vector source{resources.lightmapSourceMesh(ids[i])};
+        const auto& uv = cachedMeshes[i].uv;
+        prepared[i] = {readLightmapGeometry(source, meshData, 0), uv,
+                       buildLightmapMesh(source, meshData, 0, uv)};
+      });
+
+  std::map<MeshID, LightmapController::PreparedMesh> result;
+  for (size_t i = 0; i < ids.size(); ++i)
+    result.emplace(ids[i], std::move(prepared[i]));
+  return result;
 }
 }  // namespace
 
@@ -690,6 +726,7 @@ void LightmapController::finishLightmapBake(BakeJob& job)
 void LightmapController::restoreLightmapCache()
 /**********************************************************/
 {
+  SCOPED_TIMER_FUNC();
   try
   {
     auto& resources = m_resources;
@@ -704,26 +741,14 @@ void LightmapController::restoreLightmapCache()
       }
       return;
     }
-    std::vector<scene::LightmapMeshUpload> meshes;
     std::vector<scene::LightmapTextureUpload> textures;
     PreparedUvs prepared{scene::lightmapUvFingerprint(resources),
-                         int(cache->resolution),
-                         cache->padding,
-                         {}};
-    for (const auto& mesh : cache->meshes)
-    {
-      auto it = resources.meshMap().find(mesh.name);
-      if (it == resources.meshMap().end())
-        throw std::runtime_error("Cached lightmap mesh is missing");
-      auto source = lightmapSource(resources, it->second);
-      PreparedMesh preparedMesh{
-          scene::readLightmapGeometry(source.meshes, source.meshData, 0),
-          mesh.uv,
-          scene::buildLightmapMesh(source.meshes, source.meshData, 0,
-                                   mesh.uv)};
-      meshes.push_back({it->second, preparedMesh.payload});
-      prepared.meshes.emplace(it->second, std::move(preparedMesh));
-    }
+                         int(cache->resolution), cache->padding,
+                         prepareCachedMeshes(resources, cache->meshes)};
+    std::vector<scene::LightmapMeshUpload> meshes;
+    meshes.reserve(prepared.meshes.size());
+    for (const auto& [meshId, mesh] : prepared.meshes)
+      meshes.push_back({meshId, mesh.payload});
     for (auto& instance : cache->instances)
     {
       auto it = resources.instanceMap().find(instance.name);
@@ -778,6 +803,7 @@ void LightmapController::restoreLightmapCache()
 void LightmapController::restoreLightmapUvs()
 /**********************************************************/
 {
+  SCOPED_TIMER_FUNC();
   try
   {
     auto& resources = m_resources;
@@ -794,23 +820,12 @@ void LightmapController::restoreLightmapUvs()
       if (instance.hit_group == MaterialType::eDiffuse ||
           instance.hit_group == MaterialType::eGltfPbr)
         receiverMeshes.insert(instance.meshIndex);
-    PreparedUvs prepared{
-        fingerprint, int(cache->resolution), cache->padding, {}};
-    for (const auto& mesh : cache->meshes)
-    {
-      auto it = resources.meshMap().find(mesh.name);
-      if (it == resources.meshMap().end() || !receiverMeshes.erase(it->second))
+    PreparedUvs prepared{fingerprint, int(cache->resolution), cache->padding,
+                         prepareCachedMeshes(resources, cache->meshes)};
+    for (const auto& [meshId, mesh] : prepared.meshes)
+      if (!receiverMeshes.erase(meshId))
         throw std::runtime_error(
             "Cached lightmap UV mesh does not match scene");
-      auto source = lightmapSource(resources, it->second);
-      prepared.meshes.emplace(
-          it->second,
-          PreparedMesh{scene::readLightmapGeometry(
-                           source.meshes, source.meshData, 0),
-                       mesh.uv,
-                       scene::buildLightmapMesh(
-                           source.meshes, source.meshData, 0, mesh.uv)});
-    }
     if (!receiverMeshes.empty())
       throw std::runtime_error(
           "Cached lightmap UVs are missing receiver meshes");

@@ -2,13 +2,14 @@
 
 #include <algorithm>
 #include <bit>
-#include <cstring>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
 #include <type_traits>
+#include <unordered_map>
 #include <vector>
 
+#include "core/hash.hpp"
 #include "resources/scene_resources.hpp"
 
 namespace scene
@@ -22,24 +23,15 @@ public:
   void bytes(const void* data, size_t size)
   /**********************************************************/
   {
-    const auto* p = static_cast<const uint8_t*>(data);
-    for (size_t i = 0; i < size; ++i)
-    {
-      a = (a ^ p[i]) * 1099511628211ULL;
-      b = (b ^ (p[i] + 1U)) * 14029467366897019727ULL;
-    }
+    m_hash.add(data, size);
   }
   /**********************************************************/
   template <typename T> void scalar(T value)
   /**********************************************************/
   {
     static_assert(std::is_integral_v<T> || std::is_enum_v<T>);
-    uint64_t bits = static_cast<uint64_t>(value);
-    for (unsigned i = 0; i < sizeof(T); ++i)
-    {
-      const uint8_t byte = uint8_t(bits >> (i * 8));
-      bytes(&byte, 1);
-    }
+    const uint64_t bits = static_cast<uint64_t>(value);
+    bytes(&bits, sizeof(bits));
   }
   /**********************************************************/
   void real(float value)
@@ -85,14 +77,13 @@ public:
   /**********************************************************/
   {
     std::ostringstream s;
-    s << std::hex << std::setfill('0') << std::setw(16) << a << std::setw(16)
-      << b;
+    s << std::hex << std::setfill('0') << std::setw(16) << m_hash.low()
+      << std::setw(16) << m_hash.high();
     return s.str();
   }
 
 private:
-  uint64_t a = 14695981039346656037ULL;
-  uint64_t b = 7809847782465536322ULL;
+  core::ContentHash m_hash;
 };
 
 /**********************************************************/
@@ -123,6 +114,8 @@ void sourceMeshes(Fingerprint& f, const SceneResourcesManager& resources)
 /**********************************************************/
 {
   const auto& scene = resources.data();
+  // All meshes of a model share one buffer, so hash each buffer only once
+  std::unordered_map<uint32_t, uint32_t> buffers;
   f.scalar(uint64_t(scene.meshes.size()));
   for (uint32_t i = 0; i < scene.meshes.size(); ++i)
   {
@@ -136,9 +129,15 @@ void sourceMeshes(Fingerprint& f, const SceneResourcesManager& resources)
     view(f, mesh.triMesh.texCoords);
     view(f, mesh.triMesh.tangents);
     view(f, mesh.triMesh.colorVert);
-    const auto& data = scene.meshData[mesh.rawBufferIndex];
-    f.scalar(uint64_t(data.size()));
-    f.bytes(data.data(), data.size());
+    const auto [buffer, isNew] =
+        buffers.try_emplace(mesh.rawBufferIndex, uint32_t(buffers.size()));
+    f.scalar(buffer->second);
+    if (isNew)
+    {
+      const auto& data = scene.meshData[mesh.rawBufferIndex];
+      f.scalar(uint64_t(data.size()));
+      f.bytes(data.data(), data.size());
+    }
   }
 }
 }  // namespace
@@ -148,7 +147,7 @@ std::string lightmapUvFingerprint(const SceneResourcesManager& resources)
 /**********************************************************/
 {
   Fingerprint f;
-  f.text("PolyWater lightmap UVs v1");
+  f.text("PolyWater lightmap UVs v2");
   sourceMeshes(f, resources);
   const auto& instances = resources.data().instances;
   f.scalar(uint64_t(instances.size()));
@@ -165,7 +164,7 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
 /**********************************************************/
 {
   Fingerprint f;
-  f.text("PolyWater lightmap scene v1");
+  f.text("PolyWater lightmap scene v2");
   const auto& scene = resources.data();
   names(f, resources.meshMap());
   names(f, resources.instanceMap());

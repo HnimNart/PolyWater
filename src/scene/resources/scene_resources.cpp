@@ -12,8 +12,10 @@
 #include <core/frustum.hpp>
 #include <core/image.hpp>
 #include <core/logger.hpp>
+#include <core/parallel.hpp>
 #include <core/path_utils.hpp>
 #include <core/string_utils.hpp>
+#include <core/timers.hpp>
 #include <glm/gtx/string_cast.hpp>
 
 #include "core/path_utils.hpp"
@@ -435,7 +437,7 @@ MaterialID SceneResourcesManager::addMaterial(shaderio::Material&& material,
 }
 
 /**********************************************************/
-void SceneResourcesManager::uploadOptimizedMesh(const OptimizedPayload& payload)
+void SceneResourcesManager::uploadOptimizedMesh(OptimizedPayload&& payload)
 /**********************************************************/
 {
   if (payload.rawBuffer.empty() || payload.primitives.empty())
@@ -445,8 +447,8 @@ void SceneResourcesManager::uploadOptimizedMesh(const OptimizedPayload& payload)
   }
 
   // 1. Upload the single unified binary blob
-  std::span<const uint8_t> data = payload.rawBuffer;
-  m_scene_resources.meshData.emplace_back(payload.rawBuffer);
+  const auto& data =
+      m_scene_resources.meshData.emplace_back(std::move(payload.rawBuffer));
 
   const auto bufferHandle = m_device_resources->upload(data);
   const size_t startSize = m_scene_resources.meshes.size();
@@ -467,9 +469,16 @@ void SceneResourcesManager::uploadOptimizedMesh(const OptimizedPayload& payload)
 void SceneResourcesManager::uploadPendingTextures(bool immediate)
 /**********************************************************/
 {
-  for (auto& [name, filename, id] : m_pendingTextures)
+  SCOPED_TIMER_FUNC();
+  std::vector<core::Image> images(m_pendingTextures.size());
+  core::parallelFor(
+      images.size(), [&](size_t i)
+      { images[i] = core::loadRawImage(m_pendingTextures[i].filename); });
+
+  for (size_t i = 0; i < images.size(); ++i)
   {
-    core::Image raw = core::loadRawImage(filename);
+    auto& [name, filename, id] = m_pendingTextures[i];
+    core::Image& raw = images[i];
     if (!raw.isValid())
     {
       assert(0 && "Failed to load texture image!");
@@ -484,7 +493,7 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
     }
 
     raw.textureId = id;
-    m_textureImageMap.insert_or_assign(name, raw);
+    m_textureImageMap.insert_or_assign(name, std::move(raw));
   }
   m_pendingTextures.clear();
 }
@@ -499,9 +508,9 @@ void SceneResourcesManager::finalizeSceneResources()
   m_device_resources->beginUploading();
 
   // Upload meshes
-  for (const auto& mesh : m_pendingOptimizedMesh)
+  for (auto& mesh : m_pendingOptimizedMesh)
   {
-    uploadOptimizedMesh(mesh);
+    uploadOptimizedMesh(std::move(mesh));
   }
   m_pendingOptimizedMesh.clear();
   assert(m_pendingOptimizedMesh.size() == 0 && m_pendingMeshes == 0);

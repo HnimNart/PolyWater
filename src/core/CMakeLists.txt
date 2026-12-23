@@ -12,7 +12,8 @@ target_link_libraries(${LIB_NAME}
     PUBLIC
         glm          
         fmt
-
+    PRIVATE
+        thread_pool
 )
 
 target_include_directories(${LIB_NAME}

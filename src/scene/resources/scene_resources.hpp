@@ -234,7 +234,7 @@ private:
   std::vector<MeshID> loadObj(const std::string& name,
                               const std::string& filename);
 
-  void uploadOptimizedMesh(const OptimizedPayload& payload);
+  void uploadOptimizedMesh(OptimizedPayload&& payload);
   void uploadPendingTextures(bool immediate);
   void updateSceneInfo(const CameraPtr& camera);
   MeshID getNextFreeMeshID();

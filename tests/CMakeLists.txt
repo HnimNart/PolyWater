@@ -36,6 +36,7 @@ set(TEST_SOURCES
     test_bounding_box.cpp
     test_discrete_pdf.cpp
     test_edit_history.cpp
+    test_hash.cpp
     test_bimap.cpp
     test_string_utils.cpp
     test_lightmap_uv.cpp
@@ -105,6 +106,7 @@ if(TESTS_STANDALONE)
     )
 else()
     target_sources(unit_tests PRIVATE test_lightmap_mesh.cpp
+                                      test_parallel.cpp
                                       test_light_data_processor.cpp
                                       test_physical_sky.cpp
                                       test_render_graph.cpp

@@ -8,6 +8,7 @@ TEST(LightmapFingerprint, TracksSceneInputsButNotCameraOrRuntimeLightmap)
 /**********************************************************/
 {
   scene::SceneResourcesManager resources;
+  resources.init(nullptr);
   auto& scene = resources.data();
   scene.meshData.push_back({1, 2, 3});
   scene.meshes.resize(1);
@@ -36,6 +37,7 @@ TEST(LightmapFingerprint, UvsTrackGeometryAndReceiversButNotLighting)
 /**********************************************************/
 {
   scene::SceneResourcesManager resources;
+  resources.init(nullptr);
   auto& scene = resources.data();
   scene.meshData.push_back({1, 2, 3});
   scene.meshes.resize(1);
@@ -58,4 +60,26 @@ TEST(LightmapFingerprint, UvsTrackGeometryAndReceiversButNotLighting)
   scene.instances[0].hit_group = MaterialType::eDiffuse;
   scene.meshData[0][1] = 9;
   EXPECT_NE(scene::lightmapUvFingerprint(resources), receiver);
+}
+
+/**********************************************************/
+TEST(LightmapFingerprint, TracksWhichBufferAMeshUses)
+/**********************************************************/
+{
+  scene::SceneResourcesManager resources;
+  resources.init(nullptr);
+  auto& scene = resources.data();
+  scene.meshData = {{1, 2, 3}, {4, 5, 6}};
+  scene.meshes.resize(3);
+  scene.meshes[0].rawBufferIndex = 0;
+  scene.meshes[1].rawBufferIndex = 1;
+  scene.meshes[2].rawBufferIndex = 0;
+  const auto original = scene::lightmapUvFingerprint(resources);
+
+  scene.meshes[2].rawBufferIndex = 1;
+  EXPECT_NE(scene::lightmapUvFingerprint(resources), original);
+  scene.meshes[2].rawBufferIndex = 0;
+  EXPECT_EQ(scene::lightmapUvFingerprint(resources), original);
+  scene.meshData[1][2] = 9;
+  EXPECT_NE(scene::lightmapUvFingerprint(resources), original);
 }

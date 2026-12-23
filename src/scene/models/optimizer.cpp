@@ -3,11 +3,12 @@
 #include <meshoptimizer.h>
 
 #include <fstream>
-#include <iostream>
+#include <functional>
 #include <limits>
 #include <stdexcept>
 
 #include "core/logger.hpp"
+#include "core/parallel.hpp"
 #include "core/shape/primitives.hpp"
 #include "core/timers.hpp"
 #include "gltf_utils.hpp"
@@ -426,9 +427,9 @@ void extractFromObjPrimitive(const core::PrimitiveMesh& objMesh, TempMesh& tm)
 }
 
 /**********************************************************/
-void extractAndOptimizePrimitive(const tinygltf::Model& model,
-                                 const tinygltf::Primitive& primitive,
-                                 TempMesh& tm)
+void extractFromGltfPrimitive(const tinygltf::Model& model,
+                              const tinygltf::Primitive& primitive,
+                              TempMesh& tm)
 /**********************************************************/
 {
   if (primitive.indices >= 0)
@@ -610,6 +611,52 @@ void saveMeshCache(const std::filesystem::path& filepath, const TempMesh& tm)
   file.write((char*) tm.indices.data(), iCount * sizeof(uint32_t));
 }
 
+/**********************************************************/
+scene::OptimizedPayload
+buildModelPayload(const std::string& name,
+                  const std::filesystem::path& cachePrefix, size_t count,
+                  const std::function<void(size_t, TempMesh&)>& extract)
+/**********************************************************/
+{
+  SCOPED_TIMER_FUNC();
+  std::vector<TempMesh> meshes(count);
+  std::vector<MeshletData> meshlets(count);
+  core::parallelFor(count,
+                    [&](size_t i)
+                    {
+                      TempMesh& tm = meshes[i];
+                      std::filesystem::path cacheFile = cachePrefix;
+                      cacheFile += std::to_string(i) + ".meshcache";
+                      // Load or build the optimized shared vertex data and
+                      // indices
+                      if (!loadMeshCache(cacheFile, tm))
+                      {
+                        extract(i, tm);
+                        optimizeVertexData(tm);
+                        saveMeshCache(cacheFile, tm);
+                      }
+                      if (tm.indices.size() >= 3 && tm.indices.size() % 3 == 0)
+                      {
+                        meshlets[i] = buildMeshlets(tm);
+                      }
+                    });
+
+  scene::OptimizedPayload payload;
+  for (size_t i = 0; i < count; ++i)
+  {
+    if (meshlets[i].meshlets.empty())
+    {
+      LOGW("Skipping primitive %zu in '%s': no meshlets for %zu indices.\n", i,
+           name.c_str(), meshes[i].indices.size());
+      continue;
+    }
+    packUniversalPayload(payload, meshes[i], meshlets[i]);
+  }
+  LOGD("Built %zu primitives of '%s' (%zu bytes)\n", payload.primitives.size(),
+       name.c_str(), payload.rawBuffer.size());
+  return payload;
+}
+
 }  // namespace
 
 namespace scene
@@ -650,76 +697,17 @@ OptimizedPayload processAndOptimizeGltf(const std::string& name,
                                         const std::filesystem::path& cachePath)
 /**********************************************************/
 {
-  SCOPED_TIMER_FUNC();
-  OptimizedPayload payload;
-  size_t origV = 0, optV = 0;
-  size_t totalBytesSaved = 0;
-
-  int primitiveId = 0;
+  std::vector<const tinygltf::Primitive*> primitives;
   for (const auto& mesh : model.meshes)
   {
     for (const auto& primitive : mesh.primitives)
     {
-      std::filesystem::path cacheFile =
-          cachePath / (name + std::to_string(primitiveId++) + ".meshcache");
-
-      TempMesh tm;
-      // Load or build the optimized shared vertex data and indices
-      if (!loadMeshCache(cacheFile, tm))
-      {
-        extractAndOptimizePrimitive(model, primitive, tm);
-        optimizeVertexData(tm);
-        saveMeshCache(cacheFile, tm);
-      }
-
-      if (tm.indices.size() < 3 || tm.indices.size() % 3 != 0)
-      {
-        LOGW("Skipping GLTF primitive in '%s': Invalid triangle index count "
-             "(%zu).",
-             name.c_str(), tm.indices.size());
-        continue;
-      }
-
-      auto posIt = primitive.attributes.find("POSITION");
-      if (posIt != primitive.attributes.end())
-      {
-        size_t rawCount = model.accessors[posIt->second].count;
-        origV += rawCount;
-
-        size_t newCount = tm.vertexData.size() / tm.vertexStride;
-        optV += newCount;
-
-        // Calculate bytes saved using our new tightly packed stride!
-        totalBytesSaved += (rawCount - newCount) * tm.vertexStride;
-      }
-
-      // generate meshlets from the optimized geometry
-      MeshletData mData = buildMeshlets(tm);
-      if (mData.meshlets.empty())
-      {
-        LOGW("Skipping Gltf primitive %s in '%s': Optimizer produced 0 "
-             "meshlets.\n",
-             mesh.name.c_str(), name.c_str());
-        continue;
-      }
-      packUniversalPayload(payload, tm, mData);
+      primitives.push_back(&primitive);
     }
   }
-
-  if (origV > 0)
-  {
-    double savedMB = static_cast<double>(totalBytesSaved) / (1024.0 * 1024.0);
-    double percentSaved = (1.0 - static_cast<double>(optV) / origV) * 100.0;
-
-    LOGD("--- GLTF Optimizer Stats for %s ---", name.c_str());
-    LOGD("Output Mode:        Universal (Triangles + Meshlets)");
-    LOGD("Original Vertices:  %zu", origV);
-    LOGD("Optimized Vertices: %zu", optV);
-    LOGD("Memory Saved:       %.2f MB (%.1f%% reduction)", savedMB,
-         percentSaved);
-    LOGD("-----------------------------------");
-  }
-  return payload;
+  return buildModelPayload(
+      name, cachePath / name, primitives.size(), [&](size_t i, TempMesh& tm)
+      { extractFromGltfPrimitive(model, *primitives[i], tm); });
 }
 
 /**********************************************************/
@@ -728,70 +716,10 @@ OptimizedPayload processAndOptimizeObj(const std::string& name,
                                        const std::filesystem::path& cachePath)
 /**********************************************************/
 {
-  SCOPED_TIMER_FUNC();
-  OptimizedPayload payload;
-  size_t origV = 0, optV = 0;
-  size_t totalBytesSaved = 0;
-
-  for (size_t i = 0; i < loadedMeshes.size(); ++i)
-  {
-    std::filesystem::path cacheFile =
-        cachePath / (name + "_obj_p" + std::to_string(i) + ".meshcache");
-
-    TempMesh tm;
-    const core::PrimitiveMesh& rawMesh = loadedMeshes[i].mesh;
-
-    size_t rawCount = rawMesh.vertices.size();
-    origV += rawCount;
-
-    // Load or build the optimized shared vertex data and indices
-    if (!loadMeshCache(cacheFile, tm))
-    {
-      extractFromObjPrimitive(rawMesh, tm);
-      optimizeVertexData(tm);
-      saveMeshCache(cacheFile, tm);
-    }
-
-    // Skip empty or invalid meshes before generating meshlets
-    if (tm.indices.size() < 3 || tm.indices.size() % 3 != 0)
-    {
-      LOGW("Skipping OBJ primitive %zu in '%s': Invalid triangle index count "
-           "(%zu).",
-           i, name.c_str(), tm.indices.size());
-      continue;
-    }
-
-    size_t newCount = tm.vertexData.size() / tm.vertexStride;
-    optV += newCount;
-    totalBytesSaved += (rawCount - newCount) * tm.vertexStride;
-
-    // generate meshlets from the optimized geometry
-    MeshletData mData = buildMeshlets(tm);
-    if (mData.meshlets.empty())
-    {
-      LOGW("Skipping OBJ primitive %zu in '%s': Optimizer produced 0 "
-           "meshlets.\n",
-           i, name.c_str());
-      continue;
-    }
-    packUniversalPayload(payload, tm, mData);
-  }
-
-  if (origV > 0)
-  {
-    double savedMB = static_cast<double>(totalBytesSaved) / (1024.0 * 1024.0);
-    double percentSaved = (static_cast<double>(origV - optV) / origV) * 100.0;
-
-    LOGD("--- OBJ Optimizer Stats for %s ---", name.c_str());
-    LOGD("Output Mode:        Universal (Triangles + Meshlets)");
-    LOGD("Original Vertices:  %zu", origV);
-    LOGD("Optimized Vertices: %zu", optV);
-    LOGD("Memory Saved:       %.2f MB (%.1f%% reduction)", savedMB,
-         percentSaved);
-    LOGD("-----------------------------------");
-  }
-
-  return payload;
+  return buildModelPayload(
+      name, cachePath / (name + "_obj_p"), loadedMeshes.size(),
+      [&](size_t i, TempMesh& tm)
+      { extractFromObjPrimitive(loadedMeshes[i].mesh, tm); });
 }
 
 }  // namespace scene

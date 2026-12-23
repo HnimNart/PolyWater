@@ -1,6 +1,7 @@
 #include "scene_picker.hpp"
 
 #include <backend/interfaces/rhi_definitions.hpp>
+#include <core/parallel.hpp>
 #include <core/timers.hpp>
 
 #include "scene/resources/scene.hpp"
@@ -39,18 +40,18 @@ void InstanceAccelerator::build(const Scene& scene)
   bvh::v2::DefaultBuilder<Node>::Config config;
   config.quality = bvh::v2::DefaultBuilder<Node>::Quality::High;
 
-  for (size_t i = 0; i < scene.meshes.size(); ++i)
+  const auto buildMesh = [&](size_t i)
   {
     const auto& mesh = scene.meshes[i];
 
     // Validation check
     if (mesh.rawBufferIndex >= scene.meshData.size())
-      continue;
+      return;
 
     const uint8_t* bufferPtr = scene.meshData[mesh.rawBufferIndex].data();
     uint32_t triCount = mesh.triMesh.indices.count / 3;
     if (triCount == 0)
-      continue;
+      return;
 
     std::vector<BBox> triBboxes(triCount);
     std::vector<Vec3> triCenters(triCount);
@@ -74,7 +75,8 @@ void InstanceAccelerator::build(const Scene& scene)
 
     m_meshBvhs[i] =
         bvh::v2::DefaultBuilder<Node>::build(triBboxes, triCenters, config);
-  }
+  };
+  core::parallelFor(scene.meshes.size(), buildMesh);
 
   updateInstances();
 }

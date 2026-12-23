@@ -1,7 +1,5 @@
 #include "lightmap_cache.hpp"
 
-#include <nlohmann/json.hpp>
-
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -10,12 +8,17 @@
 #include <random>
 #include <set>
 #include <stdexcept>
+#include <string_view>
+#include <type_traits>
+
+#include <nlohmann/json.hpp>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #endif
 
+#include "core/hash.hpp"
 #include "shaders/shared/structs.h"
 
 namespace scene
@@ -24,37 +27,65 @@ namespace
 {
 using Json = nlohmann::json;
 constexpr uint64_t maxCacheBytes = 512ULL * 1024 * 1024;
-constexpr char magic[] = "PWLMC01";
-constexpr char uvMagic[] = "PWUVC01";
+constexpr size_t fingerprintSize = 32;
+
+// File layout: header, JSON metadata as CBOR, then the raw arrays (blob).
+// The fingerprint comes first, so that a stale file is not read any further.
+struct CacheHeader
+{
+  char magic[8];
+  char fingerprint[fingerprintSize];
+  uint64_t checksum;  // Of everything after the header
+  uint64_t metadataSize;
+};
+static_assert(sizeof(CacheHeader) == 56);
+
+// The last two digits are the version. Older versions count as stale.
+constexpr char lightmapMagic[] = "PWLMC02";
+constexpr char uvMagic[] = "PWUVC02";
+constexpr size_t magicTypeSize = 5;
+
+struct CacheContent
+{
+  Json metadata;
+  std::vector<uint8_t> blob;
+};
 
 /**********************************************************/
 uint64_t checksum(const std::vector<uint8_t>& bytes)
 /**********************************************************/
 {
-  uint64_t h = 14695981039346656037ULL;
-  for (uint8_t b : bytes)
-    h = (h ^ b) * 1099511628211ULL;
-  return h;
+  core::ContentHash hash;
+  hash.add(bytes.data(), bytes.size());
+  return hash.low();
 }
 
 /**********************************************************/
-void put32(std::vector<uint8_t>& bytes, uint32_t value)
+template <typename T>
+Json appendArray(std::vector<uint8_t>& blob, const std::vector<T>& values)
 /**********************************************************/
 {
-  for (int i = 0; i < 4; ++i)
-    bytes.push_back(uint8_t(value >> (i * 8)));
+  static_assert(std::is_trivially_copyable_v<T>);
+  const auto* begin = reinterpret_cast<const uint8_t*>(values.data());
+  Json view = {{"offset", blob.size()}, {"count", values.size()}};
+  blob.insert(blob.end(), begin, begin + values.size() * sizeof(T));
+  return view;
 }
 
 /**********************************************************/
-uint32_t get32(const std::vector<uint8_t>& bytes, size_t offset)
+template <typename T>
+std::vector<T> readArray(const std::vector<uint8_t>& blob, const Json& view)
 /**********************************************************/
 {
-  if (offset > bytes.size() || bytes.size() - offset < 4)
+  static_assert(std::is_trivially_copyable_v<T>);
+  const auto offset = view.at("offset").get<size_t>();
+  const auto count = view.at("count").get<size_t>();
+  if (offset > blob.size() || count > (blob.size() - offset) / sizeof(T))
     throw std::runtime_error("Truncated lightmap cache");
-  uint32_t value = 0;
-  for (int i = 0; i < 4; ++i)
-    value |= uint32_t(bytes[offset + i]) << (i * 8);
-  return value;
+  std::vector<T> values(count);
+  if (count > 0)
+    std::memcpy(values.data(), blob.data() + offset, count * sizeof(T));
+  return values;
 }
 
 /**********************************************************/
@@ -92,7 +123,7 @@ void validate(const LightmapUvCache& c)
 /**********************************************************/
 {
   if (std::endian::native != std::endian::little ||
-      c.fingerprint.size() != 32 || c.resolution < 16 ||
+      c.fingerprint.size() != fingerprintSize || c.resolution < 16 ||
       c.resolution > 8192 || c.padding > 32)
     throw std::runtime_error("Invalid lightmap UV cache metadata");
   validateMeshes(c.meshes);
@@ -103,9 +134,9 @@ void validate(const LightmapCache& c)
 /**********************************************************/
 {
   if (std::endian::native != std::endian::little ||
-      c.fingerprint.size() != 32 || c.resolution < 16 || c.resolution > 8192 ||
-      c.samples == 0 || c.samples > 65536 || c.bounces == 0 ||
-      c.bounces > 64 || !std::isfinite(c.maxIrradiance) ||
+      c.fingerprint.size() != fingerprintSize || c.resolution < 16 ||
+      c.resolution > 8192 || c.samples == 0 || c.samples > 65536 ||
+      c.bounces == 0 || c.bounces > 64 || !std::isfinite(c.maxIrradiance) ||
       c.maxIrradiance < 0.0f || c.maxIrradiance > 100.0f || c.padding > 32 ||
       c.instances.empty() || c.instances.size() >= MAX_SCENE_TEXTURES)
     throw std::runtime_error("Invalid lightmap cache metadata");
@@ -138,36 +169,26 @@ void validate(const LightmapCache& c)
 }
 
 /**********************************************************/
-Json encodeMeshes(const std::vector<CachedLightmapMesh>& meshes)
+Json encodeMeshes(const std::vector<CachedLightmapMesh>& meshes,
+                  std::vector<uint8_t>& blob)
 /**********************************************************/
 {
+  static_assert(sizeof(LightmapUvVertex) == 16);
   Json result = Json::array();
   for (const auto& m : meshes)
-  {
-    std::vector<uint8_t> vertices, indices;
-    vertices.reserve(m.uv.vertices.size() * 16);
-    indices.reserve(m.uv.indices.size() * 4);
-    for (const auto& v : m.uv.vertices)
-    {
-      put32(vertices, std::bit_cast<uint32_t>(v.uv.x));
-      put32(vertices, std::bit_cast<uint32_t>(v.uv.y));
-      put32(vertices, v.sourceVertex);
-      put32(vertices, v.chart);
-    }
-    for (auto index : m.uv.indices)
-      put32(indices, index);
-    result.push_back({{"name", m.name}, {"width", m.uv.width},
+    result.push_back({{"name", m.name},
+                      {"width", m.uv.width},
                       {"height", m.uv.height},
-                      {"vertices", Json::binary(std::move(vertices))},
-                      {"indices", Json::binary(std::move(indices))}});
-  }
+                      {"vertices", appendArray(blob, m.uv.vertices)},
+                      {"indices", appendArray(blob, m.uv.indices)}});
   return result;
 }
 
 /**********************************************************/
-std::vector<CachedLightmapMesh> decodeMeshes(const Json& items)
+std::vector<CachedLightmapMesh> decodeMeshes(const CacheContent& content)
 /**********************************************************/
 {
+  const Json& items = content.metadata.at("meshes");
   if (!items.is_array())
     throw std::runtime_error("Invalid cached lightmap mesh list");
   std::vector<CachedLightmapMesh> meshes;
@@ -177,27 +198,26 @@ std::vector<CachedLightmapMesh> decodeMeshes(const Json& items)
     m.name = item.at("name").get<std::string>();
     m.uv.width = item.at("width").get<uint32_t>();
     m.uv.height = item.at("height").get<uint32_t>();
-    const auto& verts = item.at("vertices").get_binary();
-    const auto& indices = item.at("indices").get_binary();
-    if (verts.size() % 16 || indices.size() % 4)
-      throw std::runtime_error("Invalid cached mesh data length");
-    for (size_t p = 0; p < verts.size(); p += 16)
-      m.uv.vertices.push_back({{std::bit_cast<float>(get32(verts, p)),
-                                std::bit_cast<float>(get32(verts, p + 4))},
-                               get32(verts, p + 8), get32(verts, p + 12)});
-    for (size_t p = 0; p < indices.size(); p += 4)
-      m.uv.indices.push_back(get32(indices, p));
+    m.uv.vertices =
+        readArray<LightmapUvVertex>(content.blob, item.at("vertices"));
+    m.uv.indices = readArray<uint32_t>(content.blob, item.at("indices"));
     meshes.push_back(std::move(m));
   }
   return meshes;
 }
 
 /**********************************************************/
-void writeCache(const std::filesystem::path& path, const Json& root,
-                const char* cacheMagic)
+void writeCache(const std::filesystem::path& path, const char* cacheMagic,
+                const std::string& fingerprint, const CacheContent& content)
 /**********************************************************/
 {
-  const auto bytes = Json::to_cbor(root);
+  std::vector<uint8_t> bytes = Json::to_cbor(content.metadata);
+  CacheHeader header{};
+  std::memcpy(header.magic, cacheMagic, sizeof(header.magic));
+  std::memcpy(header.fingerprint, fingerprint.data(), fingerprintSize);
+  header.metadataSize = bytes.size();
+  bytes.insert(bytes.end(), content.blob.begin(), content.blob.end());
+  header.checksum = checksum(bytes);
   if (bytes.size() > maxCacheBytes)
     throw std::runtime_error("Lightmap cache exceeds size limit");
   std::filesystem::create_directories(path.parent_path());
@@ -210,10 +230,7 @@ void writeCache(const std::filesystem::path& path, const Json& root,
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
     if (!out)
       throw std::runtime_error("Cannot create lightmap cache");
-    out.write(cacheMagic, 8);
-    const uint64_t hash = checksum(bytes);
-    for (int i = 0; i < 8; ++i)
-      out.put(char(hash >> (i * 8)));
+    out.write(reinterpret_cast<const char*>(&header), sizeof(header));
     out.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     out.close();
     if (!out)
@@ -235,75 +252,90 @@ void writeCache(const std::filesystem::path& path, const Json& root,
 }
 
 /**********************************************************/
-std::optional<Json> readCache(const std::filesystem::path& path,
-                              const char* cacheMagic)
+// Returns nothing if there is no file, or if it is stale
+std::optional<CacheContent> readCache(const std::filesystem::path& path,
+                                      const char* cacheMagic,
+                                      const std::string& fingerprint)
 /**********************************************************/
 {
   if (!std::filesystem::exists(path))
     return std::nullopt;
   const auto size = std::filesystem::file_size(path);
-  if (size < 16 || size > maxCacheBytes + 16)
-    throw std::runtime_error("Invalid lightmap cache size");
   std::ifstream in(path, std::ios::binary);
-  std::vector<uint8_t> file(size);
-  if (!in.read(reinterpret_cast<char*>(file.data()), size))
-    throw std::runtime_error("Cannot read lightmap cache");
-  if (std::memcmp(file.data(), cacheMagic, 8) != 0)
+  CacheHeader header;
+  if (size < sizeof(header) || size > maxCacheBytes + sizeof(header) ||
+      !in.read(reinterpret_cast<char*>(&header), sizeof(header)))
+    throw std::runtime_error("Invalid lightmap cache size");
+  if (std::memcmp(header.magic, cacheMagic, magicTypeSize) != 0)
     throw std::runtime_error("Unsupported lightmap cache format");
-  uint64_t expected = 0;
-  for (int i = 0; i < 8; ++i)
-    expected |= uint64_t(file[8 + i]) << (i * 8);
-  std::vector<uint8_t> bytes(file.begin() + 16, file.end());
-  if (checksum(bytes) != expected)
+  if (std::memcmp(header.magic, cacheMagic, sizeof(header.magic)) != 0 ||
+      fingerprint != std::string_view(header.fingerprint, fingerprintSize))
+    return std::nullopt;
+
+  CacheContent content;
+  content.blob.resize(size - sizeof(header));
+  if (!in.read(reinterpret_cast<char*>(content.blob.data()),
+               std::streamsize(content.blob.size())))
+    throw std::runtime_error("Cannot read lightmap cache");
+  if (header.metadataSize > content.blob.size() ||
+      checksum(content.blob) != header.checksum)
     throw std::runtime_error("Lightmap cache checksum mismatch");
-  return Json::from_cbor(bytes);
+  const auto metadataEnd =
+      content.blob.begin() + std::ptrdiff_t(header.metadataSize);
+  content.metadata = Json::from_cbor(content.blob.begin(), metadataEnd);
+  content.blob.erase(content.blob.begin(), metadataEnd);
+  return content;
 }
 }  // namespace
 
 /**********************************************************/
-void saveLightmapCache(const std::filesystem::path& path, const LightmapCache& c)
+void saveLightmapCache(const std::filesystem::path& path,
+                       const LightmapCache& c)
 /**********************************************************/
 {
   validate(c);
-  Json root = {{"version", 1}, {"fingerprint", c.fingerprint},
-               {"resolution", c.resolution}, {"samples", c.samples},
-               {"bounces", c.bounces},
-               {"maxIrradiance", c.maxIrradiance}, {"padding", c.padding},
-               {"meshes", encodeMeshes(c.meshes)}, {"instances", Json::array()}};
+  CacheContent content;
+  content.metadata = {{"resolution", c.resolution},
+                      {"samples", c.samples},
+                      {"bounces", c.bounces},
+                      {"maxIrradiance", c.maxIrradiance},
+                      {"padding", c.padding},
+                      {"meshes", encodeMeshes(c.meshes, content.blob)},
+                      {"instances", Json::array()}};
   if (c.misEnabled)
-    root["misEnabled"] = *c.misEnabled;
+    content.metadata["misEnabled"] = *c.misEnabled;
   for (const auto& i : c.instances)
-    root["instances"].push_back(
-        {{"name", i.name}, {"mesh", i.meshName}, {"width", i.image.width},
-         {"height", i.image.height}, {"pixels", Json::binary(i.image.pixels)}});
-  writeCache(path, root, magic);
+    content.metadata["instances"].push_back(
+        {{"name", i.name},
+         {"mesh", i.meshName},
+         {"width", i.image.width},
+         {"height", i.image.height},
+         {"pixels", appendArray(content.blob, i.image.pixels)}});
+  writeCache(path, lightmapMagic, c.fingerprint, content);
 }
 
 /**********************************************************/
-std::optional<LightmapCache> loadLightmapCache(
-    const std::filesystem::path& path, const std::string& fingerprint)
+std::optional<LightmapCache>
+loadLightmapCache(const std::filesystem::path& path,
+                  const std::string& fingerprint)
 /**********************************************************/
 {
   try
   {
-    auto content = readCache(path, magic);
+    const auto content = readCache(path, lightmapMagic, fingerprint);
     if (!content)
       return std::nullopt;
-    const auto& root = *content;
-    if (root.at("version").get<uint32_t>() != 1)
-      throw std::runtime_error("Unsupported lightmap cache version");
+    const Json& root = content->metadata;
     LightmapCache c;
-    c.fingerprint = root.at("fingerprint").get<std::string>();
-    if (c.fingerprint != fingerprint)
-      return std::nullopt;
+    c.fingerprint = fingerprint;
     c.resolution = root.at("resolution").get<uint32_t>();
     c.samples = root.at("samples").get<uint32_t>();
     c.bounces = root.at("bounces").get<uint32_t>();
-    c.maxIrradiance = root.value("maxIrradiance", 10.0f);
+    c.maxIrradiance = root.at("maxIrradiance").get<float>();
     if (root.contains("misEnabled"))
       c.misEnabled = root.at("misEnabled").get<bool>();
     c.padding = root.at("padding").get<uint32_t>();
-    c.meshes = decodeMeshes(root.at("meshes"));
+    c.meshes = decodeMeshes(*content);
     for (const auto& item : root.at("instances"))
     {
       CachedLightmapInstance i;
@@ -312,7 +344,7 @@ std::optional<LightmapCache> loadLightmapCache(
       i.image.width = item.at("width").get<uint32_t>();
       i.image.height = item.at("height").get<uint32_t>();
       i.image.format = core::ImageFormat::RGBA32_SFLOAT;
-      i.image.pixels = item.at("pixels").get_binary();
+      i.image.pixels = readArray<uint8_t>(content->blob, item.at("pixels"));
       c.instances.push_back(std::move(i));
     }
     validate(c);
@@ -320,7 +352,8 @@ std::optional<LightmapCache> loadLightmapCache(
   }
   catch (const Json::exception& e)
   {
-    throw std::runtime_error(std::string("Invalid lightmap cache: ") + e.what());
+    throw std::runtime_error(std::string("Invalid lightmap cache: ") +
+                             e.what());
   }
 }
 
@@ -330,38 +363,37 @@ void saveLightmapUvCache(const std::filesystem::path& path,
 /**********************************************************/
 {
   validate(c);
-  Json root = {{"version", 1}, {"fingerprint", c.fingerprint},
-               {"resolution", c.resolution}, {"padding", c.padding},
-               {"meshes", encodeMeshes(c.meshes)}};
-  writeCache(path, root, uvMagic);
+  CacheContent content;
+  content.metadata = {{"resolution", c.resolution},
+                      {"padding", c.padding},
+                      {"meshes", encodeMeshes(c.meshes, content.blob)}};
+  writeCache(path, uvMagic, c.fingerprint, content);
 }
 
 /**********************************************************/
-std::optional<LightmapUvCache> loadLightmapUvCache(
-    const std::filesystem::path& path, const std::string& fingerprint)
+std::optional<LightmapUvCache>
+loadLightmapUvCache(const std::filesystem::path& path,
+                    const std::string& fingerprint)
 /**********************************************************/
 {
   try
   {
-    auto content = readCache(path, uvMagic);
+    const auto content = readCache(path, uvMagic, fingerprint);
     if (!content)
       return std::nullopt;
-    const auto& root = *content;
-    if (root.at("version").get<uint32_t>() != 1)
-      throw std::runtime_error("Unsupported lightmap UV cache version");
+    const Json& root = content->metadata;
     LightmapUvCache c;
-    c.fingerprint = root.at("fingerprint").get<std::string>();
-    if (c.fingerprint != fingerprint)
-      return std::nullopt;
+    c.fingerprint = fingerprint;
     c.resolution = root.at("resolution").get<uint32_t>();
     c.padding = root.at("padding").get<uint32_t>();
-    c.meshes = decodeMeshes(root.at("meshes"));
+    c.meshes = decodeMeshes(*content);
     validate(c);
     return c;
   }
   catch (const Json::exception& e)
   {
-    throw std::runtime_error(std::string("Invalid lightmap UV cache: ") + e.what());
+    throw std::runtime_error(std::string("Invalid lightmap UV cache: ") +
+                             e.what());
   }
 }
 }  // namespace scene
