@@ -225,6 +225,10 @@ void Application::headlessRun()
   for (uint32_t frameID = 0; frameID < m_headlessFrameCount && !m_headlessClose;
        frameID++)
   {
+#ifdef PROFILE_APP
+    // Without this, the timer sections of all frames pile up in one frame
+    m_profileTimeline->frameAdvance();
+#endif
     progress.update(frameID, m_headlessFrameCount);
     IRenderContext* frameCtx = nullptr;
     if ((frameCtx = m_backend->beginFrame()))

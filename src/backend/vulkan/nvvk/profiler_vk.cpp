@@ -233,12 +233,13 @@ VkQueryPool ProfilerGpuTimer::getPool(PoolContainer& container, uint32_t idx,
   idxInPool = idx % PoolContainer::POOL_QUERY_COUNT;
 
   // early out
-  if (idx <= container.queryPoolSize)
+  if (idx < container.queryPoolSize)
   {
     return container.queryPools[idx / PoolContainer::POOL_QUERY_COUNT];
   }
 
-  resizePool(container, idx);
+  // idx is zero-based, so the pool must hold one query more
+  resizePool(container, idx + 1);
   return container.queryPools[idx / PoolContainer::POOL_QUERY_COUNT];
 }
 
