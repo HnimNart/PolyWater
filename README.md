@@ -14,9 +14,12 @@ Parts of this framework were written with help from AI.
 ### Generic Features
 
 **Scene & Asset Pipeline**
-- glTF scene loading with support for meshes, materials, instances, and lights
+- glTF and OBJ model loading with support for meshes, materials, instances, and lights
 - Object and light picker with a move/rotate/scale gizmo in the viewport and a window with all options of the selected object (click to select, Esc to deselect, 1/2/3 to switch tool, Ctrl+L to show or hide light gizmos, Ctrl+Q to quit the app)
-- Undo and redo of instance and light edits (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo)
+- Add and delete instances, lights, meshes and textures, and edit materials, from the Scene window (Delete removes the selected instance or light)
+- Undo and redo of scene edits (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo)
+- Scene info tab with triangle, vertex and meshlet counts, bounds and memory use
+- Save the edited scene to JSON (Ctrl+S)
 - Scene manager with support for instancing and scene graph traversal
 
 **Shading & Materials**
@@ -55,13 +58,6 @@ Parts of this framework were written with help from AI.
 
 
 **Global illumination**
-- Real-time single-bounce diffuse surface-cache GI in Raster and Meshlet
-  modes, using hardware ray queries. One lighting sample is stored per
-  triangle and refreshed over eight frames, including after light or instance
-  changes. This is a coarse approximation, not Unity's implementation: large
-  triangles and rapid changes can show artifacts or lag, and stochastic
-  sampling can be noisy. Adjust the ray count in the Render panel; real-time
-  GI replaces baked indirect lighting while enabled.
 - Bake lightmaps for diffuse GI for raster pipelines
 
 **Path Tracing**
@@ -103,6 +99,7 @@ src/
 │
 ├─ backend/                 # Low-level Render Hardware Interface (RHI)
 │  ├─ interfaces/           # Abstract RHI interfaces (IRenderContext, IRenderBackend)
+│  ├─ metal/                # Metal implementation (macOS, work in progress)
 │  └─ vulkan/               # Concrete Vulkan implementation
 │     ├─ compiler/          # Slang/SPIR-V compilation logic
 │     ├─ core/              # Context, Swapchain, and Frame Sync managers
@@ -114,15 +111,17 @@ src/
 │  └─ [utils]               # Math, Logging, File I/O, Profiling, Timers
 │
 ├─ renderer/                # High-level Rendering Logic
-│  ├─ interfaces/           # Render interfaces (IRenderGraph, IToneMapper)
+│  ├─ interfaces/           # Render interfaces (render graph, passes, tone mapper)
 │  └─ vulkan/               # Vulkan-specific renderer implementation
-│     ├─ passes/            # Render Passes (Raster, RayTrace, Sky, ToneMap, UI)
-│     └─ Renderer.cpp       # Main rendering loop orchestration
+│     ├─ passes/            # Render Passes (Raster, Meshlet, RayTrace, Sky, ToneMap, UI)
+│     └─ vulkan_renderer.cpp # Main rendering loop orchestration
 │
 ├─ scene/                   # Scene Management
-│  ├─ gltf/ & obj/          # Asset loaders
-│  ├─ Scene.h               # Scene graph definitions
-│  └─ SceneManager          # Asset registry and scene traversal
+│  ├─ lightmap/             # Lightmap UVs, surfaces and cache
+│  ├─ lights/               # Light data processing
+│  ├─ models/               # glTF and OBJ loaders, mesh optimizer
+│  ├─ resources/            # Scene resource types and managers
+│  └─ scene_*.cpp           # Scene loading, saving, editing and picking
 │
 └─ shaders/                 # Slang Shader Library
    ├─ entrypoints/          # Shader Stages
@@ -136,127 +135,186 @@ src/
    └─ shared/               # C++/Slang shared structs and bindings
 ```
 
-### INSTALLATION
+---
 
-## Cloning
-```
-$ git clone --recursive git@github.com:HnimNart/VulkanRenderer.git
-```
+## Getting Started
 
-In case you forgot:
-```
-git submodule init
-git submodule update
-```
+The Vulkan app is developed and tested on Linux (x86_64). Windows is untested, and the macOS (Metal) app is still in progress.
 
-## Post Cloning
-```
-# Download Vulkan SDK and unpack inside 'ext' directory
-# Vulkan SDK homepage: https://vulkan.lunarg.com/sdk/home
-# Example (replace VERSION with desired version):
-# wget -O vulkansdk.tar.gz https://sdk.lunarg.com/sdk/download/VERSION/linux/vulkan-sdk-VERSION.tar.gz
-# mkdir -p ext
-# tar -xzf vulkansdk.tar.gz -C ext
+### Requirements
 
-# Basic X11 development libraries
-$ sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev
+**GPU:** a Vulkan 1.4 driver with support for ray tracing pipelines, ray queries, mesh shaders and shader objects. These extensions are required at startup, also in Raster mode.
 
-# Additional XCB libraries
-$ sudo apt install libxcb1-dev libxcb-keysyms1-dev
+**Tools:** Clang with C++20 support, CMake 3.25 or newer, Ninja, Make, Git and ccache. The CMake presets use Clang, Ninja and ccache, so all three must be installed.
 
-# Threading and OpenGL support
-$ sudo apt install libtbb-dev libgl-dev
+Ubuntu / Debian:
 
-
-# Optional
-$ sudo apt install ccache
+```sh
+sudo apt install clang cmake ninja-build make git ccache curl xz-utils nlohmann-json3-dev \
+  libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev \
+  libxcb1-dev libxcb-keysyms1-dev libtbb-dev libgl-dev libvulkan1
 ```
 
-## Build
+Arch:
 
-A `Makefile` is provided as a convenience wrapper around CMake. It uses CMake presets defined in `CMakePresets.json`.
+```sh
+sudo pacman -S --needed clang cmake ninja make git ccache curl xz nlohmann-json \
+  libx11 libxrandr libxinerama libxcursor libxi libxcb vulkan-icd-loader
+```
 
-### Available presets
+Optional:
+- `zenity` or `kdialog` for the open and save file dialogs
+- The CUDA toolkit for the GPU monitor on NVIDIA cards, see [step 3](#3-install-cuda-optional)
+
+The Vulkan SDK does not include a GPU driver. Install the driver for your card separately.
+
+### 1. Clone
+
+```sh
+git clone --recursive git@github.com:HnimNart/PolyWater.git
+cd PolyWater
+```
+
+If you cloned without `--recursive`:
+
+```sh
+git submodule update --init --recursive
+```
+
+The `ext/bvh` submodule and GoogleTest are fetched from GitHub over SSH, so you need an [SSH key on your GitHub account](https://docs.github.com/en/authentication/connecting-to-github-with-ssh).
+
+### 2. Install the Vulkan SDK
+
+CMake looks for the [Vulkan SDK](https://vulkan.lunarg.com/sdk/home) in `ext/vulkansdk/x86_64`. Unpack it there without the version folder that the archive contains:
+
+```sh
+VERSION=1.4.341.0   # or a newer 1.4 release
+mkdir -p ext/vulkansdk
+curl -L "https://sdk.lunarg.com/sdk/download/$VERSION/linux/vulkansdk-linux-x86_64-$VERSION.tar.xz" \
+  | tar -xJ --strip-components=1 -C ext/vulkansdk
+```
+
+Check that the files ended up in the right place:
+
+```sh
+ls ext/vulkansdk/x86_64/include/vulkan/vulkan.h
+```
+
+You don't need to source the SDK's `setup-env.sh` or set `VULKAN_SDK`. To see which versions are available, look at the [SDK download page](https://vulkan.lunarg.com/sdk/home#linux). To switch version, delete `ext/vulkansdk` and `build/`, then repeat this step and configure again.
+
+### 3. Install CUDA (optional)
+
+CUDA is only used for the NVML Monitor window, which shows GPU load, memory, clocks and power on NVIDIA cards in `dev` and `debug` builds. Everything else builds and runs without it.
+
+Ubuntu (from the `multiverse` repository):
+
+```sh
+sudo apt install nvidia-cuda-toolkit
+```
+
+Arch:
+
+```sh
+sudo pacman -S cuda
+```
+
+For a newer version on Ubuntu, or for another distribution, follow NVIDIA's [CUDA installation guide for Linux](https://docs.nvidia.com/cuda/cuda-installation-guide-linux/).
+
+CMake finds CUDA if `nvcc` is on your `PATH` (on Arch, log in again after installing) or if it is installed in `/usr/local/cuda`. For any other location, set `CUDAToolkit_ROOT` when you configure:
+
+```sh
+CUDAToolkit_ROOT=/path/to/cuda make configure preset=dev
+```
+
+`make configure` prints `NVML Support: ENABLED` when it has found CUDA. If you install CUDA after the first build, run `make configure` again.
+
+### 4. Configure, build and run
+
+```sh
+make configure
+make build
+make run_new_world
+```
+
+The first configure needs internet access. It downloads Slang, Open Image Denoise, zstd, zlib-ng, xatlas and GoogleTest.
+
+---
+
+## Building
+
+The `Makefile` is a thin wrapper around CMake and the presets in `CMakePresets.json`. Pass `preset=<name>` to any of the commands below to choose a build type:
 
 | Preset | Build type | Notes |
 |---|---|---|
 | `release` | Release (`-O3`) | Default |
-| `debug` | Debug (`-g -O0`) | Full debug info and warnings |
-| `relwithdebinfo` | RelWithDebInfo (`-O2 -g`) | Optimised with debug symbols |
-| `dev` | RelWithDebInfo | Alias for `relwithdebinfo` |
+| `dev` | RelWithDebInfo (`-O2 -g`) | Optimised with debug symbols and the built-in profiler |
+| `debug` | Debug (`-g -O0`) | Full debug info, warnings and the built-in profiler |
 
-### Configure
+| Command | What it does |
+|---|---|
+| `make configure` | Generates the build files in `build/`. Run it once before the first build, and again when you switch preset. |
+| `make build` | Compiles everything |
+| `make rebuild` | Cleans and compiles again |
+| `make run_<target>` | Builds, then runs `build/bin/<BuildType>/<target>` |
+| `make test` | Builds and runs the unit tests |
+| `make clear_cache` | Deletes the model cache |
+| `make clean` | Deletes `build/` and the model cache, and **clears your whole ccache**, including entries from other projects |
+| `make help` | Lists the main targets |
 
-Run the CMake configure step (generates build files in `build/`):
-
-```sh
-make configure              # uses the default 'release' preset
-make configure preset=debug
-```
-
-### Build
-
-Compile the project (runs configure automatically if needed):
-
-```sh
-make build                  # release build
-make build preset=debug     # debug build
-```
-
-To do a clean rebuild from scratch:
+For example, to build and run with debug symbols and the profiler:
 
 ```sh
-make rebuild preset=release
+make configure preset=dev
+make run_new_world preset=dev
 ```
 
-### Install
+All presets share the `build/` directory, and each build type has its own folder under `build/bin/`.
+
+## Running
+
+Pass arguments to the app with `args`:
 
 ```sh
-make install
+make run_new_world args="--scene sponza.json --mode Raster"
 ```
 
-### Run an application
+| Option | Description |
+|---|---|
+| `--scene <file>` | Scene to load, as an absolute path or relative to `assets/scenes/` (default: `default_scene.json`) |
+| `--mode <mode>` | `PathTracing` (default), `Raster` or `Meshlet` |
+| `--headless` | Render without a window and save the image |
+| `--frames <n>` | Number of frames to render in headless mode (default: 100) |
+| `--help` | List all options |
 
-Use the `run_<target>` pattern to build and then execute a binary. The binary is looked up under `build/bin/<ConfigType>/`.
+Headless mode writes the result to `new_world.jpg` next to the executable and replaces the previous one:
 
 ```sh
-make run_new_world                          # run the Vulkan app
-make run_new_world args="--scene foo.json"  # pass extra arguments
+make run_new_world args="--headless --frames 300 --scene cornell_box.json"
 ```
 
-Runtime-compiled Vulkan shaders are cached in `.cache/shaders`. The cache is
-reused on startup and shader reload; changing a shader or one of its Slang
-dependencies recompiles the affected shader. Delete this directory to clear it.
+You can also open scenes with Ctrl+O, or drop files on the window: scenes (`.json`), models (`.gltf`, `.glb`, `.obj`) and environment maps (`.hdr`).
 
-### Run unit tests
+### Caches
 
-Builds and runs the standalone test suite (no Vulkan/GLFW/Slang required):
+Generated files are stored in `.cache/` and are safe to delete:
+
+- `.cache/shaders`: shaders compiled at runtime. Changing a shader or one of its Slang dependencies recompiles only the affected shaders. Press F5 in the app to reload shaders.
+- `.cache/models`: processed models
+- `.cache/lightmaps`: baked lightmaps. If you delete these, you have to bake them again.
+
+## Testing
 
 ```sh
 make test
 ```
 
-### Clean
-
-Remove the build directory and clear the ccache and model cache:
+This is a separate debug build in `build/tests`. It does not need the Vulkan SDK, and you don't have to run `make configure` first. The full test suite, which also covers the scene and Vulkan code, is built by `make build`:
 
 ```sh
-make clean
+./build/bin/Release/unit_tests
 ```
 
-To remove only the downloaded model cache:
-
-```sh
-make clear_cache
-```
-
-### Quick reference
-
-```sh
-make help
-```
-
-
+---
 
 ## TODOS
 - [x] Scene Loader & Specification: Finalize the glTF/JSON scene schema.
