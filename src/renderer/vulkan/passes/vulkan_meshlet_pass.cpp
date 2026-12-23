@@ -358,6 +358,15 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
 
   // THE SINGLE GLOBAL DISPATCH
   uint32_t taskGroupCount = (constants.totalSceneMeshlets + 31) / 32;
+  if (rasterParams.depthPrepassEnabled)
+  {
+    drawDepthPrepass(cmd, taskGroupCount);
+
+    // Only the visible surface passes, so each pixel is lit once
+    vkCmdSetDepthWriteEnable(cmd, VK_FALSE);
+    vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_EQUAL);
+    vkCmdSetColorWriteMaskEXT(cmd, 0, 3, colorWriteMasks);
+  }
   vkCmdDrawMeshTasksEXT(cmd, taskGroupCount, 1, 1);
 
   // Advance frame index for the next execute
@@ -377,6 +386,31 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
 #ifdef PROFILE_APP
   if (_profActive)
     m_gpuTimer->cmdFrameEndSection(cmd, _profId);
+#endif
+}
+
+/**********************************************************/
+void VulkanMeshletPass::drawDepthPrepass(VkCommandBuffer cmd,
+                                         uint32_t taskGroupCount) const
+/**********************************************************/
+{
+#ifdef PROFILE_APP
+  core::ProfilerTimeline::FrameSectionID section{};
+  if (m_gpuTimer)
+    section = m_gpuTimer->cmdFrameBeginSection(cmd, "Depth Prepass");
+#endif
+
+  constexpr VkShaderStageFlagBits stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+  constexpr VkShaderEXT noShader = VK_NULL_HANDLE;
+  constexpr VkColorComponentFlags noColor[3] = {};
+  vkCmdBindShadersEXT(cmd, 1, &stage, &noShader);
+  vkCmdSetColorWriteMaskEXT(cmd, 0, 3, noColor);
+  vkCmdDrawMeshTasksEXT(cmd, taskGroupCount, 1, 1);
+  vkCmdBindShadersEXT(cmd, 1, &stage, &m_fragmentShader);
+
+#ifdef PROFILE_APP
+  if (m_gpuTimer)
+    m_gpuTimer->cmdFrameEndSection(cmd, section);
 #endif
 }
 

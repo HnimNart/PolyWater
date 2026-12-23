@@ -155,7 +155,7 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                            "Note: Wide lines require hardware support.");
       }
 
-      if (currentMode == "Raster")
+      if (currentMode == "Raster" || currentMode == "Meshlet")
       {
         bool depthPrepass = params.depthPrepassEnabled != 0;
         if (PE::Checkbox("Depth Prepass", &depthPrepass))

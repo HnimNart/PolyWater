@@ -61,6 +61,10 @@ private:
   void compileShaders();
   void allocateDynamicBuffers(nvvk::ResourceAllocator& allocator);
 
+  // Draws the meshlets without a fragment shader or color writes. Leaves color
+  // writes off.
+  void drawDepthPrepass(VkCommandBuffer cmd, uint32_t taskGroupCount) const;
+
   FragmentStatistics m_fragmentStatistics;
   VulkanContextManager* m_context_manager = nullptr;
   const nvvk::DescriptorPack& m_descPack;
