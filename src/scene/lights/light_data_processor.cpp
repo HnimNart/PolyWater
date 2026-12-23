@@ -120,6 +120,31 @@ void LightDataProcessor::uploadAreaLights(
 }
 
 /**********************************************************/
+void LightDataProcessor::uploadPunctualLights(
+    const Scene& scene, const std::shared_ptr<IDeviceAssets>& deviceResources,
+    shaderio::PunctualLights& punctual)
+/**********************************************************/
+{
+  if (punctual.lightBufferIndex != -1)
+  {
+    deviceResources->destroyBuffer(punctual.lightBufferIndex);
+  }
+  punctual = {};
+  if (scene.punctualLights.empty())
+  {
+    return;
+  }
+
+  const std::span lights(scene.punctualLights);
+  const auto handle = deviceResources->upload(
+      {reinterpret_cast<const uint8_t*>(lights.data()), lights.size_bytes()});
+  punctual = {.lights = {.address = handle.get()},
+              .lightBufferIndex = handle.id,
+              .numLights = static_cast<int>(lights.size()),
+              .totalPower = computeAnalyticalLightContribution(scene)};
+}
+
+/**********************************************************/
 std::pair<std::vector<float>, std::vector<shaderio::TriangleLight>>
 LightDataProcessor::extractAreaLights(const Scene& scene)
 /**********************************************************/
@@ -373,10 +398,8 @@ void LightDataProcessor::uploadEnvmap(
 float LightDataProcessor::computeAnalyticalLightContribution(const Scene& scene)
 /**********************************************************/
 {
-  const shaderio::SceneInfo& sceneInfo = scene.sceneInfo;
-
   float totalAnalyticalPower{0.0f};
-  for (const auto& l : sceneInfo.light.punctual.lights)
+  for (const auto& l : scene.punctualLights)
   {
 
     // Calculate base Luminance

@@ -192,9 +192,11 @@ struct PunctualLight
 
 struct PunctualLights
 {
+  DevicePtr<PunctualLight> lights = {};
+  uint lightBufferIndex = -1;
+  int numLights = 0;
   float totalPower = 0.0f;
-  int numLights;
-  PunctualLight lights[MAX_LIGHTS];
+  uint pad = 0;
 };
 CHECK_STRUCT_ALIGNMENT(PunctualLights)
 

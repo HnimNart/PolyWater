@@ -91,19 +91,13 @@ trackPunctualLights(core::EditHistory& history,
 /**********************************************************/
 {
   const auto read = [&resources]
-  {
-    const auto& punctual = resources.sceneInfo().light.punctual;
-    const int count = std::clamp(punctual.numLights, 0, MAX_LIGHTS);
-    return LightsEdit{{punctual.lights, punctual.lights + count}};
-  };
+  { return LightsEdit{resources.getPunctualLights()}; };
   const auto apply = [&resources, onCountChanged = std::move(onCountChanged)](
                          const LightsEdit& edit)
   {
-    auto& punctual = resources.sceneInfo().light.punctual;
-    const int count = static_cast<int>(edit.lights.size());
-    const bool countChanged = punctual.numLights != count;
-    std::ranges::copy(edit.lights, punctual.lights);
-    punctual.numLights = count;
+    auto& lights = resources.getPunctualLights();
+    const bool countChanged = lights.size() != edit.lights.size();
+    lights = edit.lights;
     resources.onLightChange(LightChangedBitMask::PunctualLightChanged);
     if (countChanged && onCountChanged)
     {

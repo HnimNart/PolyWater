@@ -158,9 +158,9 @@ void LightResourceManager::uploadLights(LightChangedBitMask mask)
     m_lights.uploadAreaLights(*m_scene, m_deviceResources,
                               sceneInfo.light.areaLight);
 
-  if (mask != LightChangedBitMask::NoneChanged)
-    sceneInfo.light.punctual.totalPower =
-        m_lights.computeAnalyticalLightContribution(*m_scene);
+  if (mask & LightChangedBitMask::PunctualLightChanged)
+    m_lights.uploadPunctualLights(*m_scene, m_deviceResources,
+                                  sceneInfo.light.punctual);
 }
 
 /**********************************************************/

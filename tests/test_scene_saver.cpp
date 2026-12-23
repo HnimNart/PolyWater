@@ -3,8 +3,8 @@
 #include <chrono>
 #include <filesystem>
 
-#include "scene/scene_loader.hpp"
 #include "scene/resources/scene_resources.hpp"
+#include "scene/scene_loader.hpp"
 #include "scene/scene_saver.hpp"
 
 TEST(SceneSaver, SavesLoadableSceneJson)
@@ -98,11 +98,11 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   auto& info = resources.sceneInfo();
   info.light.backgroundColor = {0.2f, 0.3f, 0.4f};
   info.light.useSky = true;
-  info.light.punctual.numLights = 1;
-  info.light.punctual.lights[0].type = shaderio::LightType::eDirectional;
-  info.light.punctual.lights[0].position = {2.0f, 3.0f, 4.0f};
-  info.light.punctual.lights[0].color = {1.0f, 1.0f, 1.0f};
-  info.light.punctual.lights[0].intensity = 5.0f;
+  auto& light = resources.getPunctualLights().emplace_back();
+  light.type = shaderio::LightType::eDirectional;
+  light.position = {2.0f, 3.0f, 4.0f};
+  light.color = {1.0f, 1.0f, 1.0f};
+  light.intensity = 5.0f;
 
   core::CameraManipulator camera;
   camera.setLookat({5.0f, 6.0f, 7.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});

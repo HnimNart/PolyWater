@@ -39,7 +39,7 @@ estimateDirectLightingPowerCDF(Light* light, float3 worldPos, float3 worldNormal
   if (selected.strategy == LightStrategy::eAnalytical)
   {
     AnalyticalLightSampler analyticalSampler =
-        AnalyticalLightSampler(&light->punctual.lights[0], light->punctual.numLights);
+        AnalyticalLightSampler(light->punctual.lights.get(), light->punctual.numLights);
     float randomSample = rnd(seed);
     ls = analyticalSampler.sample(worldPos, randomSample);
     validSample = ls.intensity > 0.0f;

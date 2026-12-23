@@ -376,7 +376,7 @@ void VulkanRendererElement::onUIRender()
     ImGui::Image(outputId, ImGui::GetContentRegionAvail());
     const ImVec2 viewportMin = ImGui::GetItemRectMin();
     const ImVec2 viewportSize = ImGui::GetItemRectSize();
-    m_lightEditor.renderGizmos(resourceManager.sceneInfo(), *camera,
+    m_lightEditor.renderGizmos(resourceManager.getPunctualLights(), *camera,
                                viewportMin, viewportSize);
     app::drawAxis(camera->getViewProjection());
     m_selectionEditor.renderHandles(resourceManager, *camera, viewportMin,

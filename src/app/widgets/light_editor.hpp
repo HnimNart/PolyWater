@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <span>
 
 #include "scene/resources/scene_resources.hpp"
 #include "sky.hpp"
@@ -24,9 +25,6 @@ namespace app
  */
 bool lightFields(shaderio::PunctualLight& light, CachedField& direction);
 
-// Removes a light. The lights after it move down by one index.
-void removeLight(shaderio::PunctualLights& lights, int index);
-
 class LightEditor
 {
 public:
@@ -35,7 +33,7 @@ public:
 
   // Draws the light markers, if enabled. Ctrl+L toggles them. Call inside the
   // viewport window.
-  void renderGizmos(const shaderio::SceneInfo& sceneInfo,
+  void renderGizmos(std::span<const shaderio::PunctualLight> lights,
                     const core::CameraManipulator& camera, ImVec2 viewportMin,
                     ImVec2 viewportSize);
 

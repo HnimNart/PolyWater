@@ -171,6 +171,48 @@ TEST(LightmapInvalidation, SceneEditsPreserveLightmapAssignments)
 }
 
 /**********************************************************/
+TEST(LightmapInvalidation, OnlyTheEnvironmentMapWaitsForItsUpload)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  auto& lights = resources.getPunctualLights();
+  const auto& punctual = resources.sceneInfo().light.punctual;
+  lights.push_back({.intensity = 1.0f,
+                    .type = shaderio::LightType::ePoint,
+                    .color = glm::vec3(1.0f)});
+  const auto revision = resources.contentRevision();
+
+  // Uploaded with the next frame, but it still has to count as a change
+  resources.onLightChange(scene::PunctualLightChanged);
+  EXPECT_EQ(device->begins, 0u);
+  EXPECT_EQ(device->ends, 0u);
+  EXPECT_TRUE(resources.dirty());
+  EXPECT_NE(resources.contentRevision(), revision);
+  EXPECT_NEAR(punctual.totalPower, 4.0f * std::numbers::pi_v<float>, 1e-4f);
+  EXPECT_EQ(punctual.numLights, 1);
+  EXPECT_NE(punctual.lights.address, 0u);
+
+  // Other changes keep the buffer
+  const auto buffer = punctual.lightBufferIndex;
+  resources.onLightChange(scene::AreaLightChanged);
+  EXPECT_EQ(device->begins, 0u);
+  resources.onLightChange(scene::EnvmapChanged);
+  EXPECT_EQ(device->begins, 1u);
+  EXPECT_EQ(device->ends, 1u);
+  EXPECT_TRUE(device->destroyedBuffers.empty());
+
+  // Without lights there is no buffer
+  lights.clear();
+  resources.onLightChange(scene::PunctualLightChanged);
+  EXPECT_EQ(device->destroyedBuffers, std::vector{buffer});
+  EXPECT_EQ(punctual.numLights, 0);
+  EXPECT_EQ(punctual.lights.address, 0u);
+  EXPECT_EQ(punctual.totalPower, 0.0f);
+}
+
+/**********************************************************/
 TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
 /**********************************************************/
 {

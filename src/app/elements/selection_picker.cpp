@@ -79,7 +79,7 @@ app::Selection app::SelectionPickerElement::pick(glm::vec2 mousePos)
     const glm::mat4 viewProj =
         m_camera->getPerspectiveMatrix() * m_camera->getViewMatrix();
     const auto light = app::pickLight(
-        m_sceneResources.data().sceneInfo, viewProj,
+        m_sceneResources.getPunctualLights(), viewProj,
         viewport->ContentRegionRect.Min, viewport->ContentRegionRect.GetSize(),
         ImVec2(mousePos.x, mousePos.y), viewport->Viewport->DpiScale);
     if (light)

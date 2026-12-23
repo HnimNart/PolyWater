@@ -27,7 +27,7 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
   }
 
   AnalyticalLightSampler analyticalSampler = AnalyticalLightSampler(
-      &light->punctual.lights[0], light->punctual.numLights);
+      light->punctual.lights.get(), light->punctual.numLights);
   color += analyticalSampler.estimateRasterLightingShadow(worldPos, N, pixelPos,
                                                           bsdf, shadowSamples);
   AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);

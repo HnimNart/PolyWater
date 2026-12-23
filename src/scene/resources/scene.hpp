@@ -15,7 +15,8 @@ struct Scene
   std::vector<shaderio::MeshPrimitive> meshes{};  // All meshes in the scene
   std::vector<shaderio::Instance> instances;      // All instances in the scene
   std::vector<shaderio::Material> materials;      // All materials in the scene
-  shaderio::SceneInfo sceneInfo;                  // Camera, lights etc.
+  std::vector<shaderio::PunctualLight> punctualLights;  // At most MAX_LIGHTS
+  shaderio::SceneInfo sceneInfo;                        // Camera, lights etc.
 
   // Misc
   float radius = 100.0f;                            // Scene Radius

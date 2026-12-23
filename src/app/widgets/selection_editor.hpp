@@ -54,7 +54,7 @@ private:
   TransformGizmo m_gizmo;
   std::optional<TransformGizmo::View> m_view;  // Set if drawn this frame
   CachedField m_field;  // Rotation or direction being edited
-  int m_lightCount = 0;
+  size_t m_lightCount = 0;
   bool m_popupWasOpen = false;
 };
 

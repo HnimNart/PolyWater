@@ -47,6 +47,14 @@ public:
                         const std::shared_ptr<IDeviceAssets>& deviceResources,
                         shaderio::AreaLight& areaLight);
 
+  /**
+   * Uploads the punctual lights to a new buffer, because frames in flight may
+   * still read the old one.
+   */
+  void uploadPunctualLights(
+      const Scene& scene, const std::shared_ptr<IDeviceAssets>& deviceResources,
+      shaderio::PunctualLights& punctual);
+
   // Uploads to GPU
   void uploadEnvmap(const EnvmapInfo& info,
                     const std::shared_ptr<IDeviceAssets>& deviceResources,

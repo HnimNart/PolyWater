@@ -126,6 +126,13 @@ public:
   {
     return m_scene_resources.materials;
   }
+  // Call onLightChange() after a change to upload it
+  /**********************************************************/
+  std::vector<shaderio::PunctualLight>& getPunctualLights()
+  /**********************************************************/
+  {
+    return m_scene_resources.punctualLights;
+  }
 
   // --- Data Accessors (Const) ---
   /**********************************************************/
@@ -154,6 +161,12 @@ public:
   /**********************************************************/
   {
     return m_scene_resources.materials;
+  }
+  /**********************************************************/
+  const std::vector<shaderio::PunctualLight>& getPunctualLights() const
+  /**********************************************************/
+  {
+    return m_scene_resources.punctualLights;
   }
   /**********************************************************/
   const std::vector<shaderio::MeshPrimitive>& getMeshes() const

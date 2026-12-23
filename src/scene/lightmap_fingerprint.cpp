@@ -207,12 +207,11 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
   f.scalar(info.light.useSky);
   f.scalar(info.light.useEnv);
   f.vec(info.light.backgroundColor);
-  if (info.light.punctual.numLights < 0 || info.light.punctual.numLights > MAX_LIGHTS)
+  if (scene.punctualLights.size() > MAX_LIGHTS)
     throw std::runtime_error("Lightmap fingerprint: invalid light count");
-  f.scalar(info.light.punctual.numLights);
-  for (int i = 0; i < info.light.punctual.numLights; ++i)
+  f.scalar(static_cast<int>(scene.punctualLights.size()));
+  for (const auto& l : scene.punctualLights)
   {
-    const auto& l = info.light.punctual.lights[i];
     f.vec(l.position);
     f.real(l.intensity);
     f.vec(l.direction);

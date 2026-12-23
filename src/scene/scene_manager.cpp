@@ -123,24 +123,26 @@ void SceneManager::buildSceneFromDefinition(
   shaderio::SceneInfo sceneInfo = m_scene_resources.sceneInfo();
   sceneInfo.light.useSky = data.useSky;
   sceneInfo.light.backgroundColor = data.backgroundColor;
-  sceneInfo.light.punctual.numLights = 0;
 
+  auto& lights = m_scene_resources.getPunctualLights();
+  lights.clear();
   for (const auto& l : data.lights)
   {
-    if (sceneInfo.light.punctual.numLights >= MAX_LIGHTS)
+    if (lights.size() >= MAX_LIGHTS)
     {
       break;
     }
 
-    auto& light = sceneInfo.light.punctual.lights[sceneInfo.light.punctual.numLights];
+    auto& light = lights.emplace_back();
     light.position = l.position;
     light.color = l.color;
     light.intensity = l.intensity;
     light.type = l.type;
-
-    sceneInfo.light.punctual.numLights++;
   }
-  sceneInfo.light.punctual.numLights = std::max(1, sceneInfo.light.punctual.numLights);
+  if (lights.empty())
+  {
+    lights.emplace_back();
+  }
 
   if (data.envmap.useEnvMap)
   {

@@ -43,8 +43,9 @@ float markerOuterRadius(const shaderio::PunctualLight& light)
 }  // namespace
 
 /**********************************************************/
-void drawLights(const shaderio::SceneInfo& sceneInfo, const glm::mat4& viewProj,
-                ImVec2 viewportMin, ImVec2 viewportSize)
+void drawLights(std::span<const shaderio::PunctualLight> lights,
+                const glm::mat4& viewProj, ImVec2 viewportMin,
+                ImVec2 viewportSize)
 /**********************************************************/
 {
   if (viewportSize.x <= 0.0f || viewportSize.y <= 0.0f)
@@ -58,10 +59,9 @@ void drawLights(const shaderio::SceneInfo& sceneInfo, const glm::mat4& viewProj,
                      viewportMin.y + viewportSize.y);
   drawList->PushClipRect(viewportMin, viewportMax, true);
 
-  int lightCount = std::clamp(sceneInfo.light.punctual.numLights, 0, MAX_LIGHTS);
-  for (int i = 0; i < lightCount; ++i)
+  for (int i = 0; i < static_cast<int>(lights.size()); ++i)
   {
-    const auto& light = sceneInfo.light.punctual.lights[i];
+    const auto& light = lights[i];
     if (light.type == shaderio::LightType::eDirectional)
       continue;
 
@@ -190,19 +190,17 @@ void drawLights(const shaderio::SceneInfo& sceneInfo, const glm::mat4& viewProj,
 }
 
 /**********************************************************/
-std::optional<uint32_t> pickLight(const shaderio::SceneInfo& sceneInfo,
-                                  const glm::mat4& viewProj, ImVec2 viewportMin,
-                                  ImVec2 viewportSize, ImVec2 mousePos,
-                                  float dpiScale)
+std::optional<uint32_t>
+pickLight(std::span<const shaderio::PunctualLight> lights,
+          const glm::mat4& viewProj, ImVec2 viewportMin, ImVec2 viewportSize,
+          ImVec2 mousePos, float dpiScale)
 /**********************************************************/
 {
   std::optional<uint32_t> picked;
   float pickedDepth = 0.0f;
-  const int lightCount =
-      std::clamp(sceneInfo.light.punctual.numLights, 0, MAX_LIGHTS);
-  for (int i = 0; i < lightCount; ++i)
+  for (size_t i = 0; i < lights.size(); ++i)
   {
-    const auto& light = sceneInfo.light.punctual.lights[i];
+    const auto& light = lights[i];
     ImVec2 center;
     if (light.type == shaderio::LightType::eDirectional ||
         !projectToScreen(light.position, viewProj, viewportMin, viewportSize,

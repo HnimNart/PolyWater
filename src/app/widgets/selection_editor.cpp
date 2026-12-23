@@ -49,7 +49,7 @@ void SelectionEditor::beginFrame(const scene::SceneResourcesManager& resources)
   m_gizmo.beginFrame();
 
   // Removing a light shifts the others, so the index may be another light
-  const int lightCount = resources.data().sceneInfo.light.punctual.numLights;
+  const size_t lightCount = resources.getPunctualLights().size();
   if (lightCount < m_lightCount)
   {
     clearLight();
@@ -159,8 +159,8 @@ void SelectionEditor::renderWindow(
 
   if (remove)
   {
-    removeLight(resources.sceneInfo().light.punctual,
-                static_cast<int>(m_selection.index));
+    auto& lights = resources.getPunctualLights();
+    lights.erase(lights.begin() + m_selection.index);
   }
   if (instance && changed)
   {
@@ -195,13 +195,13 @@ shaderio::PunctualLight*
 SelectionEditor::selectedLight(scene::SceneResourcesManager& resources)
 /**********************************************************/
 {
-  auto& lights = resources.sceneInfo().light.punctual;
+  auto& lights = resources.getPunctualLights();
   if (m_selection.type != Selection::Type::ePunctualLight ||
-      static_cast<int>(m_selection.index) >= lights.numLights)
+      m_selection.index >= lights.size())
   {
     return nullptr;
   }
-  return &lights.lights[m_selection.index];
+  return &lights[m_selection.index];
 }
 
 /**********************************************************/

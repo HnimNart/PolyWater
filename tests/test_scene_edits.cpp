@@ -60,9 +60,7 @@ protected:
     m_scene.init(std::make_shared<NullDeviceAssets>());
     addInstance();
     addInstance();
-    punctual().numLights = 2;
-    punctual().lights[0] = makeLight(10.0f);
-    punctual().lights[1] = makeLight(20.0f);
+    lights() = {makeLight(10.0f), makeLight(20.0f)};
     m_instances = scene::trackInstances(m_history, m_scene);
     m_lights = scene::trackPunctualLights(m_history, m_scene,
                                           [this] { ++m_countChanges; });
@@ -77,9 +75,9 @@ protected:
     m_scene.addInstance(std::move(instance));
   }
 
-  shaderio::PunctualLights& punctual()
+  std::vector<shaderio::PunctualLight>& lights()
   {
-    return m_scene.sceneInfo().light.punctual;
+    return m_scene.getPunctualLights();
   }
 
   /**********************************************************/
@@ -164,30 +162,28 @@ TEST_F(SceneEdits, addingAnInstanceKeepsEarlierSteps)
 // -----------------------------------------------------------------------
 TEST_F(SceneEdits, restoresARemovedLight)
 {
-  punctual().lights[0] = punctual().lights[1];
-  punctual().numLights = 1;
+  lights().erase(lights().begin());
   m_history.update(0);
   EXPECT_EQ(m_countChanges, 0);
 
   m_history.undo();
-  ASSERT_EQ(punctual().numLights, 2);
-  EXPECT_EQ(punctual().lights[0].intensity, 10.0f);
-  EXPECT_EQ(punctual().lights[1].intensity, 20.0f);
+  ASSERT_EQ(lights().size(), 2u);
+  EXPECT_EQ(lights()[0].intensity, 10.0f);
+  EXPECT_EQ(lights()[1].intensity, 20.0f);
   EXPECT_EQ(m_countChanges, 1);
 
   m_history.redo();
-  ASSERT_EQ(punctual().numLights, 1);
-  EXPECT_EQ(punctual().lights[0].intensity, 20.0f);
+  ASSERT_EQ(lights().size(), 1u);
+  EXPECT_EQ(lights()[0].intensity, 20.0f);
   EXPECT_EQ(m_countChanges, 2);
 }
 
 TEST_F(SceneEdits, editingALightDoesNotReportANewCount)
 {
-  punctual().lights[1].intensity = 5.0f;
-  punctual().totalPower = 99.0f;  // Computed, so not a step on its own
+  lights()[1].intensity = 5.0f;
   m_history.update(0);
   m_history.undo();
-  EXPECT_EQ(punctual().lights[1].intensity, 20.0f);
+  EXPECT_EQ(lights()[1].intensity, 20.0f);
   EXPECT_EQ(m_countChanges, 0);
 }
 
@@ -197,7 +193,7 @@ TEST_F(SceneEdits, editingALightDoesNotReportANewCount)
 TEST_F(SceneEdits, clearForgetsTheOldScene)
 {
   m_scene.getInstances()[1].translation.x = 1.0f;
-  punctual().lights[0].intensity = 5.0f;
+  lights()[0].intensity = 5.0f;
   endInstanceEdit();
 
   m_scene.clear();
@@ -208,5 +204,5 @@ TEST_F(SceneEdits, clearForgetsTheOldScene)
   EXPECT_FALSE(m_history.canUndo());
   m_history.undo();
   EXPECT_EQ(m_scene.getInstances().size(), 1u);
-  EXPECT_EQ(punctual().numLights, 0);
+  EXPECT_TRUE(lights().empty());
 }

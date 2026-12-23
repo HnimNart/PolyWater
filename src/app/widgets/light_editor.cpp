@@ -74,23 +74,7 @@ bool lightFields(shaderio::PunctualLight& light, CachedField& direction)
 }
 
 /**********************************************************/
-void removeLight(shaderio::PunctualLights& lights, int index)
-/**********************************************************/
-{
-  const int lightCount = std::clamp(lights.numLights, 0, MAX_LIGHTS);
-  if (index < 0 || index >= lightCount)
-  {
-    return;
-  }
-  for (int i = index; i < lightCount - 1; ++i)
-  {
-    lights.lights[i] = lights.lights[i + 1];
-  }
-  lights.numLights = lightCount - 1;
-}
-
-/**********************************************************/
-void LightEditor::renderGizmos(const shaderio::SceneInfo& sceneInfo,
+void LightEditor::renderGizmos(std::span<const shaderio::PunctualLight> lights,
                                const core::CameraManipulator& camera,
                                ImVec2 viewportMin, ImVec2 viewportSize)
 /**********************************************************/
@@ -108,7 +92,7 @@ void LightEditor::renderGizmos(const shaderio::SceneInfo& sceneInfo,
   }
   const glm::mat4 viewProj =
       camera.getPerspectiveMatrix() * camera.getViewMatrix();
-  drawLights(sceneInfo, viewProj, viewportMin, viewportSize);
+  drawLights(lights, viewProj, viewportMin, viewportSize);
 }
 
 /**********************************************************/
@@ -270,33 +254,30 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   }
 
   // Punctual Lights Section
-  int lightCount = std::clamp(sceneInfo.light.punctual.numLights, 0, MAX_LIGHTS);
+  auto& lights = resources.getPunctualLights();
   char punctualHeader[64];
   std::snprintf(punctualHeader, sizeof(punctualHeader),
-                "Punctual Lights (%d/%d)##PunctualLights", lightCount,
-                MAX_LIGHTS);
+                "Punctual Lights (%d/%d)##PunctualLights",
+                static_cast<int>(lights.size()), MAX_LIGHTS);
 
   if (ImGui::TreeNodeEx(punctualHeader, ImGuiTreeNodeFlags_DefaultOpen))
   {
     ImGui::Checkbox("Show Light Gizmos (Ctrl+L)###ShowLightGizmos",
                     &m_showGizmos);
 
-    if (lightCount < MAX_LIGHTS && ImGui::Button("+ Add Light"))
+    if (lights.size() < MAX_LIGHTS && ImGui::Button("+ Add Light"))
     {
-      auto& newLight = sceneInfo.light.punctual.lights[lightCount];
-      newLight = {};
+      auto& newLight = lights.emplace_back();
       newLight.type = shaderio::LightType::ePoint;
       newLight.position = glm::vec3(0.0f, 3.0f, 0.0f);
       newLight.direction = glm::vec3(0.0f, -1.0f, 0.0f);
       newLight.color = glm::vec3(1.0f);
       newLight.intensity = 10.0f;
       newLight.coneAngle = glm::radians(45.0f);
-      sceneInfo.light.punctual.numLights = lightCount + 1;
-      lightCount = sceneInfo.light.punctual.numLights;
       mask |= scene::LightChangedBitMask::PunctualLightChanged;
     }
 
-    if (lightCount < MAX_LIGHTS)
+    if (lights.size() < MAX_LIGHTS)
       ImGui::SameLine();
 
     if (ImGui::Button("Reload Lights"))
@@ -306,17 +287,17 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     int removeIndex = -1;
 
-    for (int i = 0; i < lightCount; ++i)
+    for (int i = 0; i < static_cast<int>(lights.size()); ++i)
     {
       ImGui::PushID(i);
-      auto& light = sceneInfo.light.punctual.lights[i];
+      auto& light = lights[i];
       int typeIdx = std::clamp(static_cast<int>(light.type), 0, 3);
 
       char lightLabel[64];
       std::snprintf(lightLabel, sizeof(lightLabel), "Light %d (%s)", i,
                     kLightTypeNames[typeIdx]);
 
-      ImGuiTreeNodeFlags flags = (i == 0 && lightCount == 1)
+      ImGuiTreeNodeFlags flags = (lights.size() == 1)
                                      ? ImGuiTreeNodeFlags_DefaultOpen
                                      : ImGuiTreeNodeFlags_None;
 
@@ -349,7 +330,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     if (removeIndex >= 0)
     {
-      removeLight(sceneInfo.light.punctual, removeIndex);
+      lights.erase(lights.begin() + removeIndex);
       mask |= scene::LightChangedBitMask::PunctualLightChanged;
     }
 
