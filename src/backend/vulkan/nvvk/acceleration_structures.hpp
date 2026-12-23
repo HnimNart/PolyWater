@@ -375,6 +375,11 @@ public:
       const std::vector<nvvk::AccelerationStructureGeometryInfo>& asGeoInfoSet,
       VkBuildAccelerationStructureFlagsKHR buildFlags);
 
+  // Builds a single BLAS that contains all the geometries
+  void blasSubmitBuildMergedAndWait(
+      const std::vector<nvvk::AccelerationStructureGeometryInfo>& asGeoInfoSet,
+      VkBuildAccelerationStructureFlagsKHR buildFlags);
+
 public:
   // TLAS related
 
@@ -412,6 +417,10 @@ public:
       const SemaphoreState& semaphoreState);
 
 private:
+  // Builds the BLAS set from the prepared blasBuildData
+  void blasSubmitPreparedAndWait(
+      VkBuildAccelerationStructureFlagsKHR buildFlags);
+
   nvvk::QueueInfo m_queueInfo;
   nvvk::ResourceAllocator* m_alloc{nullptr};
   nvvk::StagingUploader* m_uploader{};

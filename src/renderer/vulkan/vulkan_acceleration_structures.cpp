@@ -1,11 +1,15 @@
 #include "vulkan_acceleration_structures.hpp"
 
+#include <cstring>
 #include <span>
 #include <vector>
 
 #include <nvvk/barriers.hpp>
+#include <nvvk/check_error.hpp>
+#include <nvvk/debug_util.hpp>
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
+#include "core/logger.hpp"
 #include "core/timers.hpp"
 #include "renderer/shader_manager.hpp"
 #include "scene/resources/scene_resources.hpp"
@@ -16,8 +20,16 @@ namespace vkb
 namespace
 {
 constexpr VkBuildAccelerationStructureFlagsKHR kTlasFlags =
-    VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR |
+    VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR |
     VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
+
+// Frames without instance changes before the shadow geometry is built again,
+// so that dragging an object does not rebuild it every frame
+constexpr uint32_t kShadowBuildDelay = 16;
+
+// Merging copies a mesh for each of its instances. Skip it for scenes that
+// would need more than this many times the triangles of their meshes.
+constexpr uint64_t kMaxShadowDuplication = 2;
 }  // namespace
 
 /**********************************************************/
@@ -43,6 +55,8 @@ void VulkanAccelerationStructures::clear()
   }
   m_retiredTlas.clear();
   m_asBuilder.deinitAccelerationStructures();
+  m_shadowBuilder.deinitAccelerationStructures();
+  m_shadowOutdated = false;
 }
 
 /**********************************************************/
@@ -59,6 +73,9 @@ void VulkanAccelerationStructures::init(VulkanContextManager* coreManager)
   m_asBuilder.init(&coreManager->getAllocator(),
                    &coreManager->getStagingUploader(),
                    coreManager->getQueueInfo(0));
+  m_shadowUploader.init(&coreManager->getAllocator());
+  m_shadowBuilder.init(&coreManager->getAllocator(), &m_shadowUploader,
+                       coreManager->getQueueInfo(0));
 }
 
 /**********************************************************/
@@ -71,6 +88,8 @@ void VulkanAccelerationStructures::build(
   buildBLAS(scene);
   auto tlasInstances = buildTLAS(scene, materialManager);
   m_asBuilder.tlasSubmitBuildAndWait(tlasInstances, kTlasFlags);
+  m_shadowOutdated = true;
+  m_framesUntilShadowBuild = 0;
 }
 
 /**********************************************************/
@@ -80,6 +99,8 @@ void VulkanAccelerationStructures::updateInstances(
 /**********************************************************/
 {
   m_pendingInstances = buildTLAS(scene, materialManager);
+  m_shadowOutdated = true;
+  m_framesUntilShadowBuild = kShadowBuildDelay;
 }
 
 /**********************************************************/
@@ -166,6 +187,8 @@ void VulkanAccelerationStructures::deinit()
 {
   clear();
   m_asBuilder.deinit();
+  m_shadowBuilder.deinit();
+  m_shadowUploader.deinit();
 }
 
 /**********************************************************/
@@ -226,6 +249,123 @@ nvvk::AccelerationStructure VulkanAccelerationStructures::tlas() const
 /**********************************************************/
 {
   return m_asBuilder.tlas;
+}
+
+/**********************************************************/
+nvvk::AccelerationStructure VulkanAccelerationStructures::shadowTlas() const
+/**********************************************************/
+{
+  const bool usable =
+      !m_shadowOutdated && m_shadowBuilder.tlas.accel != VK_NULL_HANDLE;
+  return usable ? m_shadowBuilder.tlas : m_asBuilder.tlas;
+}
+
+/**********************************************************/
+void VulkanAccelerationStructures::updateShadowGeometry(
+    const scene::SceneResourcesManager& scene)
+/**********************************************************/
+{
+  if (!m_shadowOutdated)
+  {
+    return;
+  }
+  if (m_framesUntilShadowBuild > 0)
+  {
+    --m_framesUntilShadowBuild;
+    return;
+  }
+  // Earlier frames can still be tracing the old geometry
+  m_context->waitForDeviceIdle();
+  m_shadowBuilder.deinitAccelerationStructures();
+  buildShadowGeometry(scene);
+  m_shadowOutdated = false;
+}
+
+/**********************************************************/
+void VulkanAccelerationStructures::buildShadowGeometry(
+    const scene::SceneResourcesManager& scene)
+/**********************************************************/
+{
+  SCOPED_TIMER_FUNC();
+
+  const scene::Scene& sceneGeometry = scene.data();
+  if (sceneGeometry.instances.size() < 2)
+  {
+    return;
+  }
+
+  uint64_t meshTriangles = 0;
+  for (const shaderio::MeshPrimitive& mesh : sceneGeometry.meshes)
+  {
+    meshTriangles += mesh.triMesh.indices.count / 3U;
+  }
+
+  uint64_t mergedTriangles = 0;
+  std::vector<nvvk::AccelerationStructureGeometryInfo> geometries;
+  std::vector<VkTransformMatrixKHR> transforms;
+  geometries.reserve(sceneGeometry.instances.size());
+  transforms.reserve(sceneGeometry.instances.size());
+  for (const shaderio::Instance& instance : sceneGeometry.instances)
+  {
+    geometries.push_back(
+        primitiveToGeometry(sceneGeometry.meshes[instance.meshIndex]));
+    transforms.push_back(nvvk::toTransformMatrixKHR(instance.transform));
+    mergedTriangles += geometries.back().rangeInfo.primitiveCount;
+  }
+  if (mergedTriangles > kMaxShadowDuplication * meshTriangles)
+  {
+    LOGI("Shadow geometry: not merged, %zu instances share their meshes\n",
+         sceneGeometry.instances.size());
+    return;
+  }
+
+  // The build reads one transform for each geometry
+  auto& allocator = m_context->getAllocator();
+  constexpr VkDeviceSize transformAlignment = 16;
+  nvvk::Buffer transformBuffer;
+  NVVK_CHECK(allocator.createBuffer(
+      transformBuffer, std::span(transforms).size_bytes(),
+      VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
+          VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT,
+      VMA_MEMORY_USAGE_AUTO,
+      VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
+          VMA_ALLOCATION_CREATE_MAPPED_BIT,
+      transformAlignment));
+  NVVK_DBG_NAME(transformBuffer.buffer);
+  std::memcpy(transformBuffer.mapping, transforms.data(),
+              std::span(transforms).size_bytes());
+  NVVK_CHECK(vmaFlushAllocation(allocator, transformBuffer.allocation, 0,
+                                VK_WHOLE_SIZE));
+  for (size_t i = 0; i < geometries.size(); ++i)
+  {
+    geometries[i].geometry.geometry.triangles.transformData.deviceAddress =
+        transformBuffer.address + i * sizeof(VkTransformMatrixKHR);
+  }
+
+  m_shadowBuilder.blasSubmitBuildMergedAndWait(
+      geometries, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR |
+                      VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR);
+  allocator.destroyBuffer(transformBuffer);
+  allocator.destroyBuffer(m_shadowBuilder.blasScratchBuffer);
+  m_shadowBuilder.blasScratchBuffer = {};
+
+  // The geometry is already in world space
+  VkAccelerationStructureInstanceKHR instance{};
+  instance.transform = nvvk::toTransformMatrixKHR(glm::mat4(1.0f));
+  instance.mask = 0xFF;
+  instance.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
+  instance.accelerationStructureReference = m_shadowBuilder.blasSet[0].address;
+  m_shadowBuilder.tlasSubmitBuildAndWait(
+      {instance}, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR);
+
+  constexpr double bytesPerMiB = 1024.0 * 1024.0;
+  const auto& stats = m_shadowBuilder.blasBuildStatistics;
+  LOGI("Shadow geometry: merged %zu instances, %llu triangles, %.0f MiB "
+       "(%.0f MiB before compaction)\n",
+       sceneGeometry.instances.size(),
+       static_cast<unsigned long long>(mergedTriangles),
+       double(stats.totalCompactSize) / bytesPerMiB,
+       double(stats.totalOriginalSize) / bytesPerMiB);
 }
 
 //--------------------------------------------------------------------------------------------------

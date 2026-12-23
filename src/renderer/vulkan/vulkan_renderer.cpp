@@ -116,11 +116,7 @@ void VulkanRenderer::reload()
 bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
 /**********************************************************/
 {
-  if (!scene.requireRebuild() && !scene.dirty())
-  {
-    return false;
-  }
-
+  const bool changed = scene.requireRebuild() || scene.dirty();
   if (scene.requireRebuild())
   {
     m_context->waitForDeviceIdle();
@@ -131,7 +127,12 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
   {
     m_accel->updateInstances(scene, m_shaderManager);
   }
-  return true;
+  // Path tracing needs to know what a ray hit, so it does not use these
+  if (m_graph->name() != "PathTracing")
+  {
+    m_accel->updateShadowGeometry(scene);
+  }
+  return changed;
 }
 
 /**********************************************************/

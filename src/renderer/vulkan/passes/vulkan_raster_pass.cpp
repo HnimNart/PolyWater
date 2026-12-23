@@ -158,7 +158,7 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   {
     nvvk::WriteSetContainer write{};
     write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eRasterTlas),
-                 m_accel->tlas());
+                 m_accel->shadowTlas());
     vkCmdPushDescriptorSetKHR(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS,
                               m_pipelineLayout, 1, write.size(), write.data());
   }

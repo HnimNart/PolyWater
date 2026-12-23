@@ -669,8 +669,6 @@ void AccelerationStructureHelper::blasSubmitBuildAndWait(
     const std::vector<AccelerationStructureGeometryInfo>& asGeoInfoSet,
     VkBuildAccelerationStructureFlagsKHR buildFlags)
 {
-  VkDevice device = m_alloc->getDevice();
-
   assert(blasSet.empty() &&
          "we must not invoke build if already built. use deinit before.");
 
@@ -688,6 +686,33 @@ void AccelerationStructureHelper::blasSubmitBuildAndWait(
 
     blasBuildData.emplace_back(buildData);
   }
+
+  blasSubmitPreparedAndWait(buildFlags);
+}
+
+void AccelerationStructureHelper::blasSubmitBuildMergedAndWait(
+    const std::vector<AccelerationStructureGeometryInfo>& asGeoInfoSet,
+    VkBuildAccelerationStructureFlagsKHR buildFlags)
+{
+  assert(blasSet.empty() &&
+         "we must not invoke build if already built. use deinit before.");
+
+  AccelerationStructureBuildData buildData{
+      VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR};
+  for (const auto& asGeoInfo : asGeoInfoSet)
+  {
+    buildData.addGeometry(asGeoInfo);
+  }
+  buildData.finalizeGeometry(m_alloc->getDevice(), buildFlags);
+  blasBuildData.emplace_back(std::move(buildData));
+
+  blasSubmitPreparedAndWait(buildFlags);
+}
+
+void AccelerationStructureHelper::blasSubmitPreparedAndWait(
+    VkBuildAccelerationStructureFlagsKHR buildFlags)
+{
+  VkDevice device = m_alloc->getDevice();
 
   // build the set of BLAS
   blasSet.resize(blasBuildData.size());

@@ -229,7 +229,7 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
     if (m_accel && m_accel->tlas().accel != VK_NULL_HANDLE)
     {
       write.append(m_passDescPack.makeWrite(shaderio::BindRaster::eRasterTlas),
-                   m_accel->tlas());
+                   m_accel->shadowTlas());
     }
 
     if (write.size() > 0)
