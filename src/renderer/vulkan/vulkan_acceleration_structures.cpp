@@ -1,6 +1,9 @@
 #include "vulkan_acceleration_structures.hpp"
 
+#include <span>
 #include <vector>
+
+#include <nvvk/barriers.hpp>
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "core/timers.hpp"
@@ -9,6 +12,13 @@
 
 namespace vkb
 {
+
+namespace
+{
+constexpr VkBuildAccelerationStructureFlagsKHR kTlasFlags =
+    VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR |
+    VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR;
+}  // namespace
 
 /**********************************************************/
 std::unique_ptr<VulkanAccelerationStructures>
@@ -25,6 +35,13 @@ VulkanAccelerationStructures::create(VulkanContextManager* core)
 void VulkanAccelerationStructures::clear()
 /**********************************************************/
 {
+  // Only valid while the device is idle
+  m_pendingInstances.clear();
+  for (RetiredTlas& retired : m_retiredTlas)
+  {
+    destroyRetired(retired);
+  }
+  m_retiredTlas.clear();
   m_asBuilder.deinitAccelerationStructures();
 }
 
@@ -38,6 +55,7 @@ VulkanAccelerationStructures::~VulkanAccelerationStructures()
 void VulkanAccelerationStructures::init(VulkanContextManager* coreManager)
 /**********************************************************/
 {
+  m_context = coreManager;
   m_asBuilder.init(&coreManager->getAllocator(),
                    &coreManager->getStagingUploader(),
                    coreManager->getQueueInfo(0));
@@ -52,26 +70,101 @@ void VulkanAccelerationStructures::build(
   SCOPED_TIMER_FUNC();
   buildBLAS(scene);
   auto tlasInstances = buildTLAS(scene, materialManager);
-  m_asBuilder.tlasSubmitBuildAndWait(
-      tlasInstances, VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR |
-                         VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR);
+  m_asBuilder.tlasSubmitBuildAndWait(tlasInstances, kTlasFlags);
 }
 
 /**********************************************************/
-void VulkanAccelerationStructures::rebuild(
+void VulkanAccelerationStructures::updateInstances(
     const scene::SceneResourcesManager& scene,
     const ShaderManager& materialManager)
 /**********************************************************/
 {
-  auto tlasInstances = buildTLAS(scene, materialManager);
-  m_asBuilder.tlasSubmitUpdateAndWait(tlasInstances);
+  m_pendingInstances = buildTLAS(scene, materialManager);
+}
+
+/**********************************************************/
+void VulkanAccelerationStructures::recordUpdate(
+    VkCommandBuffer cmd, const nvvk::SemaphoreState& uploadState)
+/**********************************************************/
+{
+  if (m_pendingInstances.empty())
+  {
+    return;
+  }
+
+  // There is one TLAS for all frames, so the earlier frames have to finish
+  // tracing before it changes
+  nvvk::cmdMemoryBarrier(
+      cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+      VK_PIPELINE_STAGE_2_TRANSFER_BIT |
+          VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+      VK_ACCESS_2_MEMORY_WRITE_BIT,
+      VK_ACCESS_2_TRANSFER_WRITE_BIT |
+          VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+          VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
+  if (std::span(m_pendingInstances).size_bytes() >
+      m_asBuilder.tlasInstancesBuffer.bufferSize)
+  {
+    // Added instances need a larger TLAS
+    retireTlas(uploadState);
+    m_asBuilder.tlasCmdBuild(cmd, m_pendingInstances, kTlasFlags, uploadState);
+  }
+  else
+  {
+    m_asBuilder.tlasCmdUpdate(cmd, m_pendingInstances, uploadState);
+  }
+  nvvk::cmdMemoryBarrier(
+      cmd, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+      VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+      VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
+      VK_ACCESS_2_MEMORY_READ_BIT);
+  m_pendingInstances.clear();
+}
+
+/**********************************************************/
+void VulkanAccelerationStructures::retireTlas(const nvvk::SemaphoreState& state)
+/**********************************************************/
+{
+  m_retiredTlas.push_back({.tlas = m_asBuilder.tlas,
+                           .instances = m_asBuilder.tlasInstancesBuffer,
+                           .scratch = m_asBuilder.tlasScratchBuffer,
+                           .state = state});
+  m_asBuilder.tlas = {};
+  m_asBuilder.tlasInstancesBuffer = {};
+  m_asBuilder.tlasScratchBuffer = {};
+}
+
+/**********************************************************/
+void VulkanAccelerationStructures::destroyRetired(RetiredTlas& retired)
+/**********************************************************/
+{
+  auto& allocator = m_context->getAllocator();
+  allocator.destroyAcceleration(retired.tlas);
+  allocator.destroyBuffer(retired.instances);
+  allocator.destroyBuffer(retired.scratch);
+}
+
+/**********************************************************/
+void VulkanAccelerationStructures::releaseFinished()
+/**********************************************************/
+{
+  std::erase_if(m_retiredTlas,
+                [this](RetiredTlas& retired)
+                {
+                  if (!retired.state.testSignaled(m_context->getDevice()))
+                  {
+                    return false;
+                  }
+                  destroyRetired(retired);
+                  return true;
+                });
 }
 
 /**********************************************************/
 void VulkanAccelerationStructures::deinit()
 /**********************************************************/
 {
-  m_asBuilder.deinitAccelerationStructures();
+  clear();
   m_asBuilder.deinit();
 }
 

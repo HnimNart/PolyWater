@@ -30,8 +30,17 @@ public:
   ~VulkanAccelerationStructures();
   void build(const scene::SceneResourcesManager& scene,
              const ShaderManager& materialManager);
-  void rebuild(const scene::SceneResourcesManager& scene,
-               const ShaderManager& materialManager);
+
+  // Takes over the current instances. recordUpdate() sends them to the GPU.
+  void updateInstances(const scene::SceneResourcesManager& scene,
+                       const ShaderManager& materialManager);
+  [[nodiscard]] bool updatePending() const noexcept
+  {
+    return !m_pendingInstances.empty();
+  }
+  void recordUpdate(VkCommandBuffer cmd,
+                    const nvvk::SemaphoreState& uploadState);
+  void releaseFinished();
   nvvk::AccelerationStructure tlas() const;
 
 private:
@@ -46,5 +55,20 @@ private:
   nvvk::AccelerationStructureGeometryInfo
   primitiveToGeometry(const shaderio::MeshPrimitive& mesh);
   nvvk::AccelerationStructureHelper m_asBuilder{};
+  std::vector<VkAccelerationStructureInstanceKHR> m_pendingInstances;
+
+  // Frames in flight may still trace these
+  struct RetiredTlas
+  {
+    nvvk::AccelerationStructure tlas;
+    nvvk::Buffer instances;
+    nvvk::Buffer scratch;
+    nvvk::SemaphoreState state;
+  };
+  void retireTlas(const nvvk::SemaphoreState& state);
+  void destroyRetired(RetiredTlas& retired);
+
+  VulkanContextManager* m_context{};
+  std::vector<RetiredTlas> m_retiredTlas;
 };
 }  // namespace vkb

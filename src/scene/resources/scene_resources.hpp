@@ -41,13 +41,14 @@ public:
   void finalizeSceneResources();
 
   // --- Scene Composition ---
+  // Call onInstanceChange() or onMaterialChange() afterwards to upload them.
+  // finalizeSceneResources() does it too, and is needed for new meshes.
   InstanceID addInstance(shaderio::Instance&& instance, std::string name = "");
   MaterialID addMaterial(shaderio::Material&& material, std::string name = "");
   void setSceneInfo(shaderio::SceneInfo sceneInfo);
 
   // --- Runtime Updates ---
   void update(const CameraPtr& camera);
-  void updateSceneInfo(const CameraPtr& camera);
 
   void onMaterialChange();
   void onLightChange(LightChangedBitMask mask);
@@ -222,6 +223,7 @@ private:
 
   void uploadOptimizedMesh(const OptimizedPayload& payload);
   void uploadPendingTextures(bool immediate);
+  void updateSceneInfo(const CameraPtr& camera);
   MeshID getNextFreeMeshID();
 
   // CPU Side Storage for Pending GPU Uploads

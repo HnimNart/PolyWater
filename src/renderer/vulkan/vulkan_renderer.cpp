@@ -30,7 +30,8 @@ VulkanRenderer::VulkanRenderer(VulkanBackend* backend,
   m_context = backend->getContextManager();
   m_frameSyncManager = backend->getFrameSyncManager();
   m_swapchain_manager = backend->getSwapchainManager();
-  m_resources = std::make_shared<VulkanSceneAssetManager>(m_context);
+  m_resources = std::make_shared<VulkanSceneAssetManager>(
+      m_context, m_frameSyncManager->getFrameTimelineSemaphore());
   m_accel = VulkanAccelerationStructures::create(m_context);
   m_gBuffers = std::make_unique<nvvk::GBuffer>();
 
@@ -122,25 +123,29 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
 
   if (scene.requireRebuild())
   {
+    m_context->waitForDeviceIdle();
     m_accel->clear();
     m_accel->build(scene, m_shaderManager);
   }
   else if (scene.requireAccelerationUpdate())
   {
-    m_accel->rebuild(scene, m_shaderManager);
+    m_accel->updateInstances(scene, m_shaderManager);
   }
   return true;
 }
 
 /**********************************************************/
-std::vector<glm::vec4> VulkanRenderer::bakeIndirectLightmap(
-    const scene::LightmapBakeParams& params)
+std::vector<glm::vec4>
+VulkanRenderer::bakeIndirectLightmap(const scene::LightmapBakeParams& params)
 /**********************************************************/
 {
   if (!m_lightmapBaker)
     m_lightmapBaker = std::make_unique<VulkanLightmapBaker>(
-        *m_context, *m_resources, *m_accel, m_shaderManager,
-        m_pipelineManager);
+        *m_context, *m_resources, *m_accel, m_shaderManager, m_pipelineManager);
+  // The bake runs before the next frame, but needs the current scene
+  VkCommandBuffer cmd = m_context->startSingleTimeCmd();
+  recordSceneUpdates(cmd, VulkanSceneAssetManager::kSignaledValue);
+  m_context->endSingleTimeCmd(cmd);
   return m_lightmapBaker->bake(params);
 }
 
@@ -228,29 +233,53 @@ void VulkanRenderer::buildGraph(const std::string& name)
 }
 
 /**********************************************************/
+void VulkanRenderer::recordSceneUpdates(VkCommandBuffer cmd,
+                                        uint64_t timelineValue)
+/**********************************************************/
+{
+  if (!m_resources->uploadsPending() && !m_accel->updatePending())
+  {
+    return;
+  }
+  m_resources->recordUploads(cmd);
+  m_accel->recordUpdate(cmd, m_resources->uploadState());
+  m_resources->finishUploads(timelineValue);
+}
+
+/**********************************************************/
+void VulkanRenderer::updateResources(VulkanRenderContext& ctx)
+/**********************************************************/
+{
+  m_resources->releaseFinishedUploads();
+  m_accel->releaseFinished();
+  recordSceneUpdates(ctx.cmdBuffer, ctx.frameNumber);
+  ctx.pushValues.sceneInfoAddress = {
+      .address =
+          m_resources->update(ctx.cmdBuffer, ctx.sceneResources->sceneInfo)};
+  ctx.pushValues.resourcesAddress = {.address =
+                                         m_resources->getSceneResources()};
+}
+
+/**********************************************************/
 void VulkanRenderer::render(IRenderContext& ctx)
 /**********************************************************/
 {
   auto& vkCtx = VulkanRenderContext::get(ctx);
 
-  // 1. Link Core Subsystems
+  // Link Core Subsystems
   vkCtx.gBuffers = m_gBuffers.get();
 
-  // 2. Update GPU Resources (Uploads & Barriers)
-  VkDeviceAddress sceneInfoAddress =
-      m_resources->update(vkCtx.cmdBuffer, vkCtx.sceneResources->sceneInfo);
-  VkDeviceAddress resourcesAddress = m_resources->getSceneResources();
+  // Update GPU Resources (Uploads & Barriers)
+  updateResources(vkCtx);
 
-  // 3. Configure Frame Global State (Push Constants)
-  vkCtx.pushValues.sceneInfoAddress = {.address = sceneInfoAddress};
-  vkCtx.pushValues.resourcesAddress = {.address = resourcesAddress};
+  // Configure Frame Global State (Push Constants)
   vkCtx.pushValues.renderParams = m_renderParams;
   vkCtx.pushValues.renderParams.frameIdx = m_frameIndex;
   vkCtx.pushValues.rasterParams = m_rasterParams;
   vkCtx.pushValues.screenResolution = {m_gBuffers->getSize().width,
                                        m_gBuffers->getSize().height};
 
-  // 4. Setup Render Targets (Swapchain)
+  // Setup Render Targets (Swapchain)
   if (m_swapchain_manager)
   {
     const auto& swapchain = m_swapchain_manager->getSwapchain();
@@ -259,7 +288,7 @@ void VulkanRenderer::render(IRenderContext& ctx)
     vkCtx.screenSize = m_swapchain_manager->getWindowSize();
   }
 
-  // 5. Execute Render Graph
+  // Execute Render Graph
   const bool pathTracing = m_graph->name() == "PathTracing";
   const bool limited = pathTracing && frameLimitReached();
   m_graph->execute(ctx, limited, pathTracing && m_frameIndex > 0);

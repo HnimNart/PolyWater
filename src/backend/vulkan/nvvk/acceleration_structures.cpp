@@ -768,14 +768,27 @@ void AccelerationStructureHelper::tlasSubmitBuildAndWait(
     VkBuildAccelerationStructureFlagsKHR buildFlags)
 {
   VkDevice device = m_alloc->getDevice();
+  VkCommandBuffer cmd = createSingleTimeCommands(device, m_transientPool);
 
+  tlasCmdBuild(cmd, tlasInstances, buildFlags, {});
+
+  NVVK_CHECK(
+      endSingleTimeCommands(cmd, device, m_transientPool, m_queueInfo.queue));
+
+  m_uploader->releaseStaging();
+}
+
+void AccelerationStructureHelper::tlasCmdBuild(
+    VkCommandBuffer cmd,
+    const std::vector<VkAccelerationStructureInstanceKHR>& tlasInstances,
+    VkBuildAccelerationStructureFlagsKHR buildFlags,
+    const SemaphoreState& semaphoreState)
+{
   // we must not invoke build if already built. use update.
   assert((tlasInstancesBuffer.buffer == VK_NULL_HANDLE) &&
          "Do not invoke build if already built. build with "
          "VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR, then use "
          "tlasUpdate");
-
-  VkCommandBuffer cmd = createSingleTimeCommands(device, m_transientPool);
 
   // Create the buffer of instances.
   // Instance buffer device addresses must be aligned to 16 bytes according to
@@ -792,7 +805,8 @@ void AccelerationStructureHelper::tlasSubmitBuildAndWait(
       VMA_MEMORY_USAGE_AUTO, instanceAllocFlags, instanceAllocFlags));
   NVVK_CHECK(m_uploader->appendBuffer(
       tlasInstancesBuffer, 0,
-      std::span<VkAccelerationStructureInstanceKHR const>(tlasInstances)));
+      std::span<VkAccelerationStructureInstanceKHR const>(tlasInstances),
+      semaphoreState));
   NVVK_DBG_NAME(tlasInstancesBuffer.buffer);
   m_uploader->cmdUploadAppended(cmd);
   // Barrier to ensure transfer write completes before acceleration structure
@@ -831,24 +845,33 @@ void AccelerationStructureHelper::tlasSubmitBuildAndWait(
                                               tlasScratchBuffer.address);
 
   tlasSize = tlasInstances.size();
-
-  NVVK_CHECK(
-      endSingleTimeCommands(cmd, device, m_transientPool, m_queueInfo.queue));
-
-  m_uploader->releaseStaging();
 }
 
 void AccelerationStructureHelper::tlasSubmitUpdateAndWait(
     const std::vector<VkAccelerationStructureInstanceKHR>& tlasInstances)
 {
   VkDevice device = m_alloc->getDevice();
-
-  bool sizeChanged = (tlasInstances.size() != tlasSize);
-
   VkCommandBuffer cmd = createSingleTimeCommands(device, m_transientPool);
 
+  tlasCmdUpdate(cmd, tlasInstances, {});
+
+  // Make sure to have the TLAS ready before using it
+  NVVK_CHECK(
+      endSingleTimeCommands(cmd, device, m_transientPool, m_queueInfo.queue));
+
+  m_uploader->releaseStaging();
+}
+
+void AccelerationStructureHelper::tlasCmdUpdate(
+    VkCommandBuffer cmd,
+    const std::vector<VkAccelerationStructureInstanceKHR>& tlasInstances,
+    const SemaphoreState& semaphoreState)
+{
+  bool sizeChanged = (tlasInstances.size() != tlasSize);
+
   // Update the instance buffer
-  m_uploader->appendBuffer(tlasInstancesBuffer, 0, std::span(tlasInstances));
+  NVVK_CHECK(m_uploader->appendBuffer(
+      tlasInstancesBuffer, 0, std::span(tlasInstances), semaphoreState));
   m_uploader->cmdUploadAppended(cmd);
 
   // Make sure the copy of the instance buffer are copied before triggering the
@@ -871,6 +894,11 @@ void AccelerationStructureHelper::tlasSubmitUpdateAndWait(
   // Building or updating the top-level acceleration structure
   if (sizeChanged)
   {
+    // The buffers are not resized, so instances can only be removed here
+    assert(tlasInstances.size() * sizeof(VkAccelerationStructureInstanceKHR) <=
+           tlasInstancesBuffer.bufferSize);
+    tlasBuildData.asBuildRangeInfo[0].primitiveCount =
+        static_cast<uint32_t>(tlasInstances.size());
     tlasBuildData.cmdBuildAccelerationStructure(cmd, tlas.accel,
                                                 tlasScratchBuffer.address);
     tlasSize = tlasInstances.size();
@@ -880,12 +908,6 @@ void AccelerationStructureHelper::tlasSubmitUpdateAndWait(
     tlasBuildData.cmdUpdateAccelerationStructure(cmd, tlas.accel,
                                                  tlasScratchBuffer.address);
   }
-
-  // Make sure to have the TLAS ready before using it
-  NVVK_CHECK(
-      endSingleTimeCommands(cmd, device, m_transientPool, m_queueInfo.queue));
-
-  m_uploader->releaseStaging();
 }
 
 }  // namespace nvvk

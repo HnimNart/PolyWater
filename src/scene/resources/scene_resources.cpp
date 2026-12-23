@@ -402,7 +402,6 @@ InstanceID SceneResourcesManager::addInstance(shaderio::Instance&& instance,
 
   std::string uniqueName = getUniqueName(m_instanceMap, name);
   m_instanceMap[uniqueName] = id;
-  m_rebuild = true;
   return id;
 }
 
@@ -432,7 +431,6 @@ MaterialID SceneResourcesManager::addMaterial(shaderio::Material&& material,
 
   std::string uniqueName = getUniqueName(m_materialMap, name);
   m_materialMap[uniqueName] = id;
-  m_rebuild = true;
   return id;
 }
 
@@ -514,7 +512,9 @@ void SceneResourcesManager::finalizeSceneResources()
   // Extract light
   m_lightResources->uploadLights(LightChangedBitMask::All);
 
-  m_device_resources->uploadSceneResoures(m_scene_resources);
+  m_device_resources->uploadSceneResoures(m_scene_resources.meshes,
+                                          m_scene_resources.instances,
+                                          m_scene_resources.materials);
   m_device_resources->endUploading();
   m_rebuild = true;
 }
@@ -594,9 +594,18 @@ void SceneResourcesManager::onLightChange(LightChangedBitMask mask)
 /**********************************************************/
 {
   ++m_contentRevision;
-  m_device_resources->beginUploading();
+  // Punctual and area lights are uploaded with the next frame, like the
+  // instances. Only the environment map waits for the GPU.
+  const bool needsUpload = (mask & LightChangedBitMask::EnvmapChanged) != 0;
+  if (needsUpload)
+  {
+    m_device_resources->beginUploading();
+  }
   m_lightResources->uploadLights(mask);
-  m_device_resources->endUploading();
+  if (needsUpload)
+  {
+    m_device_resources->endUploading();
+  }
   m_dirty = true;
 }
 
@@ -605,10 +614,9 @@ void SceneResourcesManager::onMaterialChange()
 /**********************************************************/
 {
   ++m_contentRevision;
-  m_device_resources->beginUploading();
-  m_device_resources->update(m_scene_resources.materials);
+  // Uploaded with the next frame, like the instances
+  m_device_resources->queueMaterials(m_scene_resources.materials);
   m_lightResources->uploadLights(LightChangedBitMask::AreaLightChanged);
-  m_device_resources->endUploading();
   m_dirty = true;
 }
 
@@ -617,10 +625,9 @@ void SceneResourcesManager::onInstanceChange()
 /**********************************************************/
 {
   ++m_contentRevision;
-  m_device_resources->beginUploading();
-  m_device_resources->update(m_scene_resources.instances);
+  // Uploaded with the next frame, because this runs for every frame of a drag
+  m_device_resources->queueInstances(m_scene_resources.instances);
   m_lightResources->uploadLights(LightChangedBitMask::AreaLightChanged);
-  m_device_resources->endUploading();
   m_accelerationUpdate = true;
   setDirty(true);
 }

@@ -7,6 +7,7 @@
 #include <core/file_operations.hpp>
 #include <core/shape/primitives.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <nvvk/barriers.hpp>
 #include <nvvk/check_error.hpp>
 #include <nvvk/commands.hpp>
 #include <nvvk/debug_util.hpp>
@@ -27,7 +28,9 @@ namespace vkb
 
 /**********************************************************/
 VulkanSceneAssetManager::VulkanSceneAssetManager(
-    VulkanContextManager* contextManager)
+    VulkanContextManager* contextManager, VkSemaphore frameTimeline) :
+    m_frameTimeline(frameTimeline),
+    m_uploadState(nvvk::SemaphoreState::makeDynamic(frameTimeline))
 /**********************************************************/
 {
   m_context_manager = contextManager;
@@ -55,6 +58,7 @@ void VulkanSceneAssetManager::clear()
   {
     destroyBuffer(data);
   }
+  discardUploads();
   m_textures.clear();
   m_data = {};
 
@@ -84,10 +88,82 @@ void VulkanSceneAssetManager::endUploading()
 /**********************************************************/
 {
   assert(m_cmd != VK_NULL_HANDLE);
-  m_context_manager->getStagingUploader().cmdUploadAppended(m_cmd);
+  recordUploads(m_cmd);
   m_context_manager->endSingleTimeCmd(m_cmd);
-  updateSceneResources();  // Finalize pointers in SceneResources UBO
+  finishUploads(kSignaledValue);
   m_cmd = VK_NULL_HANDLE;
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::recordUploads(VkCommandBuffer cmd)
+/**********************************************************/
+{
+  if (m_pendingInstances)
+  {
+    updateBuffer(m_data.bInstances, std::span(*m_pendingInstances));
+    m_pendingInstances.reset();
+  }
+  if (m_pendingMaterials)
+  {
+    updateBuffer(m_data.bMaterials, std::span(*m_pendingMaterials));
+    m_pendingMaterials.reset();
+  }
+
+  // The frames share these buffers, so the earlier ones have to finish reading
+  nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                         VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                         VK_ACCESS_2_MEMORY_WRITE_BIT,
+                         VK_ACCESS_2_TRANSFER_WRITE_BIT);
+  m_context_manager->getStagingUploader().cmdUploadAppended(cmd);
+  nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                         VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                         VK_ACCESS_2_MEMORY_READ_BIT);
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::finishUploads(uint64_t timelineValue)
+/**********************************************************/
+{
+  // Reaches all copies of the state in the staging and the retired buffers
+  m_uploadState.setDynamicValue(timelineValue);
+  m_uploadState = nvvk::SemaphoreState::makeDynamic(m_frameTimeline);
+  m_uploadsPending = false;
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::releaseFinishedUploads()
+/**********************************************************/
+{
+  m_context_manager->getStagingUploader().releaseStaging();
+  std::erase_if(
+      m_retiredBuffers,
+      [this](RetiredBuffer& retired)
+      {
+        if (!retired.state.testSignaled(m_context_manager->getDevice()))
+        {
+          return false;
+        }
+        m_context_manager->getAllocator().destroyBuffer(retired.buffer);
+        return true;
+      });
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::discardUploads()
+/**********************************************************/
+{
+  // Only valid while the device is idle
+  m_pendingInstances.reset();
+  m_pendingMaterials.reset();
+  m_context_manager->getStagingUploader().cancelAppended();
+  m_context_manager->getStagingUploader().releaseStaging(true);
+  for (RetiredBuffer& retired : m_retiredBuffers)
+  {
+    m_context_manager->getAllocator().destroyBuffer(retired.buffer);
+  }
+  m_retiredBuffers.clear();
+  m_uploadsPending = false;
 }
 
 // -------------------------------------------------------------------------
@@ -345,12 +421,15 @@ void VulkanSceneAssetManager::linkMeshToBuffer(MeshID meshId,
 }
 
 /**********************************************************/
-void VulkanSceneAssetManager::uploadSceneResoures(const scene::Scene& resources)
+void VulkanSceneAssetManager::uploadSceneResoures(
+    const std::vector<shaderio::MeshPrimitive>& meshes,
+    const std::vector<shaderio::Instance>& instances,
+    const std::vector<shaderio::Material>& materials)
 /**********************************************************/
 {
   assert(m_cmd != VK_NULL_HANDLE && "Did you call beginUploading() first?");
   clearSceneBuffers();
-  createSceneBuffers(resources);
+  createSceneBuffers(meshes, instances, materials);
   uploadTextures();
 }
 
@@ -373,23 +452,26 @@ void VulkanSceneAssetManager::update(
     const std::vector<shaderio::MeshPrimitive>& meshes)
 /**********************************************************/
 {
+  assert(m_cmd != VK_NULL_HANDLE && "Did you call beginUploading() first?");
   updateBuffer(m_data.bMeshes, std::span(meshes));
 }
 
 /**********************************************************/
-void VulkanSceneAssetManager::update(
+void VulkanSceneAssetManager::queueInstances(
     const std::vector<shaderio::Instance>& instances)
 /**********************************************************/
 {
-  updateBuffer(m_data.bInstances, std::span(instances));
+  m_pendingInstances = instances;
+  m_uploadsPending = true;
 }
 
 /**********************************************************/
-void VulkanSceneAssetManager::update(
+void VulkanSceneAssetManager::queueMaterials(
     const std::vector<shaderio::Material>& materials)
 /**********************************************************/
 {
-  updateBuffer(m_data.bMaterials, std::span(materials));
+  m_pendingMaterials = materials;
+  m_uploadsPending = true;
 }
 
 /**********************************************************/
@@ -399,33 +481,7 @@ VulkanSceneAssetManager::update(VkCommandBuffer cmd,
 /**********************************************************/
 {
   NVVK_DBG_SCOPE(cmd);
-  nvvk::cmdBufferMemoryBarrier(cmd, {m_data.bSceneInfo.buffer,
-                                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                                     VK_PIPELINE_STAGE_2_TRANSFER_BIT});
-  vkCmdUpdateBuffer(cmd, m_data.bSceneInfo.buffer, 0,
-                    sizeof(shaderio::SceneInfo), &sceneInfo);
-  nvvk::cmdBufferMemoryBarrier(cmd, {m_data.bSceneInfo.buffer,
-                                     VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-                                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT});
-  return m_data.bSceneInfo.address;
-}
-
-/**********************************************************/
-void VulkanSceneAssetManager::updateSceneResources() const
-/**********************************************************/
-{
-  VkCommandBuffer cmd = m_context_manager->startSingleTimeCmd();
-  updateSceneResources(cmd);
-  m_context_manager->getStagingUploader().cmdUploadAppended(cmd);
-  m_context_manager->endSingleTimeCmd(cmd);
-}
-
-/**********************************************************/
-void VulkanSceneAssetManager::updateSceneResources(VkCommandBuffer cmd) const
-/**********************************************************/
-{
-  NVVK_DBG_SCOPE(cmd);
-  shaderio::SceneResources resources = {
+  const shaderio::SceneResources resources = {
       .instances =
           reinterpret_cast<shaderio::Instance*>(m_data.bInstances.address),
       .meshes =
@@ -433,14 +489,20 @@ void VulkanSceneAssetManager::updateSceneResources(VkCommandBuffer cmd) const
       .materials =
           reinterpret_cast<shaderio::Material*>(m_data.bMaterials.address),
   };
-  nvvk::cmdBufferMemoryBarrier(cmd, {m_data.bSceneResources.buffer,
-                                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                                     VK_PIPELINE_STAGE_2_TRANSFER_BIT});
+  // All frames in flight share these buffers, and every shader stage reads them
+  nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                         VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                         VK_ACCESS_2_MEMORY_WRITE_BIT,
+                         VK_ACCESS_2_TRANSFER_WRITE_BIT);
+  vkCmdUpdateBuffer(cmd, m_data.bSceneInfo.buffer, 0,
+                    sizeof(shaderio::SceneInfo), &sceneInfo);
   vkCmdUpdateBuffer(cmd, m_data.bSceneResources.buffer, 0,
                     sizeof(shaderio::SceneResources), &resources);
-  nvvk::cmdBufferMemoryBarrier(cmd, {m_data.bSceneResources.buffer,
-                                     VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-                                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT});
+  nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                         VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                         VK_ACCESS_2_MEMORY_READ_BIT);
+  return m_data.bSceneInfo.address;
 }
 
 /**********************************************************/
@@ -480,23 +542,23 @@ void VulkanSceneAssetManager::createDesctriptorLayout()
 
 /**********************************************************/
 void VulkanSceneAssetManager::createSceneBuffers(
-    const scene::Scene& sceneResource)
+    const std::vector<shaderio::MeshPrimitive>& meshes,
+    const std::vector<shaderio::Instance>& instances,
+    const std::vector<shaderio::Material>& materials)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
-  createBuffer(m_data.bMeshes, std::span(sceneResource.meshes), storageUsage);
-  createBuffer(m_data.bInstances, std::span(sceneResource.instances),
-               storageUsage);
-  createBuffer(m_data.bMaterials, std::span(sceneResource.materials),
-               storageUsage);
-  createBuffer(
-      m_data.bSceneInfo,
-      std::span<const shaderio::SceneInfo>(&sceneResource.sceneInfo, 1),
-      uniformUsage);
-  createBuffer(m_data.bSceneResources,
-               std::span<const shaderio::SceneResources>(
-                   &sceneResource.sceneResources, 1),
-               uniformUsage);
+  createBuffer(m_data.bMeshes, std::span(meshes), storageUsage);
+  m_pendingInstances.reset();
+  m_pendingMaterials.reset();
+  createBuffer(m_data.bInstances, std::span(instances), storageUsage);
+  createBuffer(m_data.bMaterials, std::span(materials), storageUsage);
+  // Filled by update() in every frame, before anything reads them
+  allocBuffer(m_data.bSceneInfo, sizeof(shaderio::SceneInfo), uniformUsage);
+  NVVK_DBG_NAME(m_data.bSceneInfo.buffer);
+  allocBuffer(m_data.bSceneResources, sizeof(shaderio::SceneResources),
+              uniformUsage);
+  NVVK_DBG_NAME(m_data.bSceneResources.buffer);
 }
 
 /**********************************************************/
@@ -524,8 +586,9 @@ void VulkanSceneAssetManager::destroyBuffer(nvvk::Buffer& buffer)
 {
   if (buffer.isAllocated())
   {
-    m_context_manager->getAllocator().destroyBuffer(buffer);
-    buffer.buffer = VK_NULL_HANDLE;
+    m_retiredBuffers.push_back({buffer, m_uploadState});
+    buffer = {};
+    m_uploadsPending = true;
   }
 }
 
@@ -538,8 +601,9 @@ void VulkanSceneAssetManager::createBuffer(nvvk::Buffer& buffer,
 {
   allocBuffer(buffer, dataSpan.size_bytes(), usage);
   NVVK_DBG_NAME(buffer.buffer);
-  NVVK_CHECK(m_context_manager->getStagingUploader().appendBuffer(buffer, 0,
-                                                                  dataSpan));
+  NVVK_CHECK(m_context_manager->getStagingUploader().appendBuffer(
+      buffer, 0, dataSpan, m_uploadState));
+  m_uploadsPending = true;
 }
 
 /**********************************************************/
@@ -552,15 +616,14 @@ void VulkanSceneAssetManager::updateBuffer(nvvk::Buffer& buffer,
   {
     return;
   }
-  assert(m_cmd != VK_NULL_HANDLE && "Did you call beginUploading() first?");
   if (buffer.bufferSize != dataSpan.size_bytes())
   {
     destroyBuffer(buffer);
     allocBuffer(buffer, dataSpan.size_bytes(), storageUsage);
   }
   assert(!(dataSpan.empty() || buffer.buffer == VK_NULL_HANDLE));
-  NVVK_CHECK(m_context_manager->getStagingUploader().appendBuffer(buffer, 0,
-                                                                  dataSpan));
+  NVVK_CHECK(m_context_manager->getStagingUploader().appendBuffer(
+      buffer, 0, dataSpan, m_uploadState));
 };
 
 /**********************************************************/

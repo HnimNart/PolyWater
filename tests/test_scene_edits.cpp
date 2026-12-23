@@ -28,10 +28,14 @@ public:
   }
   void destroyBuffer(BufferID) override {}
   void linkMeshToBuffer(MeshID, BufferID) override {}
-  void uploadSceneResoures(const scene::Scene&) override {}
+  void uploadSceneResoures(const std::vector<shaderio::MeshPrimitive>&,
+                           const std::vector<shaderio::Instance>&,
+                           const std::vector<shaderio::Material>&) override
+  {
+  }
   void update(const std::vector<shaderio::MeshPrimitive>&) override {}
-  void update(const std::vector<shaderio::Instance>&) override {}
-  void update(const std::vector<shaderio::Material>&) override {}
+  void queueInstances(const std::vector<shaderio::Instance>&) override {}
+  void queueMaterials(const std::vector<shaderio::Material>&) override {}
 };
 
 /**********************************************************/

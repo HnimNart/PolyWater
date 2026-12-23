@@ -16,7 +16,6 @@ struct Scene
   std::vector<shaderio::Instance> instances;      // All instances in the scene
   std::vector<shaderio::Material> materials;      // All materials in the scene
   shaderio::SceneInfo sceneInfo;                  // Camera, lights etc.
-  shaderio::SceneResources sceneResources;  // Device resources of the scene
 
   // Misc
   float radius = 100.0f;                            // Scene Radius

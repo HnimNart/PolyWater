@@ -28,6 +28,7 @@ namespace vkb
 class VulkanBackend;
 class VulkanFrameSynchronizationManager;
 class VulkanLightmapBaker;
+class VulkanRenderContext;
 class VulkanToneMapPass;
 
 class VulkanRenderer final : public IRenderer
@@ -83,6 +84,8 @@ private:
   void initGBuffers();
   void buildGraph(const std::string& mode);
   void registerShaders();
+  void recordSceneUpdates(VkCommandBuffer cmd, uint64_t timelineValue);
+  void updateResources(VulkanRenderContext& ctx);
 
   // Data
   VulkanContextManager* m_context{};

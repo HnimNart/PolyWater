@@ -2,11 +2,11 @@
 #pragma once
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include <core/shape/primitives.hpp>
 
 #include "core/image.hpp"
-#include "scene/resources/scene.hpp"
 #include "shaders/shared/structs.h"
 
 namespace tinygltf
@@ -71,12 +71,17 @@ public:
   // Scene Registration
   // ---------------------------------------------------------------------------
   virtual void linkMeshToBuffer(MeshID meshId, BufferID bufferId) = 0;
-  virtual void uploadSceneResoures(const scene::Scene& resources) = 0;
+  virtual void
+  uploadSceneResoures(const std::vector<shaderio::MeshPrimitive>& meshes,
+                      const std::vector<shaderio::Instance>& instances,
+                      const std::vector<shaderio::Material>& materials) = 0;
 
   // ---------------------------------------------------------------------------
   // Update Scene buffers
   // ---------------------------------------------------------------------------
+  // Instances, materials and buffers from upload() may also change outside of
+  // beginUploading()/endUploading(). They are then sent with the next frame.
   virtual void update(const std::vector<shaderio::MeshPrimitive>&) = 0;
-  virtual void update(const std::vector<shaderio::Instance>&) = 0;
-  virtual void update(const std::vector<shaderio::Material>&) = 0;
+  virtual void queueInstances(const std::vector<shaderio::Instance>&) = 0;
+  virtual void queueMaterials(const std::vector<shaderio::Material>&) = 0;
 };

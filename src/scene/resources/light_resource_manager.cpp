@@ -327,7 +327,7 @@ void LightResourceManager::installLightmapTextures(
       newInstances[upload.instanceIndex].lightmapTextureIndex = id;
     }
     metadataStaged = true;
-    m_deviceResources->update(newInstances);
+    m_deviceResources->queueInstances(newInstances);
     endingUpload = true;
     m_deviceResources->endUploading();
   }
@@ -341,7 +341,7 @@ void LightResourceManager::installLightmapTextures(
     if (metadataStaged)
     {
       m_deviceResources->beginUploading();
-      m_deviceResources->update(scene.instances);
+      m_deviceResources->queueInstances(scene.instances);
       m_deviceResources->endUploading();
     }
     for (TextureID id : newTextures)

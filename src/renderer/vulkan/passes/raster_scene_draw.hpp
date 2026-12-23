@@ -4,6 +4,7 @@
 
 #include "core/frustum.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
+#include "scene/resources/scene.hpp"
 
 namespace vkb
 {

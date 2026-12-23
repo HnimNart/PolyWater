@@ -10,6 +10,7 @@
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
+#include "scene/resources/scene.hpp"
 #include "shaders/shared/lightmap_preview.h"
 
 namespace vkb

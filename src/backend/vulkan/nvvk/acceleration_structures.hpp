@@ -398,6 +398,19 @@ public:
   void tlasSubmitUpdateAndWait(
       const std::vector<VkAccelerationStructureInstanceKHR>& tlasInstances);
 
+  // Same as the two above, but only record into `cmd`. `semaphoreState` tells
+  // when the staging memory is free again. The caller has to synchronize the
+  // TLAS with the commands that read it.
+  void tlasCmdBuild(
+      VkCommandBuffer cmd,
+      const std::vector<VkAccelerationStructureInstanceKHR>& tlasInstances,
+      VkBuildAccelerationStructureFlagsKHR buildFlags,
+      const SemaphoreState& semaphoreState);
+  void tlasCmdUpdate(
+      VkCommandBuffer cmd,
+      const std::vector<VkAccelerationStructureInstanceKHR>& tlasInstances,
+      const SemaphoreState& semaphoreState);
+
 private:
   nvvk::QueueInfo m_queueInfo;
   nvvk::ResourceAllocator* m_alloc{nullptr};

@@ -1,11 +1,13 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include <nvvk/descriptors.hpp>
 #include <nvvk/sampler_pool.hpp>
+#include <nvvk/semaphore.hpp>
 
 // Project Includes
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
@@ -57,12 +59,33 @@ public:
   // Lifecycle & Upload Flow
   //    Init/Deinit and command buffer management for staging uploads.
   // -------------------------------------------------------------------------
-  explicit VulkanSceneAssetManager(VulkanContextManager* backend);
+  // frameTimeline is signaled with the frame number when a frame is finished
+  VulkanSceneAssetManager(VulkanContextManager* backend,
+                          VkSemaphore frameTimeline);
   void deinit() override;
   void clear();
 
   void beginUploading() override;
   void endUploading() override;
+
+  // -------------------------------------------------------------------------
+  // Uploads Within a Frame
+  //    Changes made outside of beginUploading()/endUploading() are recorded
+  //    into the next frame, so that nothing waits for the GPU.
+  // -------------------------------------------------------------------------
+  [[nodiscard]] bool uploadsPending() const noexcept
+  {
+    return m_uploadsPending;
+  }
+  void recordUploads(VkCommandBuffer cmd);
+  // Call after everything that uses uploadState() is recorded. The memory is
+  // released once the timeline has reached the value.
+  void finishUploads(uint64_t timelineValue);
+  void releaseFinishedUploads();
+  const nvvk::SemaphoreState& uploadState() const { return m_uploadState; }
+
+  // Every frame number is higher, so this value is always signaled
+  static constexpr uint64_t kSignaledValue = 1;
 
   // -------------------------------------------------------------------------
   // Geometry & Model Management (Initialization)
@@ -73,7 +96,10 @@ public:
   void destroyBuffer(BufferID id) override;
 
   void linkMeshToBuffer(MeshID id, BufferID bufferIndex) override;
-  void uploadSceneResoures(const scene::Scene& resources) override;
+  void uploadSceneResoures(
+      const std::vector<shaderio::MeshPrimitive>& meshes,
+      const std::vector<shaderio::Instance>& instances,
+      const std::vector<shaderio::Material>& materials) override;
 
   const VulkanSceneGpuData& deviceResources() const { return m_data; }
   const nvvk::Buffer& getBufferFromIndex(MeshID meshIndex) const;
@@ -83,12 +109,11 @@ public:
   //    Updating SSBOs and UBOs when scene state changes (animation, editing).
   // -------------------------------------------------------------------------
   void update(const std::vector<shaderio::MeshPrimitive>&) override;
-  void update(const std::vector<shaderio::Instance>&) override;
-  void update(const std::vector<shaderio::Material>&) override;
+  void queueInstances(const std::vector<shaderio::Instance>&) override;
+  void queueMaterials(const std::vector<shaderio::Material>&) override;
 
   VkDeviceAddress update(VkCommandBuffer cmd,
                          const shaderio::SceneInfo& sceneInfo) const;
-  void updateSceneResources() const;
   VkDeviceAddress getSceneResources() const;
 
   // -------------------------------------------------------------------------
@@ -127,9 +152,11 @@ private:
   // -------------------------------------------------------------------------
   bool registerTexture(const core::Image& image, TextureID& id);
   void destroyTextureImage(nvvk::Image& image);
-  void createSceneBuffers(const scene::Scene& sceneResources);
+  void createSceneBuffers(const std::vector<shaderio::MeshPrimitive>& meshes,
+                          const std::vector<shaderio::Instance>& instances,
+                          const std::vector<shaderio::Material>& materials);
   void clearSceneBuffers();
-  void updateSceneResources(VkCommandBuffer cmd) const;
+  void discardUploads();
   void uploadTextures();  // Legacy/Batch update
   void updateTextureDescriptorSets(const std::vector<TextureID>& indices);
 
@@ -173,6 +200,20 @@ private:
 
   // Upload State
   VkCommandBuffer m_cmd = VK_NULL_HANDLE;
+  VkSemaphore m_frameTimeline = VK_NULL_HANDLE;
+  nvvk::SemaphoreState m_uploadState;  // Shared by all pending uploads
+  bool m_uploadsPending = false;
+  std::optional<std::vector<shaderio::Instance>> m_pendingInstances;
+  std::optional<std::vector<shaderio::Material>> m_pendingMaterials;
+
+  // Frames in flight may still read these
+  struct RetiredBuffer
+  {
+    nvvk::Buffer buffer;
+    nvvk::SemaphoreState state;
+  };
+  std::vector<RetiredBuffer> m_retiredBuffers;
+
   uint32_t m_meshIdCounter = 0;
   std::vector<BufferID> m_freeBufferIndices;
   std::vector<TextureID> m_freeTextureIndices;
