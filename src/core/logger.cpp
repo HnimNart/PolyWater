@@ -154,6 +154,10 @@ void core::Logger::log(LogLevel level,
 
   ensureLogFileIsOpen();
 
+  // Timers use LOGSTATS and leave their line open until they finish
+  if (level != LogLevel::eSTATS)
+    ScopedTimer::breakLine();
+
   // Format message
   std::string message;
   va_list args;

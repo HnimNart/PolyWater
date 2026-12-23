@@ -97,6 +97,8 @@ public:
   void init_(const std::string& str);
   ~ScopedTimer();
   static std::string indent();
+  // Ends the line of a timer that still waits for its time on this thread.
+  static void breakLine();
 
 private:
   PerformanceTimer m_timer;

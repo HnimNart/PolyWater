@@ -130,11 +130,7 @@ void ScopedTimer::init_(const std::string& str)
 /**********************************************************/
 {
   // If nesting timers, break the newline of the previous one
-  if (s_openNewline)
-  {
-    assert(s_nesting > 0);
-    LOGSTATS("\n");
-  }
+  breakLine();
 
   m_manualIndent =
       !str.empty() && (str[0] == ' ' || str[0] == '-' || str[0] == '|');
@@ -167,6 +163,18 @@ ScopedTimer::~ScopedTimer()
   }
   LOGSTATS("-> %.3f ms\n", m_timer.getMilliseconds());
   s_openNewline = false;
+}
+
+/**********************************************************/
+void ScopedTimer::breakLine()
+/**********************************************************/
+{
+  if (s_openNewline)
+  {
+    assert(s_nesting > 0);
+    s_openNewline = false;
+    LOGSTATS("\n");
+  }
 }
 
 /**********************************************************/
