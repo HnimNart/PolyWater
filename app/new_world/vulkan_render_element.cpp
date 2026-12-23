@@ -22,6 +22,7 @@
 #include "app/widgets/camera.hpp"
 #include "app/widgets/file_dialog.hpp"
 #include "app/widgets/property_editor.hpp"
+#include "app/widgets/scene_info.hpp"
 #include "app/widgets/tonemapper.hpp"
 #include "app/widgets/undo_menu.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
@@ -432,13 +433,17 @@ void VulkanRendererElement::onUIRender()
     if (ImGui::BeginTabBar("SceneTabBar"))
     {
 
-      // --- GLOBAL (Camera) ---
-      if (ImGui::BeginTabItem("Global"))
+      // --- CAMERA ---
+      if (ImGui::BeginTabItem("Camera"))
       {
-        if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-          m_hasChanged |= app::cameraWidget(camera);
-        }
+        m_hasChanged |= app::cameraWidget(camera);
+        ImGui::EndTabItem();
+      }
+
+      // --- INFO ---
+      if (ImGui::BeginTabItem("Info"))
+      {
+        app::sceneInfoWidget(resourceManager);
         ImGui::EndTabItem();
       }
 
