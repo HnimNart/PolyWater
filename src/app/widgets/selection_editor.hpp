@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <optional>
 
@@ -24,8 +25,11 @@ class SelectionEditor
 {
 public:
   void select(const Selection& selection);
+  void selectInstance(InstanceID id);
+  [[nodiscard]] bool isInstanceSelected(InstanceID id) const;
   void clear();
-  void clearLight();  // Keeps a selected instance
+  void clearLight();     // Keeps a selected instance
+  void clearInstance();  // Keeps a selected light
 
   // Call once per UI frame, before the viewport window is opened.
   void beginFrame(const scene::SceneResourcesManager& resources);
@@ -48,14 +52,20 @@ private:
   shaderio::Instance* selectedInstance(scene::SceneResourcesManager& resources);
   shaderio::PunctualLight*
   selectedLight(scene::SceneResourcesManager& resources);
-  void handleDeselectKey();
+  void handleKeys();
+  // Returns true if the material changed
+  bool renderMaterial(scene::SceneResourcesManager& resources,
+                      const shaderio::Instance& instance,
+                      const std::function<bool(const char*)>& beginTable);
 
   Selection m_selection{};
   TransformGizmo m_gizmo;
   std::optional<TransformGizmo::View> m_view;  // Set if drawn this frame
   CachedField m_field;  // Rotation or direction being edited
+  size_t m_instanceCount = 0;
   size_t m_lightCount = 0;
   bool m_popupWasOpen = false;
+  bool m_deletePressed = false;  // Delete key, this frame
 };
 
 }  // namespace app

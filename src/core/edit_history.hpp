@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <concepts>
 #include <cstddef>
@@ -27,8 +28,8 @@ class EditHistory
 public:
   using SourceId = size_t;
 
-  // A list of values that only grows at its end. The callbacks must look up the
-  // values on every call, because the list may be reallocated.
+  // A list of values. The callbacks must look up the values on every call,
+  // because the list may be reallocated.
   template <std::equality_comparable T> struct List
   {
     std::function<size_t()> size;
@@ -36,6 +37,11 @@ public:
     std::function<void(size_t, const T&)> write;
     std::function<void()> onApplied;  // After all writes of an undo or redo
     std::function<uint64_t()> revision{};  // Optional, saves comparing the list
+    // Optional, replaces `count` values from `first` on. Makes adding and
+    // removing values a step. Without it, adding some at the end is no step,
+    // and removing some forgets all steps of the list.
+    std::function<void(size_t first, size_t count, const std::vector<T>&)>
+        splice{};
   };
 
   explicit EditHistory(size_t maxSteps = 200) : m_maxSteps(maxSteps) {}
@@ -44,9 +50,11 @@ public:
   /**
    * @brief Tracks a single value. T must hold everything undo has to restore.
    * @param apply Stores a value and notifies whoever depends on it.
+   * @param revision Optional, saves reading the value while it stays the same.
    */
   template <std::equality_comparable T>
-  SourceId track(std::function<T()> read, std::function<void(const T&)> apply);
+  SourceId track(std::function<T()> read, std::function<void(const T&)> apply,
+                 std::function<uint64_t()> revision = {});
 
   // Tracks every value of a list on its own.
   template <std::equality_comparable T> SourceId trackList(List<T> list);
@@ -136,7 +144,7 @@ public:
   [[nodiscard]] bool hasShrunk() const override
   /**********************************************************/
   {
-    return m_list.size() < m_known.size();
+    return !m_list.splice && m_list.size() < m_known.size();
   }
 
   /**********************************************************/
@@ -149,6 +157,10 @@ public:
       return {};
     }
     m_revision = revision;
+    if (m_list.splice && m_list.size() != m_known.size())
+    {
+      return takeResize();
+    }
 
     std::vector<Item> items;
     for (size_t i = 0; i < m_known.size(); ++i)
@@ -157,8 +169,9 @@ public:
       if (!(value == m_known[i]))
       {
         items.push_back({i, m_known[i], value});
-        m_known[i] = std::move(value);
       }
+      // Also if equal, because T may hold more than it compares
+      m_known[i] = std::move(value);
     }
     appendNew();
     if (items.empty())
@@ -178,6 +191,65 @@ private:
     T after;
   };
 
+  // The part of the list that differs, after its size changed
+  struct Resize
+  {
+    size_t first;
+    std::vector<T> before;
+    std::vector<T> after;
+  };
+
+  /**********************************************************/
+  Apply takeResize()
+  /**********************************************************/
+  {
+    std::vector<T> values;
+    values.reserve(m_list.size());
+    for (size_t i = 0; i < m_list.size(); ++i)
+    {
+      values.push_back(m_list.read(i));
+    }
+
+    const size_t common = std::min(values.size(), m_known.size());
+    size_t first = 0;
+    while (first < common && values[first] == m_known[first])
+    {
+      ++first;
+    }
+    size_t same = 0;  // At the end
+    while (same < common - first && values[values.size() - 1 - same] ==
+                                        m_known[m_known.size() - 1 - same])
+    {
+      ++same;
+    }
+    Resize resize{.first = first,
+                  .before = {m_known.begin() + first, m_known.end() - same},
+                  .after = {values.begin() + first, values.end() - same}};
+    m_known = std::move(values);
+    return [this, resize = std::move(resize)](Direction direction)
+    { apply(resize, direction); };
+  }
+
+  /**********************************************************/
+  void apply(const Resize& resize, Direction direction)
+  /**********************************************************/
+  {
+    const bool undo = direction == Direction::eUndo;
+    const std::vector<T>& current = undo ? resize.after : resize.before;
+    const std::vector<T>& wanted = undo ? resize.before : resize.after;
+    m_list.splice(resize.first, current.size(), wanted);
+
+    const auto begin = m_known.begin() + resize.first;
+    m_known.erase(begin, begin + current.size());
+    m_known.insert(m_known.begin() + resize.first, wanted.begin(),
+                   wanted.end());
+    for (size_t i = 0; i < wanted.size(); ++i)
+    {
+      m_known[resize.first + i] = m_list.read(resize.first + i);
+    }
+    finishApply();
+  }
+
   /**********************************************************/
   void apply(const std::vector<Item>& items, Direction direction)
   /**********************************************************/
@@ -188,6 +260,13 @@ private:
                    direction == Direction::eUndo ? item.before : item.after);
       m_known[item.index] = m_list.read(item.index);
     }
+    finishApply();
+  }
+
+  /**********************************************************/
+  void finishApply()
+  /**********************************************************/
+  {
     if (m_list.onApplied)
     {
       m_list.onApplied();
@@ -221,7 +300,8 @@ private:
 /**********************************************************/
 template <std::equality_comparable T>
 EditHistory::SourceId EditHistory::track(std::function<T()> read,
-                                         std::function<void(const T&)> apply)
+                                         std::function<void(const T&)> apply,
+                                         std::function<uint64_t()> revision)
 /**********************************************************/
 {
   return trackList<T>(
@@ -229,7 +309,8 @@ EditHistory::SourceId EditHistory::track(std::function<T()> read,
        .read = [read = std::move(read)](size_t) { return read(); },
        .write = [apply = std::move(apply)](size_t, const T& value)
        { apply(value); },
-       .onApplied = {}});
+       .onApplied = {},
+       .revision = std::move(revision)});
 }
 
 /**********************************************************/

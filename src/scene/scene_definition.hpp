@@ -76,10 +76,13 @@ struct SceneDefinition
   // Assets to be loaded (files)
   std::vector<DataMesh> meshPaths;
   std::vector<DataTexture> texturePaths;
+  std::vector<std::string> removedMeshes;  // Names of meshes in these files
 
   // Definitions
   std::vector<DataMaterial> materials;
   std::vector<DataInstance> instances;
+  // Set in saved scenes. OBJ files otherwise add an instance for each mesh.
+  bool instancesComplete = false;
   std::vector<DataLight> lights;
 
   // Scene Globals

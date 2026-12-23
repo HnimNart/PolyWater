@@ -2,6 +2,9 @@
 
 #include <volk/volk.h>
 
+#include <optional>
+#include <vector>
+
 #include <nvvk/acceleration_structures.hpp>
 
 // Forward Declarations
@@ -36,7 +39,7 @@ public:
                        const ShaderManager& materialManager);
   [[nodiscard]] bool updatePending() const noexcept
   {
-    return !m_pendingInstances.empty();
+    return m_pendingInstances.has_value();
   }
   void recordUpdate(VkCommandBuffer cmd,
                     const nvvk::SemaphoreState& uploadState);
@@ -70,7 +73,9 @@ private:
 
   VulkanContextManager* m_context = nullptr;
   nvvk::AccelerationStructureHelper m_asBuilder{};
-  std::vector<VkAccelerationStructureInstanceKHR> m_pendingInstances;
+  // Empty lists count too, they remove the last instance
+  std::optional<std::vector<VkAccelerationStructureInstanceKHR>>
+      m_pendingInstances;
 
   // Frames in flight may still trace these
   struct RetiredTlas

@@ -61,9 +61,14 @@ void VulkanRendererElement::onAttach(app::Application* app)
   loadScene(m_sceneFile);
 
   auto& resources = m_sceneManager.sceneResourceManager();
-  m_instanceEdits = scene::trackInstances(m_history, resources);
-  m_lightEdits = scene::trackPunctualLights(
-      m_history, resources, [this] { m_selectionEditor.clearLight(); });
+  m_sceneEdits = {
+      scene::trackInstances(m_history, resources,
+                            [this] { m_selectionEditor.clearInstance(); }),
+      scene::trackMaterials(m_history, resources),
+      scene::trackMeshes(m_history, resources),
+      scene::trackTextures(m_history, resources),
+      scene::trackPunctualLights(m_history, resources,
+                                 [this] { m_selectionEditor.clearLight(); })};
 }
 
 /**********************************************************/
@@ -462,7 +467,8 @@ void VulkanRendererElement::onUIRender()
       if (ImGui::BeginTabItem("Instances"))
       {
         if (m_instanceEditor.render(resourceManager,
-                                    renderer->getShaderManager().getRegistry()))
+                                    renderer->getShaderManager().getRegistry(),
+                                    m_selectionEditor))
         {
           resourceManager.onInstanceChange();
         }
@@ -472,13 +478,30 @@ void VulkanRendererElement::onUIRender()
       // --- MESHES ---
       if (ImGui::BeginTabItem("Meshes"))
       {
-        m_meshEditor.render(resourceManager);
+        const auto addFile = [this]
+        {
+          m_modelFileToLoad =
+              app::windowOpenFileDialog(m_app->getWindowHandle(), "Add Mesh",
+                                        "Models|*.obj;*.gltf;*.glb");
+        };
+        m_meshEditor.render(resourceManager, m_selectionEditor, addFile);
         ImGui::EndTabItem();
       }
 
       if (ImGui::BeginTabItem("Textures"))
       {
-        m_textureEditor.render(resourceManager, m_renderer->deviceResources());
+        const auto addFile = [this]
+        {
+          const auto file = app::windowOpenFileDialog(
+              m_app->getWindowHandle(), "Add Texture", "Images|*.png;*.jpg");
+          if (!file.empty())
+          {
+            m_pendingTexture = PendingTexture{
+                .filename = file, .id = static_cast<InstanceID>(-1)};
+          }
+        };
+        m_textureEditor.render(resourceManager, m_renderer->deviceResources(),
+                               addFile);
         ImGui::EndTabItem();
       }
       ImGui::EndTabBar();
@@ -552,8 +575,10 @@ void VulkanRendererElement::processPendingResources()
     loadScene(m_sceneFile);
     m_sceneFile.clear();
     // The steps refer to instances and lights of the old scene
-    m_history.clear(m_instanceEdits);
-    m_history.clear(m_lightEdits);
+    for (const core::EditHistory::SourceId source : m_sceneEdits)
+    {
+      m_history.clear(source);
+    }
   }
 
   // Model Loading

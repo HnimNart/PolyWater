@@ -55,6 +55,7 @@ scene::SceneDefinition currentSceneDefinition(
   }
   for (const auto& [name, path] : resources.textureSourcePaths())
   {
+    // Removed ones keep their path here, and are filtered out below
     const auto existing =
         std::find_if(data.texturePaths.begin(), data.texturePaths.end(),
                      [&name](const scene::DataTexture& texture)
@@ -64,6 +65,11 @@ scene::SceneDefinition currentSceneDefinition(
       data.addTexture(name, path);
     }
   }
+
+  std::erase_if(data.texturePaths,
+                [&resources](const scene::DataTexture& texture)
+                { return !resources.textureMap().contains(texture.name); });
+  data.removedMeshes = resources.removedMeshNames();
 
   data.materials.resize(resources.getMaterials().size());
   for (size_t i = 0; i < data.materials.size(); ++i)
@@ -87,6 +93,7 @@ scene::SceneDefinition currentSceneDefinition(
     }
   }
 
+  data.instancesComplete = true;
   data.instances.resize(resources.getInstances().size());
   for (size_t i = 0; i < data.instances.size(); ++i)
   {
@@ -210,6 +217,11 @@ json makeJson(const scene::SceneDefinition& data)
     assets["textures"][texture.name] = texture.path;
   }
 
+  if (!data.removedMeshes.empty())
+  {
+    assets["removedMeshes"] = data.removedMeshes;
+  }
+
   auto& sceneInfo = root["sceneInfo"];
   sceneInfo["backgroundColor"] = toJson(data.backgroundColor);
   sceneInfo["useSky"] = data.useSky;
@@ -257,6 +269,10 @@ json makeJson(const scene::SceneDefinition& data)
     root["materials"].push_back(std::move(item));
   }
 
+  if (data.instancesComplete)
+  {
+    root["instancesComplete"] = true;
+  }
   root["instances"] = json::array();
   for (const auto& instance : data.instances)
   {

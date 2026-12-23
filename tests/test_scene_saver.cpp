@@ -135,3 +135,27 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   EXPECT_EQ(actual.lights[0].type, shaderio::LightType::eDirectional);
   EXPECT_FLOAT_EQ(actual.lights[0].intensity, 5.0f);
 }
+
+TEST(SceneSaver, leavesOutRemovedTextures)
+{
+  scene::SceneDefinition source;
+  source.addTexture("removed", "textures/removed.png");
+  scene::SceneResourcesManager resources;
+  const auto filename =
+      std::filesystem::temp_directory_path() /
+      ("PolyWater_removed_textures_" +
+       std::to_string(
+           std::chrono::steady_clock::now().time_since_epoch().count()) +
+       ".json");
+  core::CameraManipulator camera;
+  scene::SceneSaver saver;
+  ASSERT_TRUE(saver.save(filename, source, resources, camera));
+  scene::SceneDefinition actual;
+  scene::SceneLoader loader;
+  ASSERT_TRUE(loader.load(filename.string(), actual));
+  std::filesystem::remove(filename);
+
+  EXPECT_TRUE(actual.instancesComplete);
+  EXPECT_TRUE(actual.instances.empty());
+  EXPECT_TRUE(actual.texturePaths.empty());
+}

@@ -4,6 +4,8 @@
 #include <tinygltf/tiny_gltf.h>
 #include <volk/volk.h>
 
+#include <algorithm>
+
 #include <core/file_operations.hpp>
 #include <core/shape/primitives.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -599,7 +601,7 @@ void VulkanSceneAssetManager::createBuffer(nvvk::Buffer& buffer,
                                            VkBufferUsageFlags2KHR usage)
 /**********************************************************/
 {
-  allocBuffer(buffer, dataSpan.size_bytes(), usage);
+  allocBuffer(buffer, std::max(dataSpan.size_bytes(), sizeof(T)), usage);
   NVVK_DBG_NAME(buffer.buffer);
   NVVK_CHECK(m_context_manager->getStagingUploader().appendBuffer(
       buffer, 0, dataSpan, m_uploadState));

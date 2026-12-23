@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "asset_widgets.hpp"
 #include "renderer/shader_manager.hpp"
 #include "scene/resources/scene_resources.hpp"
 #include "transform_fields.hpp"
@@ -11,9 +12,7 @@
 namespace app
 {
 
-// Finds the name of a mesh, material or instance, or nullptr if it has none.
-const std::string*
-findName(const std::unordered_map<std::string, uint32_t>& names, uint32_t id);
+class SelectionEditor;
 
 /**
  * @brief All rows of one instance. Call inside a property table.
@@ -27,11 +26,13 @@ bool instanceFields(shaderio::Instance& instance,
 class InstanceEditor
 {
 public:
-  bool render(scene::SceneResourcesManager&                            resources,
-              const std::map<MaterialType, MaterialEntry>& shaderRegistry);
+  // Clicking an instance selects it, like a click in the viewport.
+  bool render(scene::SceneResourcesManager& resources,
+              const std::map<MaterialType, MaterialEntry>& shaderRegistry,
+              SelectionEditor& selection);
 
 private:
-  char m_search[128] = {};
+  NameFilter m_filter;
   std::unordered_map<InstanceID, CachedField> m_rotations;
 };
 

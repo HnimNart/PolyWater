@@ -15,7 +15,7 @@ public:
   void deinit() override {}
   void beginUploading() override {}
   void endUploading() override {}
-  TextureID reserveTextureSlot() override { return 0; }
+  TextureID reserveTextureSlot() override { return ++m_textures; }
   bool addAndUploadTexture(const core::Image&, TextureID&, bool) override
   {
     return true;
@@ -36,6 +36,9 @@ public:
   void update(const std::vector<shaderio::MeshPrimitive>&) override {}
   void queueInstances(const std::vector<shaderio::Instance>&) override {}
   void queueMaterials(const std::vector<shaderio::Material>&) override {}
+
+private:
+  TextureID m_textures = 0;
 };
 
 /**********************************************************/
@@ -61,7 +64,11 @@ protected:
     addInstance();
     addInstance();
     lights() = {makeLight(10.0f), makeLight(20.0f)};
-    m_instances = scene::trackInstances(m_history, m_scene);
+    m_instances = scene::trackInstances(m_history, m_scene,
+                                        [this] { ++m_instanceCountChanges; });
+    scene::trackMaterials(m_history, m_scene);
+    scene::trackMeshes(m_history, m_scene);
+    scene::trackTextures(m_history, m_scene);
     m_lights = scene::trackPunctualLights(m_history, m_scene,
                                           [this] { ++m_countChanges; });
   }
@@ -93,6 +100,7 @@ protected:
   core::EditHistory::SourceId m_instances{};
   core::EditHistory::SourceId m_lights{};
   int m_countChanges = 0;
+  int m_instanceCountChanges = 0;
 };
 
 }  // namespace
@@ -144,17 +152,162 @@ TEST_F(SceneEdits, leavesTheLightmapOfAnInstanceAlone)
   EXPECT_FALSE(m_history.canUndo());
 }
 
-TEST_F(SceneEdits, addingAnInstanceKeepsEarlierSteps)
+TEST_F(SceneEdits, undoesAddingAnInstance)
 {
   m_scene.getInstances()[0].translation.x = 1.0f;
   endInstanceEdit();
-  addInstance();
-  endInstanceEdit();
+  m_scene.createInstance(0);
+  m_history.update(0);
 
   m_history.undo();
-  EXPECT_EQ(m_scene.getInstances().size(), 3u);
+  EXPECT_EQ(m_scene.getInstances().size(), 2u);
+  EXPECT_EQ(m_scene.getInstances()[0].translation.x, 1.0f);
+  m_history.undo();
   EXPECT_EQ(m_scene.getInstances()[0].translation.x, 0.0f);
   EXPECT_FALSE(m_history.canUndo());
+}
+
+TEST_F(SceneEdits, removingAnInstanceMovesTheNamesAndCanBeUndone)
+{
+  m_scene.replaceInstances(0, 2, {});
+  for (const char* name : {"a", "b", "c"})
+  {
+    shaderio::Instance instance{};
+    instance.translation.x = static_cast<float>(name[0]);
+    m_scene.addInstance(std::move(instance), name);
+  }
+  m_scene.onInstanceChange();
+  m_history.clear(m_instances);
+
+  m_scene.removeInstance(1);
+  endInstanceEdit();
+  ASSERT_EQ(m_scene.getInstances().size(), 2u);
+  EXPECT_EQ(m_scene.instanceMap().size(), 2u);
+  EXPECT_EQ(m_scene.instanceMap().at("a"), 0u);
+  EXPECT_EQ(m_scene.instanceMap().at("c"), 1u);
+
+  m_history.undo();
+  ASSERT_EQ(m_scene.getInstances().size(), 3u);
+  EXPECT_EQ(m_scene.instanceMap().at("b"), 1u);
+  EXPECT_EQ(m_scene.instanceMap().at("c"), 2u);
+  EXPECT_EQ(m_scene.getInstances()[1].translation.x, 'b');
+  EXPECT_EQ(m_instanceCountChanges, 1);
+
+  m_history.redo();
+  EXPECT_EQ(m_scene.getInstances().size(), 2u);
+  EXPECT_FALSE(m_scene.instanceMap().contains("b"));
+}
+
+TEST_F(SceneEdits, editsBeforeARemovalStayUndoable)
+{
+  m_scene.getInstances()[1].translation.x = 1.0f;
+  endInstanceEdit();
+  m_scene.removeInstance(0);
+  endInstanceEdit();
+  m_scene.removeInstance(0);  // The scene is empty now
+  endInstanceEdit();
+  EXPECT_TRUE(m_scene.getInstances().empty());
+
+  m_history.undo();
+  m_history.undo();
+  m_history.undo();
+  ASSERT_EQ(m_scene.getInstances().size(), 2u);
+  EXPECT_EQ(m_scene.getInstances()[1].translation.x, 0.0f);
+  EXPECT_FALSE(m_history.canUndo());
+
+  m_history.redo();
+  EXPECT_EQ(m_scene.getInstances()[1].translation.x, 1.0f);
+  m_history.redo();
+  m_history.redo();
+  EXPECT_TRUE(m_scene.getInstances().empty());
+}
+
+TEST_F(SceneEdits, undoesTheRemovalOfAMeshAndItsInstancesTogether)
+{
+  // Mesh 0 is used by the two instances of the fixture
+  m_scene.setMeshNames({{"first", 0}, {"second", 1}});
+  m_history.update(0);
+  m_scene.getInstances()[1].meshIndex = 1;
+  m_scene.onInstanceChange();
+  m_history.update(0);
+  EXPECT_EQ(m_scene.countInstances(0), 1u);
+
+  m_scene.removeMesh(0);
+  endInstanceEdit();
+  ASSERT_EQ(m_scene.getInstances().size(), 1u);
+  EXPECT_EQ(m_scene.getInstances()[0].meshIndex, 1u);
+  EXPECT_FALSE(m_scene.meshMap().contains("first"));
+
+  m_history.undo();
+  EXPECT_EQ(m_scene.getInstances().size(), 2u);
+  EXPECT_EQ(m_scene.meshMap().at("first"), 0u);
+  m_history.redo();
+  EXPECT_EQ(m_scene.getInstances().size(), 1u);
+  EXPECT_FALSE(m_scene.meshMap().contains("first"));
+}
+
+TEST_F(SceneEdits, aRestoredInstanceDropsTheLightmapOfAnOlderBake)
+{
+  m_scene.getInstances()[0].lightmapTextureIndex = 7;
+  endInstanceEdit();
+  const scene::InstanceEntry entry = m_scene.instanceEntry(0);
+
+  m_scene.replaceInstances(0, 1, {entry});
+  EXPECT_EQ(m_scene.getInstances()[0].lightmapTextureIndex, 7u);
+  scene::InstanceEntry older = entry;
+  --older.lightmapRevision;
+  m_scene.replaceInstances(0, 1, {older});
+  EXPECT_EQ(m_scene.getInstances()[0].lightmapTextureIndex, 0u);
+}
+
+// -----------------------------------------------------------------------
+// Materials
+// -----------------------------------------------------------------------
+TEST_F(SceneEdits, restoresAMaterial)
+{
+  shaderio::Material material{};
+  material.roughnessFactor = 0.25f;
+  material.baseColorTextureIndex = -1;
+  const MaterialID id = m_scene.addMaterial(std::move(material), "gold");
+  m_scene.onMaterialChange();
+  m_history.update(0);
+  EXPECT_FALSE(m_history.canUndo());
+
+  m_scene.getMaterials()[id].roughnessFactor = 0.75f;
+  m_scene.onMaterialChange();
+  m_history.update(0);
+
+  m_history.undo();
+  EXPECT_EQ(m_scene.getMaterials()[id].roughnessFactor, 0.25f);
+  m_history.redo();
+  EXPECT_EQ(m_scene.getMaterials()[id].roughnessFactor, 0.75f);
+}
+
+TEST_F(SceneEdits, undoesTheRemovalOfATextureInItsMaterials)
+{
+  const TextureID texture = m_scene.addTexture("wood", "wood.png");
+  shaderio::Material material{};
+  material.baseColorTextureIndex = static_cast<int>(texture);
+  const MaterialID id = m_scene.addMaterial(std::move(material), "table");
+  m_scene.onMaterialChange();
+  m_history.update(0);
+  EXPECT_EQ(m_scene.countMaterials(texture), 1u);
+
+  m_scene.removeTexture(texture);
+  m_history.update(0);
+  EXPECT_EQ(m_scene.getMaterials()[id].baseColorTextureIndex, -1);
+  EXPECT_TRUE(m_scene.textureMap().empty());
+
+  m_history.undo();
+  EXPECT_EQ(m_scene.getMaterials()[id].baseColorTextureIndex,
+            static_cast<int>(texture));
+  EXPECT_EQ(m_scene.textureMap().at("wood"), texture);
+
+  m_history.redo();
+  EXPECT_TRUE(m_scene.textureMap().empty());
+  // Adding the file again finds the texture that is still loaded
+  EXPECT_EQ(m_scene.addTexture("wood", "wood.png"), texture);
+  EXPECT_EQ(m_scene.textureMap().size(), 1u);
 }
 
 // -----------------------------------------------------------------------

@@ -25,8 +25,10 @@ void SceneDefinition::clear()
 {
   meshPaths.clear();
   texturePaths.clear();
+  removedMeshes.clear();
   materials.clear();
   instances.clear();
+  instancesComplete = false;
   lights.clear();
 }
 

@@ -194,7 +194,13 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
   }
   std::vector<std::string> textureNames;
   for (const auto& [name, image] : resources.textureImageMap())
-    textureNames.push_back(name);
+  {
+    // Removed textures are still in memory, but not in a saved scene
+    const auto isImage = [&image](const auto& item)
+    { return static_cast<int64_t>(item.second) == image.textureId; };
+    if (std::ranges::any_of(resources.textureMap(), isImage))
+      textureNames.push_back(name);
+  }
   std::sort(textureNames.begin(), textureNames.end());
   f.scalar(uint64_t(textureNames.size()));
   for (const auto& name : textureNames)

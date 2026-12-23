@@ -47,6 +47,30 @@ public:
   MaterialID addMaterial(shaderio::Material&& material, std::string name = "");
   void setSceneInfo(shaderio::SceneInfo sceneInfo);
 
+  // --- Editing ---
+  // These already call the on...Change() that they need.
+  // Uses the material and shader type that the mesh already has elsewhere.
+  InstanceID createInstance(MeshID mesh);
+  void removeInstance(InstanceID id);  // Moves the indices behind it
+  // Also removes the instances of the mesh
+  void removeMesh(MeshID id);
+  // Also takes it out of the materials that use it
+  void removeTexture(TextureID id);
+  [[nodiscard]] size_t countInstances(MeshID id) const;
+  [[nodiscard]] size_t countMaterials(TextureID id) const;
+
+  // Meshes and textures only lose their name when they are removed. The data
+  // stays loaded until clear(), so that other indices stay valid, nothing in
+  // use is freed, and an undo needs no upload.
+  void setMeshNames(std::unordered_map<std::string, MeshID> names);
+  void setTextureNames(std::unordered_map<std::string, TextureID> names);
+  [[nodiscard]] std::vector<std::string> removedMeshNames() const;
+
+  // Call onInstanceChange() afterwards
+  void replaceInstances(size_t first, size_t count,
+                        const std::vector<InstanceEntry>& entries);
+  [[nodiscard]] InstanceEntry instanceEntry(InstanceID id) const;
+
   // --- Runtime Updates ---
   void update(const CameraPtr& camera);
 
@@ -98,6 +122,14 @@ public:
   /**********************************************************/
   {
     return m_meshRevision;
+  }
+
+  // Changes with every bake or cached bake that is installed
+  /**********************************************************/
+  [[nodiscard]] uint64_t lightmapRevision() const noexcept
+  /**********************************************************/
+  {
+    return m_lightmapRevision;
   }
 
   // --- Data Accessors (Mutable) ---
@@ -266,6 +298,7 @@ private:
   bool m_accelerationUpdate = false;
   uint64_t m_contentRevision = 0;
   uint64_t m_meshRevision = 0;
+  uint64_t m_lightmapRevision = 0;
 
   // Queues
   std::vector<OptimizedPayload> m_pendingOptimizedMesh;
@@ -274,7 +307,9 @@ private:
   // Deduplication and Naming Maps
   std::unordered_map<std::string, MaterialID> m_materialMap;
   std::unordered_map<std::string, InstanceID> m_instanceMap;
+  std::vector<std::string> m_instanceNames;  // By index, same as the map
   std::unordered_map<std::string, MeshID> m_meshMap;
+  std::vector<std::string> m_loadedMeshNames;  // By index, also if removed
   std::unordered_map<std::string, TextureID> m_textureMap;
   std::unordered_map<std::string, std::string> m_meshSourcePaths;
   std::unordered_map<std::string, std::string> m_textureSourcePaths;

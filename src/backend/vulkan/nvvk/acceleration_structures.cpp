@@ -22,6 +22,8 @@
 #include <assert.h>
 #include <fmt/format.h>
 
+#include <algorithm>
+
 #include "alignment.hpp"
 #include "check_error.hpp"
 #include "commands.hpp"
@@ -821,10 +823,11 @@ void AccelerationStructureHelper::tlasCmdBuild(
   // .
   constexpr VmaAllocationCreateFlags instanceAllocFlags = 0;
   constexpr VkDeviceSize instanceMinAlignment = 16;
+  // An empty scene still gets a valid TLAS, with room for one instance.
+  const size_t capacity = std::max<size_t>(tlasInstances.size(), 1);
   NVVK_CHECK(m_alloc->createBuffer(
       tlasInstancesBuffer,
-      std::span<VkAccelerationStructureInstanceKHR const>(tlasInstances)
-          .size_bytes(),
+      capacity * sizeof(VkAccelerationStructureInstanceKHR),
       VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR |
           VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT,
       VMA_MEMORY_USAGE_AUTO, instanceAllocFlags, instanceAllocFlags));
@@ -845,8 +848,7 @@ void AccelerationStructureHelper::tlasCmdBuild(
 
   tlasBuildData = {VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR};
   AccelerationStructureGeometryInfo geometryInfo =
-      tlasBuildData.makeInstanceGeometry(tlasInstances.size(),
-                                         tlasInstancesBuffer.address);
+      tlasBuildData.makeInstanceGeometry(capacity, tlasInstancesBuffer.address);
   tlasBuildData.addGeometry(geometryInfo);
 
   // Get the size of the TLAS
@@ -866,6 +868,8 @@ void AccelerationStructureHelper::tlasCmdBuild(
   // Create the TLAS
   NVVK_CHECK(m_alloc->createAcceleration(tlas, tlasBuildData.makeCreateInfo()));
   NVVK_DBG_NAME(tlas.accel);
+  tlasBuildData.asBuildRangeInfo[0].primitiveCount =
+      static_cast<uint32_t>(tlasInstances.size());
   tlasBuildData.cmdBuildAccelerationStructure(cmd, tlas.accel,
                                               tlasScratchBuffer.address);
 

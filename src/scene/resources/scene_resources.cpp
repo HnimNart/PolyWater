@@ -7,6 +7,7 @@
 #include <tiny_gltf.h>
 #include <tinyobjloader/tiny_obj_loader.h>
 
+#include <algorithm>
 #include <exception>
 
 #include <core/frustum.hpp>
@@ -28,9 +29,9 @@ namespace
 {
 
 /**********************************************************/
-std::string
-getUniqueName(const std::unordered_map<std::string, uint32_t>& nameMap,
-              const std::string& baseName)
+template <typename Value>
+std::string getUniqueName(const std::unordered_map<std::string, Value>& nameMap,
+                          const std::string& baseName)
 /**********************************************************/
 {
   std::string candidate = baseName;
@@ -117,7 +118,8 @@ SceneResourcesManager::loadModel(const std::string& filename, std::string name)
 
   if (name.empty())
   {
-    name = core::getLowercasedStem(filename);
+    // Loading a file again must not replace the saved path of the first one
+    name = getUniqueName(m_meshSourcePaths, core::getLowercasedStem(filename));
   }
 
   // 3. Dispatch
@@ -185,6 +187,7 @@ std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
     std::string uniqueName = getUniqueName(m_meshMap, fullName);
     MeshID currentID = baseID + static_cast<MeshID>(i);
     m_meshMap[uniqueName] = currentID;
+    m_loadedMeshNames.push_back(uniqueName);
 
     meshIDs.emplace_back(currentID);
     LOGD("Registered: %s -> ID %d", uniqueName.c_str(), currentID);
@@ -250,6 +253,7 @@ std::vector<MeshID> SceneResourcesManager::loadObj(const std::string& name,
         shapeName.empty() ? name + "_" + std::to_string(i) : shapeName);
     MeshID currentID = baseID + static_cast<MeshID>(i);
     m_meshMap[uniqueName] = currentID;
+    m_loadedMeshNames.push_back(uniqueName);
     meshIDs.push_back(currentID);
 
     // Prepare Instance
@@ -259,7 +263,8 @@ std::vector<MeshID> SceneResourcesManager::loadObj(const std::string& name,
                              : 0;
     inst.meshIndex = currentID;
     inst.hit_group = MaterialType::eDiffuse;
-    addInstance(std::move(inst), uniqueName);
+    // Not an existing name, because that would replace the other instance
+    addInstance(std::move(inst), getUniqueName(m_instanceMap, uniqueName));
   }
 
   OptimizedPayload optimized =
@@ -345,6 +350,14 @@ TextureID SceneResourcesManager::addTexture(const std::string& name,
     {
       m_textureSourcePaths.insert_or_assign(name, filename);
     }
+    else if (std::ranges::none_of(m_textureMap, [&fileIt](const auto& item)
+                                  { return item.second == fileIt->second; }))
+    {
+      // Was removed, and its name is taken now
+      const std::string newName = getUniqueName(m_textureMap, name);
+      m_textureMap[newName] = fileIt->second;
+      m_textureSourcePaths.insert_or_assign(newName, filename);
+    }
     return fileIt->second;
   }
 
@@ -404,7 +417,187 @@ InstanceID SceneResourcesManager::addInstance(shaderio::Instance&& instance,
 
   std::string uniqueName = getUniqueName(m_instanceMap, name);
   m_instanceMap[uniqueName] = id;
+  m_instanceNames.push_back(uniqueName);
   return id;
+}
+
+/**********************************************************/
+InstanceID SceneResourcesManager::createInstance(MeshID mesh)
+/**********************************************************/
+{
+  if (m_scene_resources.materials.empty())
+  {
+    addMaterial({.baseColorFactor = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f),
+                 .ior = glm::vec3(1.5f),
+                 .metallicFactor = 0.0f,
+                 .roughnessFactor = 0.5f,
+                 .baseColorTextureIndex = -1});
+    onMaterialChange();
+  }
+
+  shaderio::Instance instance{};
+  instance.meshIndex = mesh;
+  instance.hit_group = MaterialType::eDiffuse;
+  const auto& instances = m_scene_resources.instances;
+  const auto other =
+      std::ranges::find(instances, mesh, &shaderio::Instance::meshIndex);
+  if (other != instances.end())
+  {
+    instance.materialIndex = other->materialIndex;
+    instance.hit_group = other->hit_group;
+  }
+
+  const auto name = std::ranges::find(m_meshMap, mesh, [](const auto& item)
+                                      { return item.second; });
+  const InstanceID id = addInstance(
+      std::move(instance),
+      name != m_meshMap.end() ? getUniqueName(m_instanceMap, name->first) : "");
+  onInstanceChange();
+  return id;
+}
+
+/**********************************************************/
+void SceneResourcesManager::removeInstance(InstanceID id)
+/**********************************************************/
+{
+  replaceInstances(id, 1, {});
+  onInstanceChange();
+}
+
+/**********************************************************/
+void SceneResourcesManager::removeMesh(MeshID id)
+/**********************************************************/
+{
+  std::vector<InstanceEntry> kept;
+  for (InstanceID i = 0; i < m_scene_resources.instances.size(); ++i)
+  {
+    if (m_scene_resources.instances[i].meshIndex != id)
+    {
+      kept.push_back(instanceEntry(i));
+    }
+  }
+  replaceInstances(0, m_scene_resources.instances.size(), kept);
+  std::erase_if(m_meshMap,
+                [id](const auto& item) { return item.second == id; });
+  onInstanceChange();
+}
+
+/**********************************************************/
+void SceneResourcesManager::removeTexture(TextureID id)
+/**********************************************************/
+{
+  for (auto& material : m_scene_resources.materials)
+  {
+    if (material.baseColorTextureIndex == static_cast<int>(id))
+    {
+      material.baseColorTextureIndex = -1;
+    }
+  }
+  std::erase_if(m_textureMap,
+                [id](const auto& item) { return item.second == id; });
+  onMaterialChange();
+}
+
+/**********************************************************/
+size_t SceneResourcesManager::countInstances(MeshID id) const
+/**********************************************************/
+{
+  return static_cast<size_t>(std::ranges::count(
+      m_scene_resources.instances, id, &shaderio::Instance::meshIndex));
+}
+
+/**********************************************************/
+size_t SceneResourcesManager::countMaterials(TextureID id) const
+/**********************************************************/
+{
+  return static_cast<size_t>(
+      std::ranges::count(m_scene_resources.materials, static_cast<int>(id),
+                         &shaderio::Material::baseColorTextureIndex));
+}
+
+/**********************************************************/
+void SceneResourcesManager::setMeshNames(
+    std::unordered_map<std::string, MeshID> names)
+/**********************************************************/
+{
+  m_meshMap = std::move(names);
+  ++m_contentRevision;
+}
+
+/**********************************************************/
+void SceneResourcesManager::setTextureNames(
+    std::unordered_map<std::string, TextureID> names)
+/**********************************************************/
+{
+  m_textureMap = std::move(names);
+  ++m_contentRevision;
+}
+
+/**********************************************************/
+std::vector<std::string> SceneResourcesManager::removedMeshNames() const
+/**********************************************************/
+{
+  std::vector<bool> named(m_loadedMeshNames.size(), false);
+  for (const auto& [name, id] : m_meshMap)
+  {
+    named[id] = true;
+  }
+  std::vector<std::string> removed;
+  for (size_t i = 0; i < named.size(); ++i)
+  {
+    if (!named[i])
+    {
+      removed.push_back(m_loadedMeshNames[i]);
+    }
+  }
+  return removed;
+}
+
+/**********************************************************/
+InstanceEntry SceneResourcesManager::instanceEntry(InstanceID id) const
+/**********************************************************/
+{
+  return {.instance = m_scene_resources.instances[id],
+          .name = m_instanceNames[id],
+          .lightmapRevision = m_lightmapRevision};
+}
+
+/**********************************************************/
+void SceneResourcesManager::replaceInstances(
+    size_t first, size_t count, const std::vector<InstanceEntry>& entries)
+/**********************************************************/
+{
+  auto& instances = m_scene_resources.instances;
+  assert(first + count <= instances.size());
+  for (size_t i = first; i < first + count; ++i)
+  {
+    m_instanceMap.erase(m_instanceNames[i]);
+  }
+  instances.erase(instances.begin() + first, instances.begin() + first + count);
+  m_instanceNames.erase(m_instanceNames.begin() + first,
+                        m_instanceNames.begin() + first + count);
+
+  std::vector<shaderio::Instance> added;
+  std::vector<std::string> names;
+  added.reserve(entries.size());
+  names.reserve(entries.size());
+  for (const InstanceEntry& entry : entries)
+  {
+    added.push_back(entry.instance);
+    if (entry.lightmapRevision != m_lightmapRevision)
+    {
+      added.back().lightmapTextureIndex = 0;  // Freed by a later bake
+    }
+    names.push_back(getUniqueName(m_instanceMap, entry.name));
+    m_instanceMap[names.back()] = 0;  // Reserves the name
+  }
+  instances.insert(instances.begin() + first, added.begin(), added.end());
+  m_instanceNames.insert(m_instanceNames.begin() + first, names.begin(),
+                         names.end());
+  for (size_t i = first; i < m_instanceNames.size(); ++i)
+  {
+    m_instanceMap[m_instanceNames[i]] = static_cast<InstanceID>(i);
+  }
 }
 
 /**********************************************************/
@@ -544,6 +737,8 @@ void SceneResourcesManager::clear()
   m_meshSourcePaths.clear();
   m_textureSourcePaths.clear();
   m_instanceMap.clear();
+  m_instanceNames.clear();
+  m_loadedMeshNames.clear();
   m_fileToTextureMap.clear();
   m_textureImageMap.clear();
   m_lightResources->clear();
@@ -656,6 +851,7 @@ void SceneResourcesManager::installLightmapTextures(
 /**********************************************************/
 {
   m_lightResources->installLightmapTextures(std::move(textures));
+  ++m_lightmapRevision;
 }
 
 /**********************************************************/

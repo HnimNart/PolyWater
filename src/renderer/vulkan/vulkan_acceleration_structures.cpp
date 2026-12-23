@@ -48,7 +48,7 @@ void VulkanAccelerationStructures::clear()
 /**********************************************************/
 {
   // Only valid while the device is idle
-  m_pendingInstances.clear();
+  m_pendingInstances.reset();
   for (RetiredTlas& retired : m_retiredTlas)
   {
     destroyRetired(retired);
@@ -108,7 +108,7 @@ void VulkanAccelerationStructures::recordUpdate(
     VkCommandBuffer cmd, const nvvk::SemaphoreState& uploadState)
 /**********************************************************/
 {
-  if (m_pendingInstances.empty())
+  if (!m_pendingInstances)
   {
     return;
   }
@@ -123,23 +123,23 @@ void VulkanAccelerationStructures::recordUpdate(
       VK_ACCESS_2_TRANSFER_WRITE_BIT |
           VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
           VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR);
-  if (std::span(m_pendingInstances).size_bytes() >
+  if (std::span(*m_pendingInstances).size_bytes() >
       m_asBuilder.tlasInstancesBuffer.bufferSize)
   {
     // Added instances need a larger TLAS
     retireTlas(uploadState);
-    m_asBuilder.tlasCmdBuild(cmd, m_pendingInstances, kTlasFlags, uploadState);
+    m_asBuilder.tlasCmdBuild(cmd, *m_pendingInstances, kTlasFlags, uploadState);
   }
   else
   {
-    m_asBuilder.tlasCmdUpdate(cmd, m_pendingInstances, uploadState);
+    m_asBuilder.tlasCmdUpdate(cmd, *m_pendingInstances, uploadState);
   }
   nvvk::cmdMemoryBarrier(
       cmd, VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
       VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
       VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR,
       VK_ACCESS_2_MEMORY_READ_BIT);
-  m_pendingInstances.clear();
+  m_pendingInstances.reset();
 }
 
 /**********************************************************/

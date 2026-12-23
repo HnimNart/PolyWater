@@ -4,13 +4,55 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "asset_widgets.hpp"
 #include "glm/gtc/type_ptr.hpp"
 #include "property_editor.hpp"
 #include "shaders/shared/structs.h"
 
 namespace app
 {
+
+/**********************************************************/
+bool materialFields(shaderio::Material& mat,
+                    const scene::SceneResourcesManager& resources)
+/**********************************************************/
+{
+  namespace PE = app;
+  bool changed =
+      PE::ColorEdit4("Base Color", glm::value_ptr(mat.baseColorFactor));
+  changed |= PE::SliderFloat("Metallic", &mat.metallicFactor, 1e-4f, 1.0f);
+  changed |= PE::SliderFloat("Roughness", &mat.roughnessFactor, 1e-3f, 1.0f);
+  changed |=
+      PE::SliderFloat3("Emission", glm::value_ptr(mat.emission), 0.0F, 100.F);
+  changed |=
+      PE::SliderFloat3("IOR (Spectral)", glm::value_ptr(mat.ior), 1.0f, 2.5f);
+  changed |=
+      PE::SliderFloat3("Extinction", glm::value_ptr(mat.sigma_t), 0.0f, 100.0f);
+  changed |=
+      PE::SliderFloat3("Asymmetry", glm::value_ptr(mat.asymmetry), 0.0f, 1.0f);
+
+  const auto& textures = resources.textureMap();
+  const std::string* texture =
+      mat.baseColorTextureIndex > 0
+          ? findName(textures,
+                     static_cast<TextureID>(mat.baseColorTextureIndex))
+          : nullptr;
+  const auto textureItems = [&textures]
+  {
+    std::vector<std::pair<std::string, int>> items(textures.begin(),
+                                                   textures.end());
+    std::ranges::sort(items);
+    items.insert(items.begin(), {"None", -1});
+    return items;
+  };
+  changed |= nameCombo("Base Color Texture", texture ? *texture : "None",
+                       mat.baseColorTextureIndex, textureItems);
+  return changed;
+}
 
 /**********************************************************/
 bool MaterialEditor::render(scene::SceneResourcesManager& resources)
@@ -24,8 +66,7 @@ bool MaterialEditor::render(scene::SceneResourcesManager& resources)
   if (ImGui::CollapsingHeader("Materials", ImGuiTreeNodeFlags_DefaultOpen))
   {
     // 1. Search Bar
-    ImGui::InputTextWithHint("##MatSearch", "Filter by name...", m_search,
-                             IM_ARRAYSIZE(m_search));
+    m_filter.render("Filter by name...");
     ImGui::SameLine();
 
     if (ImGui::Button("+ Add"))
@@ -45,25 +86,14 @@ bool MaterialEditor::render(scene::SceneResourcesManager& resources)
     }
     ImGui::Separator();
 
-    // Prepare search string for case-insensitive comparison
-    std::string searchStr = m_search;
-    std::transform(searchStr.begin(), searchStr.end(), searchStr.begin(),
-                   ::tolower);
-
     // 2. Iterate through the map (already alphabetical)
     for (const auto& [name, id] : materialMap)
     {
       if (id >= materials.size())
         continue;
 
-      // Apply Search Filter
-      std::string nameLower = name;
-      std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(),
-                     ::tolower);
-      if (!searchStr.empty() && nameLower.find(searchStr) == std::string::npos)
-      {
+      if (!m_filter.passes(name))
         continue;
-      }
 
       std::string label = fmt::format("{} (ID: {})", name, id);
 
@@ -72,61 +102,7 @@ bool MaterialEditor::render(scene::SceneResourcesManager& resources)
         auto& mat = materials[id];
         PE::begin();
 
-        changed |=
-            PE::ColorEdit4("Base Color", glm::value_ptr(mat.baseColorFactor));
-        changed |=
-            PE::SliderFloat("Metallic", &mat.metallicFactor, 1e-4f, 1.0f);
-        changed |=
-            PE::SliderFloat("Roughness", &mat.roughnessFactor, 1e-3f, 1.0f);
-        changed |= PE::SliderFloat3("Emission", glm::value_ptr(mat.emission),
-                                    0.0F, 100.F);
-        changed |= PE::SliderFloat3("IOR (Spectral)", glm::value_ptr(mat.ior),
-                                    1.0f, 2.5f);
-        changed |= PE::SliderFloat3("Extinction", glm::value_ptr(mat.sigma_t),
-                                    0.0f, 100.0f);
-        changed |= PE::SliderFloat3("Asymmetry", glm::value_ptr(mat.asymmetry),
-                                    0.0f, 1.0f);
-
-        const auto& textureMap = resources.textureMap();
-        std::string currentName = "None";
-        for (const auto& [texName, texId] : textureMap)
-        {
-          if (texId == mat.baseColorTextureIndex)
-          {
-            currentName = texName;
-            break;
-          }
-        }
-
-        PE::entry(
-            "Base Color Texture",
-            [&]()
-            {
-              bool itemChanged = false;
-              if (ImGui::BeginCombo("##BaseColorTex", currentName.c_str()))
-              {
-                for (const auto& [texName, texId] : textureMap)
-                {
-                  const bool isSelected = (currentName == texName);
-
-                  if (ImGui::Selectable(texName.c_str(), isSelected))
-                  {
-                    mat.baseColorTextureIndex = texId;
-                    itemChanged = true;
-                    changed = true;
-                    resources.onMaterialChange();
-                  }
-
-                  if (isSelected)
-                  {
-                    ImGui::SetItemDefaultFocus();
-                  }
-                }
-                ImGui::EndCombo();
-              }
-              return itemChanged;
-            });
-
+        changed |= materialFields(mat, resources);
         PE::end();
         ImGui::TreePop();
       }

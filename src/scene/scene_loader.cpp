@@ -68,6 +68,7 @@ bool SceneLoader::load(const std::string& filepath,
     if (j.contains("instances"))
     {
       parseInstances(j["instances"], outScene);
+      outScene.instancesComplete = JSON_VAL(j, "instancesComplete", false);
     }
 
     // Global Scene Info
@@ -99,6 +100,8 @@ void SceneLoader::parseAssets(const json& j, SceneDefinition& scene)
       int id = scene.addMesh(key, path);
     }
   }
+  scene.removedMeshes =
+      JSON_VAL(j, "removedMeshes", std::vector<std::string>{});
 
   // Textures
   if (j.contains("textures"))

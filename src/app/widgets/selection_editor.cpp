@@ -7,9 +7,11 @@
 #include <cfloat>
 #include <string>
 
+#include "asset_widgets.hpp"
 #include "core/camera.hpp"
 #include "instance_editor.hpp"
 #include "light_editor.hpp"
+#include "material_editor.hpp"
 #include "property_editor.hpp"
 
 namespace app
@@ -22,6 +24,21 @@ void SelectionEditor::select(const Selection& selection)
   m_selection = selection;
   m_field = {};
   m_gizmo.cancelDrag();
+}
+
+/**********************************************************/
+void SelectionEditor::selectInstance(InstanceID id)
+/**********************************************************/
+{
+  select({.type = Selection::Type::eInstance, .index = id});
+}
+
+/**********************************************************/
+bool SelectionEditor::isInstanceSelected(InstanceID id) const
+/**********************************************************/
+{
+  return m_selection.type == Selection::Type::eInstance &&
+         m_selection.index == id;
 }
 
 /**********************************************************/
@@ -42,13 +59,29 @@ void SelectionEditor::clearLight()
 }
 
 /**********************************************************/
+void SelectionEditor::clearInstance()
+/**********************************************************/
+{
+  if (m_selection.type == Selection::Type::eInstance)
+  {
+    clear();
+  }
+}
+
+/**********************************************************/
 void SelectionEditor::beginFrame(const scene::SceneResourcesManager& resources)
 /**********************************************************/
 {
   m_view.reset();
   m_gizmo.beginFrame();
 
-  // Removing a light shifts the others, so the index may be another light
+  // Removing one shifts the others, so the index may be another one now
+  const size_t instanceCount = resources.getInstances().size();
+  if (instanceCount < m_instanceCount)
+  {
+    clearInstance();
+  }
+  m_instanceCount = instanceCount;
   const size_t lightCount = resources.getPunctualLights().size();
   if (lightCount < m_lightCount)
   {
@@ -63,7 +96,7 @@ void SelectionEditor::renderHandles(scene::SceneResourcesManager& resources,
                                     ImVec2 viewportMin, ImVec2 viewportSize)
 /**********************************************************/
 {
-  handleDeselectKey();
+  handleKeys();
 
   m_view = TransformGizmo::View{.view = camera.getViewMatrix(),
                                 .proj = camera.getPerspectiveMatrix(),
@@ -119,7 +152,9 @@ void SelectionEditor::renderWindow(
 
   bool open = true;
   bool changed = false;
-  bool remove = false;
+  bool materialChanged = false;
+  bool remove = m_deletePressed;
+  std::optional<MeshID> removedMesh;
   if (ImGui::Begin("Selection", &open, kFlags))
   {
     if (instance)
@@ -135,13 +170,31 @@ void SelectionEditor::renderWindow(
       ImGui::Text("Light %u", m_selection.index);
     }
     m_gizmo.renderTools(light);
-
-    // Fixed widths, because the window takes its size from the table
-    if (app::begin("Fields", ImGuiTableFlags_SizingFixedFit))
+    remove |= deleteButton(instance ? "Delete Instance" : "Delete Light");
+    if (instance)
     {
-      ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthFixed);
+      ImGui::SameLine();
+      if (deleteMeshButton(resources, instance->meshIndex))
+      {
+        removedMesh = instance->meshIndex;
+      }
+    }
+
+    // Fixed widths, because the window takes its size from the tables
+    const auto beginTable = [fontSize](const char* label)
+    {
+      if (!app::begin(label, ImGuiTableFlags_SizingFixedFit))
+      {
+        return false;
+      }
+      ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthFixed,
+                              fontSize * 8.0f);
       ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthFixed,
                               fontSize * 16.0f);
+      return true;
+    };
+    if (beginTable("Fields"))
+    {
       if (instance)
       {
         changed = instanceFields(*instance, resources, shaderRegistry, m_field);
@@ -149,31 +202,81 @@ void SelectionEditor::renderWindow(
       else
       {
         changed = lightFields(*light, m_field);
-        remove = app::entry("Light", [] { return ImGui::Button("Remove"); });
       }
       app::end();
     }
-    ImGui::TextDisabled("Esc to deselect");
+    if (instance)
+    {
+      materialChanged = renderMaterial(resources, *instance, beginTable);
+    }
+    ImGui::TextDisabled("Esc to deselect, Del to delete");
   }
   ImGui::End();
 
-  if (remove)
+  if (materialChanged)
   {
-    auto& lights = resources.getPunctualLights();
-    lights.erase(lights.begin() + m_selection.index);
+    resources.onMaterialChange();
   }
-  if (instance && changed)
+  if (removedMesh)
+  {
+    resources.removeMesh(*removedMesh);
+  }
+  else if (remove && instance)
+  {
+    resources.removeInstance(m_selection.index);
+  }
+  else if (changed && instance)
   {
     resources.onInstanceChange();
   }
   else if (changed || remove)
   {
+    if (remove)
+    {
+      auto& lights = resources.getPunctualLights();
+      lights.erase(lights.begin() + m_selection.index);
+    }
     resources.onLightChange(scene::LightChangedBitMask::PunctualLightChanged);
   }
-  if (!open || remove)
+  if (!open || remove || removedMesh)
   {
     clear();
   }
+}
+
+/**********************************************************/
+bool SelectionEditor::renderMaterial(
+    scene::SceneResourcesManager& resources, const shaderio::Instance& instance,
+    const std::function<bool(const char*)>& beginTable)
+/**********************************************************/
+{
+  const MaterialID id = instance.materialIndex;
+  if (id >= resources.getMaterials().size())
+  {
+    return false;
+  }
+  const std::string* name = findName(resources.materialMap(), id);
+  // The part after ### keeps it open if the name changes
+  const std::string label =
+      fmt::format("Material: {}###Material", name ? *name : std::to_string(id));
+  if (!ImGui::CollapsingHeader(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+  {
+    return false;
+  }
+
+  const auto users = std::ranges::count(resources.getInstances(), id,
+                                        &shaderio::Instance::materialIndex);
+  if (users > 1)
+  {
+    ImGui::TextDisabled("Shared by %td instances", users);
+  }
+  bool changed = false;
+  if (beginTable("MaterialFields"))
+  {
+    changed = materialFields(resources.getMaterials()[id], resources);
+    app::end();
+  }
+  return changed;
 }
 
 /**********************************************************/
@@ -205,17 +308,19 @@ SelectionEditor::selectedLight(scene::SceneResourcesManager& resources)
 }
 
 /**********************************************************/
-void SelectionEditor::handleDeselectKey()
+void SelectionEditor::handleKeys()
 /**********************************************************/
 {
   // ImGui closes popups on Escape before this runs, so also check last frame
   const bool popupOpen = ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
-  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
-      !ImGui::GetIO().WantTextInput && !popupOpen && !m_popupWasOpen &&
-      !TransformGizmo::isDragging())
+  const bool available = !ImGui::GetIO().WantTextInput && !popupOpen &&
+                         !m_popupWasOpen && !TransformGizmo::isDragging();
+  if (available && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
   {
     clear();
   }
+  m_deletePressed = available && !ImGui::IsAnyItemActive() &&
+                    ImGui::IsKeyPressed(ImGuiKey_Delete, false);
   m_popupWasOpen = popupOpen;
 }
 

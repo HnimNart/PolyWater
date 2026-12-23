@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include <renderer/vulkan/vulkan_renderer.hpp>
 
@@ -117,8 +118,7 @@ private:
 
   // Undo and redo
   core::EditHistory m_history;
-  core::EditHistory::SourceId m_instanceEdits{};
-  core::EditHistory::SourceId m_lightEdits{};
+  std::vector<core::EditHistory::SourceId> m_sceneEdits;
 
   std::string m_sceneFile{};
   std::filesystem::path m_currentSceneFile{};

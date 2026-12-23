@@ -68,6 +68,18 @@ void SceneManager::buildSceneFromDefinition(
     meshIdMap.insert(meshIdMap.end(), newMeshIds.begin(), newMeshIds.end());
   }
 
+  if (data.instancesComplete)
+  {
+    m_scene_resources.replaceInstances(
+        0, m_scene_resources.getInstances().size(), {});
+  }
+  auto meshNames = m_scene_resources.meshMap();
+  for (const std::string& name : data.removedMeshes)
+  {
+    meshNames.erase(name);
+  }
+  m_scene_resources.setMeshNames(std::move(meshNames));
+
   // Load Textures & Keep ID Mapping
   for (const auto& val : data.texturePaths)
   {
