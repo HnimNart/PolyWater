@@ -3,7 +3,9 @@ cmake_minimum_required(VERSION 3.22...3.31)
 if(APPLE)
     set(MACOS_LANGS OBJC OBJCXX)
 endif()
-project(my_render VERSION 1.0 LANGUAGES C CXX ${MACOS_LANGS})
+# The renderer version. Bump it here only; the code reads it from the generated
+# core/version.hpp.
+project(my_render VERSION 0.0.1 LANGUAGES C CXX ${MACOS_LANGS})
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")

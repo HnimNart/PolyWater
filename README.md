@@ -270,6 +270,20 @@ make run_new_world preset=dev
 
 All presets share the `build/` directory, and each build type has its own folder under `build/bin/`.
 
+### Version
+
+The version is set in one place, `project(... VERSION x.y.z)` in the top-level `CMakeLists.txt`. It shows in the window title, in `--version`, in the `.exe` properties on Windows and in the embedded `Info.plist` on macOS. C++ code can read it from `core/version.hpp`.
+
+`CHANGELOG.md` is generated from the commit messages: `feat:` goes under Added, `impr:` and `perf:` under Improved, `fix:` under Fixed, and a `!` before the colon (`feat!:`) marks a breaking change. `refactor:`, `chore:`, `tool:`, `docs:`, `test:`, `build:`, `ci:` and `style:` commits are left out, and commits without a known type go under Other.
+
+| Command | What it does |
+|---|---|
+| `make release` | Updates the changelog, commits it and tags the current version. Use it when that version has no tag yet. |
+| `make release bump=patch` | Raises the version first (`patch`, `minor`, `major` or an exact `x.y.z`) |
+| `make changelog` | Only rewrites `CHANGELOG.md` |
+
+Nothing is pushed. Without `make`, for example on Windows, run `python scripts/release.py release patch`.
+
 ## Running
 
 Pass arguments to the app with `args`:
@@ -284,6 +298,7 @@ make run_new_world args="--scene sponza.json --mode Raster"
 | `--mode <mode>` | `PathTracing` (default), `Raster` or `Meshlet` |
 | `--headless` | Render without a window and save the image |
 | `--frames <n>` | Number of frames to render in headless mode (default: 100) |
+| `--version` | Print the renderer version |
 | `--help` | List all options |
 
 Headless mode writes the result to `new_world.jpg` next to the executable and replaces the previous one:

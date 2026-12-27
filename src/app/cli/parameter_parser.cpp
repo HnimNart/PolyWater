@@ -29,6 +29,7 @@
 
 #include "core/file_operations.hpp"
 #include "core/logger.hpp"
+#include "core/version.hpp"
 
 namespace app::cli
 {
@@ -87,6 +88,15 @@ ParameterParser::ParameterParser(
     return true;
   };
 
+  auto fnVersion = [](const ParameterBase* const, std::span<const char* const>,
+                      const std::filesystem::path&)
+  {
+    // Plain stdout without a log prefix, so scripts can read it.
+    std::cout << "PolyWater v" << core::kVersionString << std::endl;
+    exit(0);
+    return true;
+  };
+
   add(m_builtinRegistry.addCustom(
       {
           .name = "configfile",
@@ -103,6 +113,13 @@ ParameterParser::ParameterParser(
           .shortName = "h",
       },
       0, fnHelp));
+  add(m_builtinRegistry.addCustom(
+      {
+          .name = "version",
+          .help = "() - Prints the renderer version.",
+          .shortName = "v",
+      },
+      0, fnVersion));
 }
 
 /**********************************************************/

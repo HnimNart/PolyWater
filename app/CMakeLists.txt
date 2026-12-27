@@ -1,3 +1,5 @@
+include(AppVersion)
+
 if(APPLE)
     add_subdirectory(apples)
 else()

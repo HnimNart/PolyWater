@@ -6,6 +6,7 @@
 #ifdef __APPLE__
 
 #include "app/application.hpp"
+#include "app/cli/parameter_parser.hpp"
 #include "app/elements/default_menu.hpp"
 #include "app/elements/default_title.hpp"
 #include "app/elements/logger.hpp"
@@ -15,11 +16,14 @@
 #include "core/path_utils.hpp"
 
 //---------------------------------------------------------------------------------------------------------------
-int main(int /*argc*/, char** /*argv*/)
+int main(int argc, char** argv)
 //---------------------------------------------------------------------------------------------------------------
 {
   app::ApplicationCreateInfo appInfo{};
   appInfo.name = "Metal Element";
+
+  app::cli::ParameterParser cli(core::getExecutablePath().stem().string());
+  cli.parse(argc, argv);
 
   // Initialize the Metal context.
   std::unique_ptr<mtl::MetalBackend> backend = mtl::MetalBackend::create(appInfo);

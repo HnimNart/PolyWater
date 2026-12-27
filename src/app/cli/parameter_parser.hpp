@@ -59,12 +59,13 @@ namespace app::cli
 class ParameterParser
 {
 public:
-  // There are always two internal parameters provided by the parser:
+  // There are always three internal parameters provided by the parser:
   // --configfile -cf "filename": loads parameters from another file, filename
   // can be relative.
   //   Optionally associate the configfile with extensions, then it can be
   //   triggered without lead parameter name.
   // --help -h: prints the description and then all registered parameters
+  // --version -v: prints the renderer version
   ParameterParser(const std::string& helpDescription = {},
                   const std::vector<std::string>& configFileExtensions = {});
 

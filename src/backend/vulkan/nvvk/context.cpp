@@ -30,6 +30,7 @@
 
 #include <core/logger.hpp>
 #include <core/timers.hpp>
+#include <core/version.hpp>
 
 #include "check_error.hpp"
 #include "debug_util.hpp"
@@ -131,12 +132,15 @@ VkResult nvvk::Context::createInstance()
 {
   core::ScopedTimer st(__FUNCTION__);
 
+  constexpr uint32_t rendererVersion = VK_MAKE_VERSION(
+      core::kVersionMajor, core::kVersionMinor, core::kVersionPatch);
+
   VkApplicationInfo appInfo{
       .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
       .pApplicationName = contextInfo.applicationName,
-      .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+      .applicationVersion = rendererVersion,
       .pEngineName = "My Engine",
-      .engineVersion = VK_MAKE_VERSION(1, 0, 0),
+      .engineVersion = rendererVersion,
       .apiVersion = contextInfo.apiVersion,
   };
 

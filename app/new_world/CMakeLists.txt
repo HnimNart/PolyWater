@@ -10,6 +10,7 @@ message(STATUS "Processing App: ${PROJECT_NAME}")
 file(GLOB EXE_SOURCES CONFIGURE_DEPENDS "*.cpp" "*.hpp" "*.md")
 
 add_executable(${PROJECT_NAME} ${EXE_SOURCES})
+embed_app_version(${PROJECT_NAME})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     vk_render

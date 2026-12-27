@@ -19,7 +19,7 @@ CONFIG_TYPE := $(or $(MAP_$(preset)),Release)
 BIN_DIR := $(BUILD_DIR)/bin/$(CONFIG_TYPE)
 CACHE_DIR := .cache/models
 
-.PHONY: configure build rebuild install clean test help
+.PHONY: configure build rebuild install clean test changelog release help
 
 configure:
 	cmake --preset $(preset) -B $(BUILD_DIR) 
@@ -52,6 +52,18 @@ test:
 	cd tests && ctest --preset tests-debug
 
 # ------------------------------------------------------------------------------
+# Releases (see scripts/release.py)
+# ------------------------------------------------------------------------------
+
+bump ?=
+
+changelog:
+	python3 scripts/release.py changelog
+
+release:
+	python3 scripts/release.py release $(bump)
+
+# ------------------------------------------------------------------------------
 # Run helpers
 # ------------------------------------------------------------------------------
 
@@ -75,6 +87,8 @@ help:
 	@echo "  make install                           - Run 'cmake --build --target install'"
 	@echo "  make clean                             - Delete the build directory"
 	@echo "  make test                              - Configure, build and run unit tests (tests/CMakePresets.json)"
+	@echo "  make changelog                         - Rewrite CHANGELOG.md from the commit messages"
+	@echo "  make release [bump=patch|minor|major]  - Bump the version, update CHANGELOG.md, commit and tag"
 	@echo "  make run_<target> [args=\"...\"]        - Run a specific executable from \$(BIN_DIR)"
 	@echo ""
 	@echo "Examples:"

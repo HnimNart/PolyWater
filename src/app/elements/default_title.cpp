@@ -26,6 +26,7 @@
 
 #include <core/file_operations.hpp>
 #include <core/logger.hpp>
+#include <core/version.hpp>
 
 #include "app/application.hpp"
 
@@ -80,9 +81,9 @@ void app::ElementDefaultWindowTitle::onUIRender()
 
     // 2. Add Frame Count to the format string
     title +=
-        fmt::format("{} | {}x{} | {:.0f} FPS / {:.3f}ms | Frame {}", exeName,
-                    size.width, size.height, ImGui::GetIO().Framerate,
-                    1000.F / ImGui::GetIO().Framerate,
+        fmt::format("{} v{} | {}x{} | {:.0f} FPS / {:.3f}ms | Frame {}",
+                    exeName, core::kVersionString, size.width, size.height,
+                    ImGui::GetIO().Framerate, 1000.F / ImGui::GetIO().Framerate,
                     frameIndex);  // <--- Pass frameIndex here
 
     if (!m_suffix.empty())
