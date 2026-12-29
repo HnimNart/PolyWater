@@ -2,9 +2,10 @@
 
 #include <meshoptimizer.h>
 
-#include <fstream>
+#include <algorithm>
+#include <cstring>
 #include <functional>
-#include <limits>
+#include <span>
 #include <stdexcept>
 
 #include "core/logger.hpp"
@@ -12,6 +13,7 @@
 #include "core/shape/primitives.hpp"
 #include "core/timers.hpp"
 #include "gltf_utils.hpp"
+#include "mesh_cache.hpp"
 #include "rhi_definitions.hpp"
 #include "scene/resources/scene.hpp"
 
@@ -19,15 +21,11 @@ namespace
 {
 
 using TempMesh = scene::MeshBuildInput;
-
-struct MeshletData
-{
-  std::vector<shaderio::GPUMeshlet> meshlets;
-  std::vector<uint32_t>
-      meshletVertices;  // Maps meshlet local vertices to global Vertex Buffer
-  std::vector<uint8_t>
-      meshletTriangles;  // Local indices (0-63) forming triangles
-};
+using scene::kMaxMeshletTriangles;
+using scene::kMaxMeshletVertices;
+using scene::kMeshletConeWeight;
+using scene::kUnknownFileSize;
+using scene::MeshletData;
 
 // --- Helper Functions ---
 
@@ -100,26 +98,23 @@ MeshletData buildMeshlets(const TempMesh& tm)
     return result;
   }
 
-  const size_t max_vertices = 64;
-  const size_t max_triangles = 124;
-  const float cone_weight = 0.0f;
-
   size_t index_count = tm.indices.size();
   size_t vertex_count = tm.vertexData.size() / tm.vertexStride;
   const float* positions =
       reinterpret_cast<const float*>(&tm.vertexData[tm.positionOffset]);
 
-  size_t max_meshlets =
-      meshopt_buildMeshletsBound(index_count, max_vertices, max_triangles);
+  size_t max_meshlets = meshopt_buildMeshletsBound(
+      index_count, kMaxMeshletVertices, kMaxMeshletTriangles);
 
   std::vector<meshopt_Meshlet> localMeshlets(max_meshlets);
-  std::vector<unsigned int> localVertices(max_meshlets * max_vertices);
-  std::vector<unsigned char> localTriangles(max_meshlets * max_triangles * 3);
+  std::vector<unsigned int> localVertices(max_meshlets * kMaxMeshletVertices);
+  std::vector<unsigned char> localTriangles(max_meshlets *
+                                            kMaxMeshletTriangles * 3);
 
   size_t meshlet_count = meshopt_buildMeshlets(
       localMeshlets.data(), localVertices.data(), localTriangles.data(),
       tm.indices.data(), index_count, positions, vertex_count, tm.vertexStride,
-      max_vertices, max_triangles, cone_weight);
+      kMaxMeshletVertices, kMaxMeshletTriangles, kMeshletConeWeight);
 
   // Guard against meshoptimizer returning 0 meshlets ---
   if (meshlet_count == 0)
@@ -535,90 +530,21 @@ void extractFromGltfPrimitive(const tinygltf::Model& model,
 }
 
 /**********************************************************/
-bool loadMeshCache(const std::filesystem::path& filepath, TempMesh& tm)
-/**********************************************************/
-{
-  std::ifstream file(filepath, std::ios::binary);
-  if (!file.is_open())
-    return false;
-
-  uint32_t flags = 0, vCount = 0, iCount = 0;
-  uint32_t stride = 0, posOffset = 0;
-
-  file.read((char*) &flags, sizeof(uint32_t));
-  file.read((char*) &stride, sizeof(uint32_t));
-  file.read((char*) &posOffset, sizeof(uint32_t));
-  file.read((char*) &vCount, sizeof(uint32_t));
-  file.read((char*) &iCount, sizeof(uint32_t));
-
-  tm.hasNormals = (flags & 1) != 0;
-  tm.hasUVs = (flags & 2) != 0;
-  tm.hasTangents = (flags & 4) != 0;
-  tm.hasColors = (flags & 8) != 0;
-
-  tm.vertexStride = stride;
-  tm.positionOffset = posOffset;
-
-  tm.vertexData.resize(vCount * stride);
-  tm.indices.resize(iCount);
-  file.read((char*) tm.vertexData.data(), vCount * stride);
-  file.read((char*) tm.indices.data(), iCount * sizeof(uint32_t));
-
-  LOGD("Loaded cached mesh %s (Vertices %zu - Indices %zu)\n",
-       filepath.filename().c_str(), tm.vertexData.size(), tm.indices.size());
-  return true;
-}
-
-/**********************************************************/
-void saveMeshCache(const std::filesystem::path& filepath, const TempMesh& tm)
-/**********************************************************/
-{
-  if (filepath.has_parent_path())
-  {
-    std::error_code ec;
-    std::filesystem::create_directories(filepath.parent_path(), ec);
-    if (ec)
-    {
-      LOGE("Failed to create cache directory: %s", ec.message().c_str());
-      return;
-    }
-  }
-
-  std::ofstream file(filepath, std::ios::binary);
-  if (!file.is_open())
-  {
-    LOGE("Failed to open cache file for writing: %s",
-         filepath.string().c_str());
-    return;
-  }
-
-  uint32_t flags = (tm.hasNormals ? 1 : 0) | (tm.hasUVs ? 2 : 0) |
-                   (tm.hasTangents ? 4 : 0) | (tm.hasColors ? 8 : 0);
-
-  uint32_t stride = static_cast<uint32_t>(tm.vertexStride);
-  uint32_t posOffset = static_cast<uint32_t>(tm.positionOffset);
-
-  uint32_t vCount = (uint32_t) (tm.vertexData.size() / tm.vertexStride);
-  uint32_t iCount = (uint32_t) tm.indices.size();
-
-  file.write((char*) &flags, sizeof(uint32_t));
-  file.write((char*) &stride, sizeof(uint32_t));
-  file.write((char*) &posOffset, sizeof(uint32_t));
-  file.write((char*) &vCount, sizeof(uint32_t));
-  file.write((char*) &iCount, sizeof(uint32_t));
-
-  file.write((char*) tm.vertexData.data(), vCount * stride);
-  file.write((char*) tm.indices.data(), iCount * sizeof(uint32_t));
-}
-
-/**********************************************************/
 scene::OptimizedPayload
 buildModelPayload(const std::string& name,
-                  const std::filesystem::path& cachePrefix, size_t count,
+                  const std::filesystem::path& cachePrefix,
+                  std::span<const scene::SourceStamp> sources, size_t count,
                   const std::function<void(size_t, TempMesh&)>& extract)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
+  // Without a stamp, a later change of the file would go unnoticed
+  const bool useCache =
+      std::ranges::none_of(sources, [](const scene::SourceStamp& source)
+                           { return source.size == kUnknownFileSize; });
+  if (!useCache)
+    LOGW("Not caching '%s': cannot read the state of its source files.\n",
+         name.c_str());
   std::vector<TempMesh> meshes(count);
   std::vector<MeshletData> meshlets(count);
   core::parallelFor(count,
@@ -627,18 +553,20 @@ buildModelPayload(const std::string& name,
                       TempMesh& tm = meshes[i];
                       std::filesystem::path cacheFile = cachePrefix;
                       cacheFile += std::to_string(i) + ".meshcache";
-                      // Load or build the optimized shared vertex data and
-                      // indices
-                      if (!loadMeshCache(cacheFile, tm))
-                      {
-                        extract(i, tm);
-                        optimizeVertexData(tm);
-                        saveMeshCache(cacheFile, tm);
-                      }
+                      // Load or build the optimized shared vertex data,
+                      // indices and meshlets
+                      if (useCache &&
+                          loadMeshCache(cacheFile, sources, tm, meshlets[i]))
+                        return;
+
+                      extract(i, tm);
+                      optimizeVertexData(tm);
                       if (tm.indices.size() >= 3 && tm.indices.size() % 3 == 0)
                       {
                         meshlets[i] = buildMeshlets(tm);
                       }
+                      if (useCache)
+                        saveMeshCache(cacheFile, sources, tm, meshlets[i]);
                     });
 
   scene::OptimizedPayload payload;
@@ -668,12 +596,12 @@ namespace scene
 OptimizedPayload buildOptimizedPayload(const MeshBuildInput& mesh)
 /**********************************************************/
 {
-  const size_t requiredStride =
-      sizeof(glm::vec3) + (mesh.hasNormals ? sizeof(glm::vec3) : 0) +
-      (mesh.hasUVs ? sizeof(glm::vec2) : 0) +
-      (mesh.hasTangents ? sizeof(glm::vec4) : 0) +
-      (mesh.hasColors ? sizeof(glm::vec4) : 0) +
-      (mesh.hasLightmapUvs ? sizeof(glm::vec2) : 0);
+  const size_t requiredStride = sizeof(glm::vec3) +
+                                (mesh.hasNormals ? sizeof(glm::vec3) : 0) +
+                                (mesh.hasUVs ? sizeof(glm::vec2) : 0) +
+                                (mesh.hasTangents ? sizeof(glm::vec4) : 0) +
+                                (mesh.hasColors ? sizeof(glm::vec4) : 0) +
+                                (mesh.hasLightmapUvs ? sizeof(glm::vec2) : 0);
   if (mesh.vertexStride == 0 || mesh.vertexData.empty() ||
       mesh.vertexData.size() % mesh.vertexStride != 0 ||
       mesh.positionOffset != 0 || mesh.vertexStride < requiredStride ||
@@ -694,7 +622,8 @@ OptimizedPayload buildOptimizedPayload(const MeshBuildInput& mesh)
 /**********************************************************/
 OptimizedPayload processAndOptimizeGltf(const std::string& name,
                                         const tinygltf::Model& model,
-                                        const std::filesystem::path& cachePath)
+                                        const std::filesystem::path& cachePath,
+                                        std::span<const SourceStamp> sources)
 /**********************************************************/
 {
   std::vector<const tinygltf::Primitive*> primitives;
@@ -706,18 +635,20 @@ OptimizedPayload processAndOptimizeGltf(const std::string& name,
     }
   }
   return buildModelPayload(
-      name, cachePath / name, primitives.size(), [&](size_t i, TempMesh& tm)
+      name, cachePath / name, sources, primitives.size(),
+      [&](size_t i, TempMesh& tm)
       { extractFromGltfPrimitive(model, *primitives[i], tm); });
 }
 
 /**********************************************************/
 OptimizedPayload processAndOptimizeObj(const std::string& name,
                                        const std::vector<ObjMesh>& loadedMeshes,
-                                       const std::filesystem::path& cachePath)
+                                       const std::filesystem::path& cachePath,
+                                       std::span<const SourceStamp> sources)
 /**********************************************************/
 {
   return buildModelPayload(
-      name, cachePath / (name + "_obj_p"), loadedMeshes.size(),
+      name, cachePath / (name + "_obj_p"), sources, loadedMeshes.size(),
       [&](size_t i, TempMesh& tm)
       { extractFromObjPrimitive(loadedMeshes[i].mesh, tm); });
 }

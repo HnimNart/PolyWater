@@ -241,6 +241,30 @@ tinygltf::Model scene::loadModel(const std::filesystem::path& filename)
 }
 
 /**********************************************************/
+std::vector<std::filesystem::path>
+scene::getBufferFiles(const tinygltf::Model& model,
+                      const std::filesystem::path& filename)
+/**********************************************************/
+{
+  std::vector<std::filesystem::path> files;
+  for (const auto& buffer : model.buffers)
+  {
+    // Buffers inside a .glb file have no URI
+    if (buffer.uri.empty() || tinygltf::IsDataURI(buffer.uri))
+      continue;
+    std::string decoded;
+    tinygltf::URIDecode(buffer.uri, &decoded, nullptr);
+    // Like tinygltf, fall back to the working directory
+    std::filesystem::path path = filename.parent_path() / decoded;
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec))
+      path = decoded;
+    files.push_back(std::move(path));
+  }
+  return files;
+}
+
+/**********************************************************/
 shaderio::MeshPrimitive scene::extractGltfMesh(const tinygltf::Model& model,
                                                uint meshIdx)
 /**********************************************************/

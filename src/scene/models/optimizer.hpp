@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,9 @@
 
 namespace scene
 {
+
+// Forward declarations
+struct SourceStamp;
 
 struct OptimizedPayload
 {
@@ -37,10 +41,12 @@ OptimizedPayload buildOptimizedPayload(const MeshBuildInput& mesh);
 
 OptimizedPayload processAndOptimizeGltf(const std::string& name,
                                         const tinygltf::Model& model,
-                                        const std::filesystem::path& path);
+                                        const std::filesystem::path& cachePath,
+                                        std::span<const SourceStamp> sources);
 
 OptimizedPayload processAndOptimizeObj(const std::string& name,
                                        const std::vector<ObjMesh>& loadedMeshes,
-                                       const std::filesystem::path& cachePath);
+                                       const std::filesystem::path& cachePath,
+                                       std::span<const SourceStamp> sources);
 
 }  // namespace scene

@@ -22,6 +22,7 @@
 #include "core/path_utils.hpp"
 #include "light_resource_manager.hpp"
 #include "models/gltf_utils.hpp"
+#include "models/mesh_cache.hpp"
 #include "models/obj_utils.hpp"
 #include "models/optimizer.hpp"
 
@@ -163,7 +164,12 @@ std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
                                                     const std::string& filename)
 /**********************************************************/
 {
+  std::vector<SourceStamp> sources = {stampSourceFile(filename)};
   tinygltf::Model model = scene::loadModel(filename);
+  // Only the loaded model names its buffer files, so these stamps are taken
+  // just after reading them
+  for (const auto& file : getBufferFiles(model, filename))
+    sources.push_back(stampSourceFile(file));
   if (model.meshes.empty())
   {
     LOGE("Error: GLTF file %s contains no meshes.", filename.c_str());
@@ -195,7 +201,7 @@ std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
 
   // Generate the optimized payload
   OptimizedPayload optimized = processAndOptimizeGltf(
-      core::getLowercasedStem(filename), model, core::getCacheDir());
+      core::getLowercasedStem(filename), model, core::getCacheDir(), sources);
 
   // Update Counters
   m_pendingMeshes += model.meshes.size();
@@ -209,6 +215,7 @@ std::vector<MeshID> SceneResourcesManager::loadObj(const std::string& name,
                                                    const std::string& filename)
 /**********************************************************/
 {
+  const std::vector<SourceStamp> sources = {stampSourceFile(filename)};
   auto loadedShapes = scene::loadObjPrimitives(filename);
   if (loadedShapes.meshes.empty())
   {
@@ -268,7 +275,7 @@ std::vector<MeshID> SceneResourcesManager::loadObj(const std::string& name,
   }
 
   OptimizedPayload optimized =
-      processAndOptimizeObj(name, meshes, core::getCacheDir());
+      processAndOptimizeObj(name, meshes, core::getCacheDir(), sources);
   m_pendingMeshes += meshes.size();
   m_pendingOptimizedMesh.push_back(std::move(optimized));
 

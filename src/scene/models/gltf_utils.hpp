@@ -22,6 +22,7 @@
 #include <tiny_gltf.h>
 
 #include <filesystem>
+#include <vector>
 
 #include <core/shape/primitives.hpp>
 #include <glm/glm.hpp>
@@ -33,6 +34,10 @@ namespace scene
 
 // This is a utility function to load a GLTF file and return the model data.
 tinygltf::Model loadModel(const std::filesystem::path& filename);
+// Returns the external buffer files (.bin) that loadModel() read for the model.
+std::vector<std::filesystem::path>
+getBufferFiles(const tinygltf::Model& model,
+               const std::filesystem::path& filename);
 shaderio::MeshPrimitive extractGltfMesh(const tinygltf::Model& model,
                                         uint meshIdx);
 std::pair<glm::vec3, glm::vec3>
