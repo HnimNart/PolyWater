@@ -41,7 +41,6 @@
 
 #define MAX_LIGHTS 64
 #define MAX_SCENE_TEXTURES 4096
-#define MAX_SCENE_MESHLETS (10000000)
 
 enum class MaterialType : uint16_t
 {
@@ -119,6 +118,17 @@ struct GlobalMeshletRef
   uint localMeshletIndex;
 };
 CHECK_STRUCT_ALIGNMENT(GlobalMeshletRef)
+
+// How many meshlets the lighting pass drew. The next depth pass draws them
+// again. The first three are a VkDrawMeshTasksIndirectCommandEXT.
+struct VisibleMeshlets
+{
+  uint taskGroupsX;
+  uint taskGroupsY;
+  uint taskGroupsZ;
+  uint count;
+};
+CHECK_STRUCT_ALIGNMENT(VisibleMeshlets)
 
 struct MeshletTopology
 {
@@ -292,6 +302,10 @@ struct SceneResources
   Instance* instances;
   MeshPrimitive* meshes;
   Material* materials;
+  GlobalMeshletRef* meshletRefs;  // Meshlets of all instances
+  VisibleMeshlets* visibleMeshlets;
+  GlobalMeshletRef* visibleMeshletRefs;
+  uint32_t meshletRefCount;
 };
 
 struct Light
@@ -330,10 +344,6 @@ struct PushConstant
   DevicePtr<SceneResources> resourcesAddress;
   RenderParams renderParams;
   RasterParams rasterParams;
-
-  GlobalMeshletRef* globalMeshletRefsAddress;
-  uint32_t totalSceneMeshlets;
-  uint32_t pad_meshlet;
 
   uint2 screenResolution;
 };

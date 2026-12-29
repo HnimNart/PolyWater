@@ -344,7 +344,7 @@ This is a separate debug build in `build/tests`. It does not need the Vulkan SDK
 - [ ] Check if this works on windows
 - [x] Add back profiling for vulkan backend
 - [ ] Add collision detector
-- [ ] Add two-pass HI-Z occlusion
+- [x] Add two-pass HI-Z occlusion
 - [ ] Add Surface Cache GI like GI
 - [ ] Add reflection propes
 - [ ] Add wavefront path-tracing

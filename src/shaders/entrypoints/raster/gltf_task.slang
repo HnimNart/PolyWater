@@ -2,97 +2,100 @@
 
 groupshared MeshTaskPayload sharedPayload;
 groupshared uint groupSurvivorCount;
-
-
+groupshared uint groupVisibleStart;
 
 /**********************************************************/
-bool hiZCullSphere(float3 localCenter, float localRadius, float4x4 transform, SceneInfo* sceneInfo) 
+float2 projectedSphereBounds(float offset, float distance, float radius)
 /**********************************************************/
 {
-    float4 worldCenter = float4(mul(float4(localCenter, 1.0), transform).xyz, 1.0);
-    
-    float scaleX = length(float3(transform[0][0], transform[1][0], transform[2][0]));
-    float scaleY = length(float3(transform[0][1], transform[1][1], transform[2][1]));
-    float scaleZ = length(float3(transform[0][2], transform[1][2], transform[2][2]));
-    float maxScale = max(scaleX, max(scaleY, scaleZ));
-    float worldRadius = localRadius * maxScale;
-
-    float4 viewCenter = mul(worldCenter, sceneInfo->viewMatrix);
-
-    float nearestZ = viewCenter.z + worldRadius;
-
-    if (nearestZ >= -sceneInfo->nearZ) return false; 
-
-    float absZ = abs(viewCenter.z);
-    
-    float screenRadiusX = (worldRadius * abs(sceneInfo->projMatrix[0][0])) / absZ;
-    float screenRadiusY = (worldRadius * abs(sceneInfo->projMatrix[1][1])) / absZ;
-
-    float4 clipCenter = mul(viewCenter, sceneInfo->projMatrix);
-    float2 ndc = clipCenter.xy / clipCenter.w;
-    
-    float2 uvMin = saturate((ndc - float2(screenRadiusX, screenRadiusY)) * 0.5 + 0.5);
-    float2 uvMax = saturate((ndc + float2(screenRadiusX, screenRadiusY)) * 0.5 + 0.5);
-
-    float2 sizeInPixels = (uvMax - uvMin) * pushConst->screenResolution;
-    float maxDim = max(sizeInPixels.x, sizeInPixels.y);
-    float mip = max(0.0, floor(log2(maxDim)));
-
-    float d1 = hiZTexture.SampleLevel(hiZSampler, float2(uvMin.x, uvMin.y), mip).r;
-    float d2 = hiZTexture.SampleLevel(hiZSampler, float2(uvMax.x, uvMin.y), mip).r;
-    float d3 = hiZTexture.SampleLevel(hiZSampler, float2(uvMin.x, uvMax.y), mip).r;
-    float d4 = hiZTexture.SampleLevel(hiZSampler, float2(uvMax.x, uvMax.y), mip).r;
-    
-    float maxHiZDepth = max(max(d1, d2), max(d3, d4));
-
-    float4 nearestClip = mul(float4(0, 0, nearestZ, 1.0), sceneInfo->projMatrix);
-    float sphereDepth = nearestClip.z / nearestClip.w;
-
-    return sphereDepth > (maxHiZDepth + 0.00f); 
+  // Tangent lines from the camera to the sphere, along one screen axis.
+  // Returns the smallest and largest offset / distance.
+  float tangent = sqrt(offset * offset + distance * distance - radius * radius);
+  return float2((tangent * offset - distance * radius) /
+                    (tangent * distance + offset * radius),
+                (tangent * offset + distance * radius) /
+                    (tangent * distance - offset * radius));
 }
 
-
-
 /**********************************************************/
-[shader("task")]
-[numthreads(TASK_WORKGROUP_SIZE, 1, 1)] 
-void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID) 
+bool hiZCullSphere(float3 localCenter, float localRadius, float4x4 transform,
+                   SceneInfo* sceneInfo)
 /**********************************************************/
 {
-  SceneInfo *sceneInfo = pushConst.sceneInfoAddress.get();
-  SceneResources *sceneResources = pushConst.resourcesAddress.get();
+  float4 worldCenter =
+      float4(mul(float4(localCenter, 1.0), transform).xyz, 1.0);
+  float radius = localRadius * maxAxisScale(transform);
+  float3 center = mul(worldCenter, sceneInfo->viewMatrix).xyz;
 
-  uint globalThreadId = (groupId * TASK_WORKGROUP_SIZE) + threadId;
+  // The camera looks down -z
+  float distance = -center.z;
+  if (distance - radius <= sceneInfo->nearZ)
+    return false;
 
-  bool accept = false;
-  uint instanceIdx = 0;
-  uint meshletIdx = 0;
+  float2 ndcX = projectedSphereBounds(center.x, distance, radius) *
+                sceneInfo->projMatrix[0][0];
+  float2 ndcY = projectedSphereBounds(center.y, distance, radius) *
+                sceneInfo->projMatrix[1][1];
+  // The projection can flip an axis
+  float2 ndcMin = float2(min(ndcX.x, ndcX.y), min(ndcY.x, ndcY.y));
+  float2 ndcMax = float2(max(ndcX.x, ndcX.y), max(ndcY.x, ndcY.y));
 
-  if (globalThreadId < pushConst.totalSceneMeshlets) {
-    
-    GlobalMeshletRef ref = pushConst.globalMeshletRefsAddress[globalThreadId];
-    instanceIdx = ref.instanceIndex;
-    meshletIdx = ref.localMeshletIndex;
+  uint width, height, mipCount;
+  hiZTexture.GetDimensions(0, width, height, mipCount);
+  float2 size = float2(width, height);
+  uint2 last = uint2(width - 1, height - 1);
+  uint2 pixelMin = min(uint2(saturate(ndcMin * 0.5 + 0.5) * size), last);
+  uint2 pixelMax = min(uint2(saturate(ndcMax * 0.5 + 0.5) * size), last);
 
-    Instance instance = sceneResources.instances[instanceIdx];
-    MeshPrimitive meshIo = sceneResources.meshes[instance.meshIndex];
+  // The first mip where the bounds touch at most 2x2 texels
+  uint2 extent = pixelMax - pixelMin;
+  uint maxExtent = max(extent.x, extent.y);
+  uint mip = maxExtent <= 1 ? 0 : firstbithigh(maxExtent - 1) + 1;
+  mip = min(mip, mipCount - 1);
 
-    GPUMeshlet meshlet = getMeshlet(meshIo.buffer, meshIo.meshlet.meshlets, meshletIdx);
+  // The last texel of a mip also covers the pixels left over by odd sizes
+  uint2 mipLast = max(uint2(width, height) >> mip, 1) - 1;
+  int2 texelMin = int2(min(pixelMin >> mip, mipLast));
+  int2 texelMax = int2(min(pixelMax >> mip, mipLast));
+  float d0 = hiZTexture.Load(int3(texelMin.x, texelMin.y, mip));
+  float d1 = hiZTexture.Load(int3(texelMax.x, texelMin.y, mip));
+  float d2 = hiZTexture.Load(int3(texelMin.x, texelMax.y, mip));
+  float d3 = hiZTexture.Load(int3(texelMax.x, texelMax.y, mip));
+  float farthestDepth = max(max(d0, d1), max(d2, d3));
 
-    accept = frustumCullSphere(meshlet.center, meshlet.radius,
-                               instance.transform, sceneInfo.frustumPlanes);
-    if (accept) {
-        accept = !hiZCullSphere(meshlet.center, meshlet.radius, 
-                               instance.transform, sceneInfo);
-    }
-  }
+  float4 nearestClip =
+      mul(float4(0, 0, radius - distance, 1.0), sceneInfo->projMatrix);
+  return nearestClip.z / nearestClip.w > farthestDepth;
+}
 
+/**********************************************************/
+bool frustumCullMeshlet(GlobalMeshletRef ref, out GPUMeshlet meshlet,
+                        out float4x4 transform)
+/**********************************************************/
+{
+  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
+  SceneResources* sceneResources = pushConst.resourcesAddress.get();
+  Instance instance = sceneResources.instances[ref.instanceIndex];
+  MeshPrimitive meshIo = sceneResources.meshes[instance.meshIndex];
+  meshlet = getMeshlet(meshIo.buffer, meshIo.meshlet.meshlets,
+                       ref.localMeshletIndex);
+  transform = instance.transform;
+  return frustumCullSphere(meshlet.center, meshlet.radius, transform,
+                           sceneInfo.frustumPlanes);
+}
+
+// Fills the payload with the accepted meshlets of the group. Returns their
+// number, and the index of this one among them.
+/**********************************************************/
+uint compactSurvivors(uint threadId, bool accept, GlobalMeshletRef ref,
+                      out uint emitIndex)
+/**********************************************************/
+{
   if (threadId == 0) groupSurvivorCount = 0;
   GroupMemoryBarrierWithGroupSync();
 
   uint numSurviving = 0;
-  uint emitIndex = 0;
-
+  emitIndex = 0;
 
   __target_switch {
     case metal: {
@@ -109,14 +112,79 @@ void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
   }
 
   if (accept) {
-    sharedPayload.meshletIndices[emitIndex] = meshletIdx;
-    sharedPayload.instanceIndices[emitIndex] = instanceIdx; 
+    sharedPayload.meshletIndices[emitIndex] = ref.localMeshletIndex;
+    sharedPayload.instanceIndices[emitIndex] = ref.instanceIndex;
+  }
+  return numSurviving;
+}
+
+// Culls all meshlets of the scene, and lists the visible ones
+/**********************************************************/
+[shader("task")]
+[numthreads(TASK_WORKGROUP_SIZE, 1, 1)]
+void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
+/**********************************************************/
+{
+  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
+  SceneResources* sceneResources = pushConst.resourcesAddress.get();
+  uint globalThreadId = (groupId * TASK_WORKGROUP_SIZE) + threadId;
+
+  bool accept = false;
+  GlobalMeshletRef ref = {};
+  if (globalThreadId < sceneResources.meshletRefCount) {
+    ref = sceneResources.meshletRefs[globalThreadId];
+    GPUMeshlet meshlet;
+    float4x4 transform;
+    accept = frustumCullMeshlet(ref, meshlet, transform) &&
+             !hiZCullSphere(meshlet.center, meshlet.radius, transform,
+                            sceneInfo);
   }
 
+  uint emitIndex;
+  uint numSurviving = compactSurvivors(threadId, accept, ref, emitIndex);
+
+  if (threadId == 0 && numSurviving > 0) {
+    VisibleMeshlets* visible = sceneResources.visibleMeshlets;
+    uint first;
+    InterlockedAdd(visible->count, numSurviving, first);
+    InterlockedMax(visible->taskGroupsX,
+                   (first + numSurviving + TASK_WORKGROUP_SIZE - 1) /
+                       TASK_WORKGROUP_SIZE);
+    groupVisibleStart = first;
+  }
   GroupMemoryBarrierWithGroupSync();
+  if (accept)
+    sceneResources.visibleMeshletRefs[groupVisibleStart + emitIndex] = ref;
 
   if (threadId == 0) {
     DispatchMesh(numSurviving, 1u, 1u, sharedPayload);
   }
 }
 
+// Draws the visible meshlets of the previous frame again. They need no Hi-Z
+// test, and what has left the view since is dropped here.
+/**********************************************************/
+[shader("task")]
+[numthreads(TASK_WORKGROUP_SIZE, 1, 1)]
+void taskVisibleMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
+/**********************************************************/
+{
+  SceneResources* sceneResources = pushConst.resourcesAddress.get();
+  uint globalThreadId = (groupId * TASK_WORKGROUP_SIZE) + threadId;
+
+  bool accept = false;
+  GlobalMeshletRef ref = {};
+  if (globalThreadId < sceneResources.visibleMeshlets->count) {
+    ref = sceneResources.visibleMeshletRefs[globalThreadId];
+    GPUMeshlet meshlet;
+    float4x4 transform;
+    accept = frustumCullMeshlet(ref, meshlet, transform);
+  }
+
+  uint emitIndex;
+  uint numSurviving = compactSurvivors(threadId, accept, ref, emitIndex);
+  GroupMemoryBarrierWithGroupSync();
+  if (threadId == 0) {
+    DispatchMesh(numSurviving, 1u, 1u, sharedPayload);
+  }
+}

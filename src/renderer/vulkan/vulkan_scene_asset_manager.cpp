@@ -5,6 +5,7 @@
 #include <volk/volk.h>
 
 #include <algorithm>
+#include <array>
 
 #include <core/file_operations.hpp>
 #include <core/shape/primitives.hpp>
@@ -63,6 +64,8 @@ void VulkanSceneAssetManager::clear()
   discardUploads();
   m_textures.clear();
   m_data = {};
+  m_meshletCounts.clear();
+  m_instanceMeshes.clear();
 
   m_freeBufferIndices.clear();
   m_freeTextureIndices.clear();
@@ -103,6 +106,7 @@ void VulkanSceneAssetManager::recordUploads(VkCommandBuffer cmd)
   if (m_pendingInstances)
   {
     updateBuffer(m_data.bInstances, std::span(*m_pendingInstances));
+    setInstanceMeshes(*m_pendingInstances);
     m_pendingInstances.reset();
   }
   if (m_pendingMaterials)
@@ -110,6 +114,7 @@ void VulkanSceneAssetManager::recordUploads(VkCommandBuffer cmd)
     updateBuffer(m_data.bMaterials, std::span(*m_pendingMaterials));
     m_pendingMaterials.reset();
   }
+  updateMeshletRefs();
 
   // The frames share these buffers, so the earlier ones have to finish reading
   nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
@@ -456,6 +461,7 @@ void VulkanSceneAssetManager::update(
 {
   assert(m_cmd != VK_NULL_HANDLE && "Did you call beginUploading() first?");
   updateBuffer(m_data.bMeshes, std::span(meshes));
+  setMeshletCounts(meshes);
 }
 
 /**********************************************************/
@@ -490,6 +496,13 @@ VulkanSceneAssetManager::update(VkCommandBuffer cmd,
           reinterpret_cast<shaderio::MeshPrimitive*>(m_data.bMeshes.address),
       .materials =
           reinterpret_cast<shaderio::Material*>(m_data.bMaterials.address),
+      .meshletRefs = reinterpret_cast<shaderio::GlobalMeshletRef*>(
+          m_data.bMeshletRefs.address),
+      .visibleMeshlets = reinterpret_cast<shaderio::VisibleMeshlets*>(
+          m_data.bVisibleMeshlets.address),
+      .visibleMeshletRefs = reinterpret_cast<shaderio::GlobalMeshletRef*>(
+          m_data.bVisibleMeshlets.address + sizeof(shaderio::VisibleMeshlets)),
+      .meshletRefCount = m_data.meshletRefCount,
   };
   // All frames in flight share these buffers, and every shader stage reads them
   nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
@@ -555,6 +568,8 @@ void VulkanSceneAssetManager::createSceneBuffers(
   m_pendingMaterials.reset();
   createBuffer(m_data.bInstances, std::span(instances), storageUsage);
   createBuffer(m_data.bMaterials, std::span(materials), storageUsage);
+  setMeshletCounts(meshes);
+  setInstanceMeshes(instances);
   // Filled by update() in every frame, before anything reads them
   allocBuffer(m_data.bSceneInfo, sizeof(shaderio::SceneInfo), uniformUsage);
   NVVK_DBG_NAME(m_data.bSceneInfo.buffer);
@@ -572,6 +587,86 @@ void VulkanSceneAssetManager::clearSceneBuffers()
   destroyBuffer(m_data.bMeshes);
   destroyBuffer(m_data.bMaterials);
   destroyBuffer(m_data.bInstances);
+  destroyBuffer(m_data.bMeshletRefs);
+  destroyBuffer(m_data.bVisibleMeshlets);
+  m_data.meshletRefCount = 0;
+  m_listedMeshletCounts.clear();
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::setMeshletCounts(
+    const std::vector<shaderio::MeshPrimitive>& meshes)
+/**********************************************************/
+{
+  m_meshletCounts.clear();
+  m_meshletCounts.reserve(meshes.size());
+  for (const shaderio::MeshPrimitive& mesh : meshes)
+  {
+    m_meshletCounts.push_back(mesh.meshlet.meshlets.count);
+  }
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::setInstanceMeshes(
+    const std::vector<shaderio::Instance>& instances)
+/**********************************************************/
+{
+  m_instanceMeshes.clear();
+  m_instanceMeshes.reserve(instances.size());
+  for (const shaderio::Instance& instance : instances)
+  {
+    m_instanceMeshes.push_back(instance.meshIndex);
+  }
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::updateMeshletRefs()
+/**********************************************************/
+{
+  std::vector<uint32_t> counts;
+  counts.reserve(m_instanceMeshes.size());
+  size_t total = 0;
+  for (uint32_t mesh : m_instanceMeshes)
+  {
+    counts.push_back(m_meshletCounts[mesh]);
+    total += counts.back();
+  }
+  if (counts == m_listedMeshletCounts)
+  {
+    return;
+  }
+
+  std::vector<shaderio::GlobalMeshletRef> refs;
+  refs.reserve(total);
+  for (uint32_t instance = 0; instance < counts.size(); ++instance)
+  {
+    for (uint32_t meshlet = 0; meshlet < counts[instance]; ++meshlet)
+    {
+      refs.push_back({instance, meshlet});
+    }
+  }
+  updateBuffer(m_data.bMeshletRefs, std::span(refs));
+  m_data.meshletRefCount = static_cast<uint32_t>(refs.size());
+  m_listedMeshletCounts = std::move(counts);
+  createVisibleMeshlets();
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::createVisibleMeshlets()
+/**********************************************************/
+{
+  // The old list can refer to instances and meshlets that are gone. Starting
+  // empty only means that the next depth pass draws nothing.
+  destroyBuffer(m_data.bVisibleMeshlets);
+  allocBuffer(m_data.bVisibleMeshlets,
+              sizeof(shaderio::VisibleMeshlets) +
+                  m_data.meshletRefCount * sizeof(shaderio::GlobalMeshletRef),
+              storageUsage | VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT);
+  NVVK_DBG_NAME(m_data.bVisibleMeshlets.buffer);
+  const std::array empty{shaderio::VisibleMeshlets{0, 1, 1, 0}};
+  NVVK_CHECK(m_context_manager->getStagingUploader().appendBuffer(
+      m_data.bVisibleMeshlets, 0,
+      std::span<const shaderio::VisibleMeshlets>(empty), m_uploadState));
 }
 
 /**********************************************************/

@@ -18,7 +18,8 @@ namespace vkb
 class VulkanMipReductionPass final : public IRenderPass
 {
 public:
-  VulkanMipReductionPass(VulkanContextManager* contextManager, nvvk::Image* texture);
+  VulkanMipReductionPass(VulkanContextManager* contextManager,
+                         nvvk::Image* texture);
   void init() override;
   void deinit() override;
   void setup(PassBuilder& builder) override;
@@ -35,7 +36,6 @@ private:
   void compileShaders();
   void updateMipViews();
 
-  // Helpers to keep execute() readable
   void dispatchReduction(VkCommandBuffer cmd, VkImageView inView,
                          VkImageView outView, VkSampler sampler, uint32_t width,
                          uint32_t height);

@@ -7,6 +7,7 @@
 #include "core/string_utils.hpp"
 #include "renderer/vulkan/passes/vulkan_depth_prepass.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_preview_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_meshlet_depth_prepass.hpp"
 #include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_mip_reduction_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_oidn_denoise_pass.hpp"
@@ -17,6 +18,7 @@
 #include "renderer/vulkan/passes/vulkan_tone_map_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ui_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_bake_pass.hpp"
+#include "renderer/vulkan/vulkan_meshlet_drawer.hpp"
 
 namespace vkb
 {
@@ -75,14 +77,15 @@ VulkanPipelineManager::VulkanPipelineManager()
 #else
         auto graph = std::make_unique<RenderGraph>("Meshlet");
 #endif
-        auto& descriptorPack = settings.assetManager->getDesriptorPack();
-
         graph->addPass(std::make_unique<VulkanSkyPass>(settings.context));
-        graph->addPass(std::make_unique<VulkanMeshletPass>(
-            settings.context, descriptorPack, settings.hiZTexture,
-            settings.accel));
+        auto meshlets = std::make_shared<VulkanMeshletDrawer>(
+            settings.context, settings.assetManager, settings.hiZTexture,
+            settings.accel);
+        graph->addPass(std::make_unique<VulkanMeshletDepthPrepass>(meshlets));
         graph->addPass(std::make_unique<VulkanMipReductionPass>(
             settings.context, settings.hiZTexture));
+        graph->addPass(
+            std::make_unique<VulkanMeshletPass>(settings.context, meshlets));
         graph->addPass(
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
         graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(

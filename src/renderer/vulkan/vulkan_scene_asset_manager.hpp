@@ -37,9 +37,13 @@ namespace vkb
 struct VulkanSceneGpuData
 {
   // Shader Storage Buffers (SSBOs)
-  nvvk::Buffer bMeshes;     // Mesh metadata array
-  nvvk::Buffer bInstances;  // Instance metadata array
-  nvvk::Buffer bMaterials;  // Material data array
+  nvvk::Buffer bMeshes;       // Mesh metadata array
+  nvvk::Buffer bInstances;    // Instance metadata array
+  nvvk::Buffer bMaterials;    // Material data array
+  nvvk::Buffer bMeshletRefs;  // Meshlets of all instances, for the task shader
+  uint32_t meshletRefCount = 0;
+  // VisibleMeshlets and then its list. Written by the meshlet lighting pass.
+  nvvk::Buffer bVisibleMeshlets;
 
   // Uniform Buffers (UBOs)
   nvvk::Buffer bSceneInfo;       // Global SceneInfo struct
@@ -157,6 +161,10 @@ private:
                           const std::vector<shaderio::Material>& materials);
   void clearSceneBuffers();
   void discardUploads();
+  void setMeshletCounts(const std::vector<shaderio::MeshPrimitive>& meshes);
+  void setInstanceMeshes(const std::vector<shaderio::Instance>& instances);
+  void updateMeshletRefs();
+  void createVisibleMeshlets();
   void uploadTextures();  // Legacy/Batch update
   void updateTextureDescriptorSets(const std::vector<TextureID>& indices);
 
@@ -205,6 +213,11 @@ private:
   bool m_uploadsPending = false;
   std::optional<std::vector<shaderio::Instance>> m_pendingInstances;
   std::optional<std::vector<shaderio::Material>> m_pendingMaterials;
+
+  // The meshlet list only depends on these, so moving an instance keeps it
+  std::vector<uint32_t> m_meshletCounts;        // Per mesh
+  std::vector<uint32_t> m_instanceMeshes;       // Mesh index per instance
+  std::vector<uint32_t> m_listedMeshletCounts;  // Per instance, as uploaded
 
   // Frames in flight may still read these
   struct RetiredBuffer

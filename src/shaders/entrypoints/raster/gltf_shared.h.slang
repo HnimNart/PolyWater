@@ -9,7 +9,6 @@
 #include "include/core/color.h.slang"
 
 [[vk::binding(BindRaster::eHiZTexture, 1)]] Texture2D<float> hiZTexture;
-[[vk::binding(BindRaster::eHiZSampler, 1)]] SamplerState hiZSampler;
 [[vk::binding(BindRaster::eRasterTlas, 1)]] RaytracingAccelerationStructure topLevelAS;
 
 
