@@ -147,6 +147,18 @@ void OIDNDenoisePass::execute(IRenderContext& ctx)
     _profId = m_gpuTimer->cmdFrameBeginSection(cmd, std::string(name()));
 #endif
 
+  // Not due: show the last result again, without waiting for anything. It has
+  // to be copied, as the graph discards the image contents every frame.
+  if (!m_schedule.isDue(m_frame))
+  {
+    copyBufferToDenoised(cmd, gBuffers, size);
+#ifdef PROFILE_APP
+    if (_profActive)
+      m_gpuTimer->cmdFrameEndSection(cmd, _profId);
+#endif
+    return;
+  }
+
   // Copy GBuffer images → OIDN input VkBuffers.
   auto copyImageToBuffer = [&](RenderOutput src, VkBuffer dst)
   {
@@ -210,6 +222,7 @@ void OIDNDenoisePass::execute(IRenderContext& ctx)
   }
 
   m_oidnDevice.sync();
+  m_schedule.markDenoised(m_frame);
 
   // Allocate a fresh command buffer from the (already-reset) pool for the
   // post-OIDN output copy.  The RenderGraph will close it when it activates
@@ -336,6 +349,7 @@ void OIDNDenoisePass::destroyBuffers()
   destroyBuffer(m_albedoBuf);
   destroyBuffer(m_normalBuf);
   destroyBuffer(m_outputBuf);
+  m_schedule.invalidate();
   m_width = 0;
   m_height = 0;
 }

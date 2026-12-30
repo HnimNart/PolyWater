@@ -9,6 +9,7 @@
 #include <nvvk/gbuffers.hpp>
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
+#include "renderer/denoise_schedule.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 
 #ifdef PROFILE_APP
@@ -39,6 +40,10 @@
 //     pool, records the copy from the OIDN output buffer back to the Denoised
 //     G-buffer image, and is stored in IRenderContext::cmdBuffer.  Subsequent
 //     passes record into this buffer; it is submitted at end-of-frame.
+//
+// Steps 2-5 stall the CPU, so they only run on the frames DenoiseSchedule
+// picks. The other frames just copy the last OIDN output to the Denoised
+// G-buffer.
 // ---------------------------------------------------------------------------
 namespace vkb
 {
@@ -53,6 +58,9 @@ public:
   void setup(PassBuilder& builder) override;
   void execute(IRenderContext& ctx) override;
   std::string_view name() const override { return "OIDNDenoise"; }
+
+  // Call before each execute()
+  void setFrame(const DenoiseSchedule::Frame& frame) { m_frame = frame; }
 #ifdef PROFILE_APP
   void setGpuTimer(nvvk::ProfilerGpuTimer* t) override { m_gpuTimer = t; }
 #endif
@@ -105,6 +113,9 @@ private:
   ExternalBuffer m_albedoBuf;  // OIDN input  – first-hit albedo
   ExternalBuffer m_normalBuf;  // OIDN input  – first-hit normal
   ExternalBuffer m_outputBuf;  // OIDN output – denoised colour → Denoised
+
+  DenoiseSchedule m_schedule;
+  DenoiseSchedule::Frame m_frame;
 
   uint32_t m_width = 0;
   uint32_t m_height = 0;

@@ -156,6 +156,18 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       {
         renderer->setDenoise(denoiseEnabled);
       }
+      if (denoiseEnabled)
+      {
+        int denoiseInterval = renderer->denoiseInterval();
+        if (PE::SliderInt("Denoise Every", &denoiseInterval, 1, 64, "%d frames",
+                          ImGuiSliderFlags_AlwaysClamp,
+                          "Denoising stalls rendering, so it runs once per "
+                          "this many frames. The first frame and the last one "
+                          "before Max Frames are always denoised."))
+        {
+          renderer->setDenoiseInterval(denoiseInterval);
+        }
+      }
 
       if (PE::Button("Reset Accumulation", ImVec2(-1.0f, 0.0f)))
       {

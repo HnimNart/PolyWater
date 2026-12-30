@@ -10,6 +10,7 @@
 #include "nvvk/formats.hpp"
 #include "nvvk/gbuffers.hpp"
 #include "nvvk/helpers.hpp"
+#include "passes/vulkan_oidn_denoise_pass.hpp"
 #include "passes/vulkan_tone_map_pass.hpp"
 #include "renderer/graph_features.hpp"
 #include "renderer/interfaces/tone_mapper_interface.hpp"
@@ -317,6 +318,16 @@ void VulkanRenderer::render(IRenderContext& ctx)
   // Execute Render Graph
   const bool accumulates = m_pipelineTraits.accumulates;
   const bool limited = accumulates && frameLimitReached();
+  if (auto* denoisePass = m_graph->findPass<OIDNDenoisePass>())
+  {
+    const uint32_t samples = limited ? m_frameIndex : m_frameIndex + 1;
+    denoisePass->setFrame(
+        {.samples = samples,
+         .restarted = m_frameIndex == 0,
+         .finished =
+             m_maxFrames > 0 && samples >= static_cast<uint32_t>(m_maxFrames),
+         .interval = static_cast<uint32_t>(m_denoiseInterval)});
+  }
   m_graph->execute(ctx, limited, accumulates && m_frameIndex > 0);
 
   if (!limited)

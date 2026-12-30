@@ -83,6 +83,11 @@ public:
   // -------------------------------------------------------------------------
   virtual void setDenoise(bool value) = 0;
   bool denoise() const { return m_denoise; }
+  int denoiseInterval() const { return m_denoiseInterval; }
+  void setDenoiseInterval(int value)
+  {
+    m_denoiseInterval = value > 1 ? value : 1;
+  }
 
 protected:
   shaderio::RenderParams m_renderParams;
@@ -95,4 +100,5 @@ protected:
 
   bool m_denoise{false};
   RenderOutput m_shownOutput = RenderOutput::ToneMapped;
+  int m_denoiseInterval = 8;  // Accumulated frames between denoised images
 };

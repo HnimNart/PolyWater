@@ -34,6 +34,7 @@ set(TEST_SOURCES
     test_math.cpp
     test_frustum.cpp
     test_bounding_box.cpp
+    test_denoise_schedule.cpp
     test_discrete_pdf.cpp
     test_edit_history.cpp
     test_hash.cpp
