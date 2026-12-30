@@ -57,7 +57,7 @@ TEST(ShaderCompilerTest, CompilesAndCachesRendererShader)
   compiler.addSearchPaths(shaderDirs);
   compiler.defaultTarget();
   compiler.defaultOptions();
-  const auto source = core::findFile("denoise.slang", shaderDirs);
+  const auto source = core::findFile("tonemapper.slang", shaderDirs);
   ASSERT_FALSE(source.empty());
   ASSERT_TRUE(compiler.compileFile(source));
   auto dependencies = compiler.getDependencies();

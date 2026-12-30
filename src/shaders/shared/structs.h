@@ -270,12 +270,6 @@ struct RenderParams
   uint frameIdx;
   uint misEnabled = 1;
   float lightmapMaxIrradiance = 10.0f;
-
-  // TODO Remove this
-  uint denoise = 0;
-  float denoiseRadius = 2.0f;
-  float denoiseSpatialSigma = 2.0f;
-  float denoiseLuminanceSigma = 0.5f;
   uint seed = 0;
 };
 
