@@ -93,10 +93,14 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
   // execution rate from the render target resolution
   // {VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME, &fsrFeatures, true},
 
+      // Share buffers and a semaphore with the OIDN denoiser. Without these,
+      // only denoising is unavailable.
 #ifdef _WIN32
-      {VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, nullptr, true},
+      {VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, nullptr, false},
+      {VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME, nullptr, false},
 #else
-      {VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME, nullptr, true},
+      {VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME, nullptr, false},
+      {VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME, nullptr, false},
 #endif
   };
 

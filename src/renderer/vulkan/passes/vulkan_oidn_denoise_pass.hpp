@@ -2,6 +2,9 @@
 
 #include <volk/volk.h>
 
+#include <memory>
+#include <string>
+
 #ifdef None
 #undef None
 #endif
@@ -9,6 +12,7 @@
 #include <nvvk/gbuffers.hpp>
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
+#include "backend/vulkan/core/vulkan_render_context.hpp"
 #include "renderer/denoise_schedule.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 
@@ -19,31 +23,33 @@
 // ---------------------------------------------------------------------------
 // OIDNDenoisePass
 //
-// GPU-side AI denoiser using Intel Open Image Denoise (OIDN) v2.4+.
+// GPU-side AI denoiser using Intel Open Image Denoise (OIDN) v2.5+.
 //
 // The pass reads the noisy Linear colour buffer together with the first-hit
 // Albedo and Normal G-buffers produced by RayTracePass, runs the OIDN "RT"
-// beauty filter on a GPU device (CUDA/HIP/SYCL auto-selected; CPU fallback),
-// and writes the result to the Denoised G-buffer.
+// beauty filter on the GPU that Vulkan renders with, and writes the result to
+// the Denoised G-buffer.
 //
 // Execution model
 // ---------------
+// Vulkan and OIDN share the buffers and one timeline semaphore, so the CPU
+// only queues work and never waits for it:
 //  1. The render-graph inserts barriers transitioning the three input images
 //     to TRANSFER_SRC and the output image to TRANSFER_DST, then calls
 //     execute() on this pass's dedicated command buffer.
-//  2. execute() records vkCmdCopyImageToBuffer commands for the three inputs.
-//  3. This pass's command buffer (plus all previously finished ones) is ended
-//     and submitted to the graphics queue with an internal fence; the CPU waits.
-//  4. OIDN executes on the GPU (the input Vulkan buffers are shared with the
-//     OIDN device via Vulkan external-memory handles).
-//  5. After oidnDevice.sync(), a fresh command buffer is started from the same
-//     pool, records the copy from the OIDN output buffer back to the Denoised
-//     G-buffer image, and is stored in IRenderContext::cmdBuffer.  Subsequent
-//     passes record into this buffer; it is submitted at end-of-frame.
+//  2. execute() records the copies of the three inputs to the shared buffers,
+//     and submits this command buffer plus all previously finished ones. The
+//     submit waits for the previous denoise, and signals N.
+//  3. OIDN is told to wait for N, run the filter and signal N+1.
+//  4. The frame continues in VulkanRenderContext::resumeCmdBuffer, starting
+//     with the copy from the shared output buffer to the Denoised G-buffer.
+//     The final submit of the frame waits for N+1.
 //
-// Steps 2-5 stall the CPU, so they only run on the frames DenoiseSchedule
-// picks. The other frames just copy the last OIDN output to the Denoised
-// G-buffer.
+// Steps 2-4 only run on the frames DenoiseSchedule picks. The other frames just
+// copy the last OIDN output to the Denoised G-buffer.
+//
+// The shared buffers may only be freed when both sides are done with them, see
+// waitForSharedWork().
 // ---------------------------------------------------------------------------
 namespace vkb
 {
@@ -51,9 +57,16 @@ namespace vkb
 class OIDNDenoisePass final : public IRenderPass
 {
 public:
-  explicit OIDNDenoisePass(VulkanContextManager* contextManager);
+  /**
+   * @brief Creates the pass if OIDN can share memory and semaphores with
+   * Vulkan.
+   * @return The pass, or nullptr (after logging why) if denoising is not
+   *         possible on this device.
+   */
+  static std::unique_ptr<OIDNDenoisePass>
+  create(VulkanContextManager* contextManager);
 
-  void init() override;
+  void init() override {}
   void deinit() override;
   void setup(PassBuilder& builder) override;
   void execute(IRenderContext& ctx) override;
@@ -61,64 +74,82 @@ public:
 
   // Call before each execute()
   void setFrame(const DenoiseSchedule::Frame& frame) { m_frame = frame; }
+
+  // True after an error while running. The pass then only passes the noisy
+  // image on, and should be removed from the graph.
+  bool failed() const { return m_failed; }
 #ifdef PROFILE_APP
   void setGpuTimer(nvvk::ProfilerGpuTimer* t) override { m_gpuTimer = t; }
 #endif
 
 private:
+  explicit OIDNDenoisePass(VulkanContextManager* contextManager);
+
   // -----------------------------------------------------------------------
   // Internal types
   // -----------------------------------------------------------------------
-  struct ExternalBuffer
+  struct SharedBuffer
   {
     VkBuffer buffer = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
-    size_t byteSize = 0;
     oidn::BufferRef oidnBuf;
-    void* hostPtr = nullptr;  // Non-null on the CPU/host-visible fallback path
   };
 
   // -----------------------------------------------------------------------
   // Helpers
   // -----------------------------------------------------------------------
-  void createOIDNDevice();
-  void createBuffers(uint32_t width, uint32_t height);
+  // These return why they failed, or an empty string on success
+  [[nodiscard]] std::string createOidnDevice();
+  [[nodiscard]] std::string checkSharingSupport();
+  [[nodiscard]] std::string createSharedSemaphore();
+  [[nodiscard]] std::string createBuffers(VkExtent2D size);
+  [[nodiscard]] std::string createSharedBuffer(size_t byteSize,
+                                               VkBufferUsageFlags usage,
+                                               SharedBuffer& buf);
+  [[nodiscard]] std::string rebuildFilter(VkExtent2D size);
+  [[nodiscard]] std::string takeOidnError();
+
+  void fail(const std::string& reason);
+  void waitForSharedWork();
   void destroyBuffers();
-  void rebuildFilter(uint32_t width, uint32_t height);
+  void destroyBuffer(SharedBuffer& buf);
 
-  // GPU path: allocate a Vulkan buffer backed by exportable device-local
-  // memory and import it into the OIDN device as a shared buffer.
-  ExternalBuffer allocateExternalBuffer(size_t byteSize,
-                                        VkBufferUsageFlags usage);
-
-  // CPU / host-visible fallback: allocate a HOST_VISIBLE | HOST_COHERENT
-  // buffer and wrap it in an OIDN shared buffer backed by the mapped ptr.
-  ExternalBuffer allocateHostBuffer(size_t byteSize, VkBufferUsageFlags usage);
-  void destroyBuffer(ExternalBuffer& buf);
-  void copyBufferToDenoised(VkCommandBuffer cmd, const nvvk::GBuffer* gBuffers,
+  void copyInputs(VkCommandBuffer cmd, const nvvk::GBuffer* gBuffers,
+                  VkExtent2D size);
+  void submitInputs(VulkanRenderContext& ctx, uint64_t signalValue);
+  VkCommandBuffer resumeFrame(VulkanRenderContext& ctx);
+  void acquireOutput(VkCommandBuffer cmd);
+  void copyOutputToDenoised(VkCommandBuffer cmd, const nvvk::GBuffer* gBuffers,
+                            VkExtent2D size);
+  void copyLinearToDenoised(VkCommandBuffer cmd, const nvvk::GBuffer* gBuffers,
                             VkExtent2D size);
 
   // -----------------------------------------------------------------------
   // Members
   // -----------------------------------------------------------------------
   VulkanContextManager* m_contextManager = nullptr;
-  VkFence m_fence = VK_NULL_HANDLE;
 
   oidn::DeviceRef m_oidnDevice;
   oidn::FilterRef m_filter;
+  bool m_failed = false;
 
-  bool m_gpuPath = false;  // True when using external-memory (GPU) buffers
+  // Timeline semaphore shared with OIDN. Vulkan signals the odd values and OIDN
+  // the even ones; m_timelineValue is the last one that will be signalled.
+  VkSemaphore m_semaphore = VK_NULL_HANDLE;
+  oidn::SemaphoreRef m_oidnSemaphore;
+  uint64_t m_timelineValue = 0;
 
-  ExternalBuffer m_colorBuf;   // OIDN input  – noisy colour (Linear)
-  ExternalBuffer m_albedoBuf;  // OIDN input  – first-hit albedo
-  ExternalBuffer m_normalBuf;  // OIDN input  – first-hit normal
-  ExternalBuffer m_outputBuf;  // OIDN output – denoised colour → Denoised
+  bool m_dedicatedMemory = false;  // The driver only exports dedicated memory
+
+  SharedBuffer m_colorBuf;   // OIDN input  – noisy colour (Linear)
+  SharedBuffer m_albedoBuf;  // OIDN input  – first-hit albedo
+  SharedBuffer m_normalBuf;  // OIDN input  – first-hit normal
+  SharedBuffer m_outputBuf;  // OIDN output – denoised colour → Denoised
 
   DenoiseSchedule m_schedule;
   DenoiseSchedule::Frame m_frame;
 
-  uint32_t m_width = 0;
-  uint32_t m_height = 0;
+  VkExtent2D m_size{};
 #ifdef PROFILE_APP
   nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
 #endif

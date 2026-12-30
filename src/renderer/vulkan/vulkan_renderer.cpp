@@ -118,6 +118,11 @@ void VulkanRenderer::reload()
 bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
 /**********************************************************/
 {
+  if (auto* denoisePass = m_graph->findPass<OIDNDenoisePass>();
+      denoisePass && denoisePass->failed())
+  {
+    setDenoise(false);
+  }
   const bool changed = scene.requireRebuild() || scene.dirty();
   if (scene.requireRebuild())
   {
@@ -227,6 +232,10 @@ void VulkanRenderer::buildGraph(const std::string& name)
 
   m_graph = m_pipelineManager.buildGraph(settings, name);
   m_pipelineTraits = m_pipelineManager.traits(name);
+  if (m_pipelineTraits.denoisesImage && !m_graph->findPass<OIDNDenoisePass>())
+  {
+    m_denoise = false;  // The denoiser may not support this device
+  }
   m_graph->init();
   compileGraph();
 

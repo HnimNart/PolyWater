@@ -161,7 +161,7 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
         int denoiseInterval = renderer->denoiseInterval();
         if (PE::SliderInt("Denoise Every", &denoiseInterval, 1, 64, "%d frames",
                           ImGuiSliderFlags_AlwaysClamp,
-                          "Denoising stalls rendering, so it runs once per "
+                          "Denoising takes GPU time, so it runs once per "
                           "this many frames. The first frame and the last one "
                           "before Max Frames are always denoised."))
         {

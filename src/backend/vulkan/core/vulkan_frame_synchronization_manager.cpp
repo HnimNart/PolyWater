@@ -62,7 +62,17 @@ void VulkanFrameSynchronizationManager::createFrameData(
                                    &m_frameData[i]->cmdPool));
     NVVK_DBG_NAME(m_frameData[i]->cmdPool);
 
-    // Command buffers are NOT allocated here.  Call resizeCmdBuffers() after
+    const VkCommandBufferAllocateInfo resumeInfo{
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = m_frameData[i]->cmdPool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1,
+    };
+    NVVK_CHECK(vkAllocateCommandBuffers(device, &resumeInfo,
+                                        &m_frameData[i]->resumeCmdBuffer));
+    NVVK_DBG_NAME(m_frameData[i]->resumeCmdBuffer);
+
+    // Per-pass command buffers are NOT allocated here.  Call resizeCmdBuffers() after
     // RenderGraph::compile() to allocate one buffer per pass per frame.
   }
 }
@@ -136,6 +146,7 @@ VulkanRenderContext* VulkanFrameSynchronizationManager::beginFrame()
 
   // Clear per-frame transient state.
   frame->finishedCmdBuffers.clear();
+  frame->waitSemaphores.clear();
   frame->cmdBuffer = VK_NULL_HANDLE;
   frame->activeIndex = kEndPassIndex;
 
@@ -170,6 +181,9 @@ void VulkanFrameSynchronizationManager::endFrame(
         {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
          .commandBuffer = cmd});
   }
+  m_waitSemaphores.insert(m_waitSemaphores.end(),
+                          frameCtx.waitSemaphores.begin(),
+                          frameCtx.waitSemaphores.end());
 
   m_signalSemaphores.push_back({
       .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,

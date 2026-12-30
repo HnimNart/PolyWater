@@ -38,7 +38,7 @@ Parts of this framework were written with help from AI.
 **Post-Processing**
 - HDR tonemapping compute pipeline
 - Auto-exposure via luminance histogram with temporal smoothing (mean/median modes, center-weighted metering)
-- Intel Open Image Denoise (OIDN v2+) AI denoiser with GPU external-memory path and CPU fallback
+- Intel Open Image Denoise (OIDN v2+) AI denoiser that shares memory and semaphores with Vulkan on the GPU (no CPU fallback)
 
 **Application Framework**
 - ImGui-based UI with dockable windows, property editors, and widget system

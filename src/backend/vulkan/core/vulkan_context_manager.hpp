@@ -33,6 +33,10 @@ public:
   {
     return m_vkContext.getQueueInfo(index);
   }
+  bool hasExtensionEnabled(const char* name) const
+  {
+    return m_vkContext.hasExtensionEnabled(name);
+  }
   VkDescriptorPool getDescriptorPool() const { return m_descriptorPool; }
   VkCommandPool getTransientCmdPool() const { return m_transientCmdPool; }
 

@@ -71,6 +71,14 @@ public:
   // graph (re)compile. Pool reset at frame-start implicitly resets all of them.
   std::vector<VkCommandBuffer> passCmdBuffers;
 
+  // Continues the frame after a pass submitted the earlier command buffers
+  // itself (see OIDNDenoisePass). Also from cmdPool, so also reset with it.
+  VkCommandBuffer resumeCmdBuffer{};
+
+  // Semaphores that the final submit of this frame has to wait for.
+  // Cleared by beginFrame().
+  std::vector<VkSemaphoreSubmitInfo> waitSemaphores;
+
   // The command buffer currently in the recording state.
   // beginFrame() sets this to passCmdBuffers[0]; activatePass() updates it.
   VkCommandBuffer cmdBuffer{};

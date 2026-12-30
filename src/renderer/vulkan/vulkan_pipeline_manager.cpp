@@ -128,7 +128,10 @@ VulkanPipelineManager::VulkanPipelineManager()
 
         if (settings.denoise)
         {
-          graph->addPass(std::make_unique<OIDNDenoisePass>(settings.context));
+          if (auto denoisePass = OIDNDenoisePass::create(settings.context))
+          {
+            graph->addPass(std::move(denoisePass));
+          }
         }
 
         graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context));
