@@ -14,9 +14,9 @@
 // environment is not sampled.
 /**********************************************************/
 SplitLighting evaluateDirectLighting(Light* light, float3 worldPos, float3 N,
-                                     float3 albedo, float2 pixelPos,
-                                     IBSDF bsdf, int shadowSamples,
-                                     int environmentSamples, bool useAmbient)
+                                     float3 albedo, float2 pixelPos, IBSDF bsdf,
+                                     int shadowSamples, int environmentSamples,
+                                     bool useAmbient)
 /**********************************************************/
 {
   SplitLighting result = {};
@@ -30,10 +30,13 @@ SplitLighting evaluateDirectLighting(Light* light, float3 worldPos, float3 N,
     ambient = sky.estimateAmbient(N);
   }
 
+  // Analytical lights
   AnalyticalLightSampler analyticalSampler = AnalyticalLightSampler(
       light->punctual.lights.get(), light->punctual.numLights);
   result.lamps = analyticalSampler.estimateRasterLightingShadow(
       worldPos, N, pixelPos, bsdf, shadowSamples);
+
+  // Area light
   AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
   ShadowedLighting area = areaSampler.estimateRasterLighting(
       worldPos, N, pixelPos, bsdf, shadowSamples);
