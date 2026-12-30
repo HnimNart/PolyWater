@@ -79,6 +79,16 @@ struct EnvmapSampler
     return result;
   }
 
+  // Average over the whole sphere. totalSum is weighted by sin(theta), whose
+  // average over the rows is 2 / pi.
+  /**********************************************************/
+  float averageLuminance()
+  /**********************************************************/
+  {
+    float texelCount = float(light.dims.x) * float(light.dims.y);
+    return light.scale * light.totalSum * M_PI / (2.0f * max(texelCount, 1.0f));
+  }
+
   // Evaluate PDF for MIS
   /**********************************************************/
   float pdf(float3 wi)

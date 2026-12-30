@@ -4,8 +4,14 @@
 #include "include/light/envmap.h.slang"
 #include "include/light/simple_sky.h.slang"
 #include "include/bsdf/ibsdf.h.slang"
+#include "include/core/functions.h.slang"
 #include "include/core/sampler.h.slang"
 #include "include/raytrace/trace.h.slang"
+
+// Few rays find a small sun in an environment map, and those that do are so
+// bright that they leave spots. This limits a sample to a multiple of the map's
+// average, which loses a bit of light.
+static const float MAX_ENVIRONMENT_SAMPLE = 16.0f;
 
 /**********************************************************/
 // count must be positive.
@@ -39,6 +45,8 @@ float3 estimateRasterBackgroundLighting(Light* light, float3 worldPos, float3 N,
       EnvmapSampler env = EnvmapSampler(light->envmapLight, textures);
       LightSample light = env.eval(worldPos, direction);
       radiance = light.color * light.intensity;
+      float limit = MAX_ENVIRONMENT_SAMPLE * env.averageLuminance();
+      radiance *= min(1.0f, limit / max(luminance(radiance), 1e-6f));
     }
     else if (light->useSky == 1)
     {
