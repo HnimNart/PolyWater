@@ -50,20 +50,27 @@ float rnd(inout uint seed)
   return float(r) / 4294967296.0;
 }
 
+// Jorge Jimenez, "Next Generation Post Processing in Call of Duty: Advanced
+// Warfare", SIGGRAPH 2014. https://advances.realtimerendering.com/s2014/
 /**********************************************************/
-float2 hash22(uint2 p, uint seedOffset)
+float interleavedGradientNoise(float2 p)
 /**********************************************************/
 {
-  uint3 v = uint3(p.x, p.y, seedOffset);
-  v = v * 1664525u + 1013904223u;
-  v.x += v.y * v.z;
-  v.y += v.z * v.x;
-  v.z += v.x * v.y;
-  v ^= v >> 16u;
-  v.x += v.y * v.z;
-  v.y += v.z * v.x;
-  v.z += v.x * v.y;
-  return float2(v.xy) * (1.0f / 4294967296.0f);
+  return frac(52.9829189f * frac(dot(p, float2(0.06711056f, 0.00583715f))));
+}
+
+// ------------------------------------------------------------------
+// Two values in [0, 1) per pixel for screen-space sampling. Neighboring pixels
+// get well-spread values, so a small blur removes far more of the noise than it
+// would with independent random values.
+// ------------------------------------------------------------------
+/**********************************************************/
+float2 pixelNoise(uint2 pixel, uint seedOffset)
+/**********************************************************/
+{
+  float2 p = float2(pixel) + 5.588238f * float(seedOffset & 63u);
+  return float2(interleavedGradientNoise(p),
+                interleavedGradientNoise(p.yx + 31.7f));
 }
 
 #endif

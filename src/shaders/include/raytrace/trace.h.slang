@@ -43,12 +43,13 @@ float traceSoftShadowCone(float3 worldPos, float3 N, float3 L, float maxDist,
   orthonormalBasis(L, T, B);
 
   int count = clamp(numSamples * numSamples, 1, 64);
-  float baseAngle = hash22(uint2(pixelPos), uint(seedOffset)).x * 6.2831853f;
+  float2 noise = pixelNoise(uint2(pixelPos), uint(seedOffset));
+  float baseAngle = noise.x * 6.2831853f;
   float visSum = 0.0f;
 
   for (int s = 0; s < count; ++s)
   {
-    float r = sqrt((float(s) + 0.5f) / float(count));
+    float r = sqrt((float(s) + noise.y) / float(count));
     float theta = baseAngle + float(s) * 2.39996323f;  // Golden angle
     float2 disk = float2(cos(theta), sin(theta)) * (r * coneTanRadius);
     float3 jitteredL = normalize(L + T * disk.x + B * disk.y);
@@ -74,7 +75,7 @@ float traceSoftShadowTriangle(TriangleLight tri, float3 worldPos, float3 N,
   int grid = clamp(gridSamples, 1, 8);
   float invGrid = 1.0f / float(grid);
 
-  float2 jitter = hash22(uint2(pixelPos), uint(seedOffset) + 1024u);
+  float2 jitter = pixelNoise(uint2(pixelPos), uint(seedOffset));
 
   float visSum = 0.0f;
   int totalSamples = grid * grid;
@@ -83,10 +84,8 @@ float traceSoftShadowTriangle(TriangleLight tri, float3 worldPos, float3 N,
   {
     for (int gx = 0; gx < grid; ++gx)
     {
-      float2 cellRnd = hash22(uint2(pixelPos),
-                              uint(seedOffset) * 32u + uint(gy * grid + gx));
-      float r1 = (float(gx) + frac(jitter.x + cellRnd.x)) * invGrid;
-      float r2 = (float(gy) + frac(jitter.y + cellRnd.y)) * invGrid;
+      float r1 = (float(gx) + jitter.x) * invGrid;
+      float r2 = (float(gy) + jitter.y) * invGrid;
 
       float sqrtR1 = sqrt(r1);
       float b0 = 1.0f - sqrtR1;
