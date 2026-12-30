@@ -50,6 +50,29 @@ private:
   int& m_executions;
 };
 
+class LinearReader : public IRenderPass
+{
+public:
+  void init() override {}
+  void deinit() override {}
+  std::string_view name() const override { return "Reader"; }
+  void setup(PassBuilder& builder) override
+  {
+    builder.read(RenderOutput::Linear, PipelineStage::Fragment,
+                 ResourceState::General);
+  }
+  void execute(IRenderContext&) override {}
+};
+
+RenderGraph makeGraph()
+{
+#ifdef PROFILE_APP
+  return RenderGraph("test", nullptr);
+#else
+  return RenderGraph("test");
+#endif
+}
+
 class FrameLimitRenderer : public IRenderer
 {
 public:
@@ -109,4 +132,23 @@ TEST(RenderGraph, PreservesFirstPassOutputsWhenPausedAndResumed)
   EXPECT_EQ(consumerExecutions, 3);
   ASSERT_FALSE(context.barriers.empty());
   EXPECT_EQ(context.barriers[0][0].oldState, ResourceState::ShaderResource);
+}
+
+TEST(RenderGraph, readWaitsForWriteInTheSameState)
+{
+  int executions = 0;
+  RenderGraph graph = makeGraph();
+  graph.addPass(std::make_unique<TestPass>(true, executions));
+  graph.addPass(std::make_unique<LinearReader>());
+  graph.compile();
+  RecordingContext context;
+  graph.execute(context);
+
+  ASSERT_EQ(context.barriers.size(), 2u);
+  ASSERT_EQ(context.barriers[1].size(), 1u);
+  const BarrierInfo& barrier = context.barriers[1][0];
+  EXPECT_EQ(barrier.oldState, ResourceState::General);
+  EXPECT_EQ(barrier.newState, ResourceState::General);
+  EXPECT_EQ(barrier.srcStage, PipelineStage::RayTracing);
+  EXPECT_EQ(barrier.dstStage, PipelineStage::Fragment);
 }
