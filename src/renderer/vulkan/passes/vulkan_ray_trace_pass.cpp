@@ -257,8 +257,8 @@ void VulkanRayTracePass::createPipelineSBT()
   rtPipelineInfo.pStages = stages.data();
   rtPipelineInfo.groupCount = static_cast<uint32_t>(shader_groups.size());
   rtPipelineInfo.pGroups = shader_groups.data();
-  rtPipelineInfo.maxPipelineRayRecursionDepth =
-      std::max(3U, m_properties.maxRayRecursionDepth);
+  // Only raygen calls TraceRay: bounces loop there, and shadows use ray queries
+  rtPipelineInfo.maxPipelineRayRecursionDepth = 1;
   rtPipelineInfo.layout = m_pipelineLayout;
 
   NVVK_CHECK(vkCreateRayTracingPipelinesKHR(
