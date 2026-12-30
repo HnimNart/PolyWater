@@ -5,6 +5,9 @@ add_library(render_interfaces
     interfaces/render_graph_interface.cpp
     interfaces/tone_mapper_interface.hpp
 
+    graph_features.cpp
+    graph_features.hpp
+    pipeline_traits.hpp
     shader_manager.cpp
     shader_manager.hpp
 )

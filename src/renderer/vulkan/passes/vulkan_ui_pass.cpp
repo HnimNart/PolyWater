@@ -21,6 +21,13 @@ void VulkanUIPass::setup(PassBuilder& builder)
   // 1. Read the ToneMapped image during the pass
   builder.read(RenderOutput::ToneMapped, PipelineStage::Fragment,
                ResourceState::General);
+  // The viewport can show another output instead
+  const RenderOutput shown = builder.features().shownOutput;
+  if (shown != RenderOutput::ToneMapped)
+    builder.read(shown, PipelineStage::Fragment,
+                 shown == RenderOutput::DepthBuffer
+                     ? ResourceState::ShaderResource
+                     : ResourceState::General);
   // 2. Write to the Swapchain DURING the pass
   builder.write(RenderOutput::Swapchain, PipelineStage::RenderTarget,
                 ResourceState::RenderTarget);

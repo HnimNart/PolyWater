@@ -20,6 +20,8 @@ public:
   virtual void setGpuTimer(nvvk::ProfilerGpuTimer*) {}
 #endif
   virtual void init() = 0;
+  // A disabled pass keeps its shaders and state, but is left out of the graph
+  virtual bool isEnabled(const GraphFeatures&) const { return true; }
   virtual void setup(PassBuilder& builder) = 0;
   virtual void execute(IRenderContext& ctx) = 0;
   virtual void deinit() = 0;

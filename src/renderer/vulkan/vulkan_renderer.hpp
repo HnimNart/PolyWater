@@ -83,6 +83,9 @@ public:
 private:
   void initGBuffers();
   void buildGraph(const std::string& mode);
+  // Compiles the graph for the current settings
+  void compileGraph();
+  GraphFeatures featuresFor(RenderOutput shownOutput) const;
   void registerShaders();
   void recordSceneUpdates(VkCommandBuffer cmd, uint64_t timelineValue);
   void updateResources(VulkanRenderContext& ctx);
@@ -104,6 +107,7 @@ private:
 
   // Reference to post for UI
   std::unique_ptr<RenderGraph> m_graph;
+  GraphFeatures m_features;  // What m_graph is compiled for
   VulkanPipelineManager m_pipelineManager;
 
 #ifdef PROFILE_APP

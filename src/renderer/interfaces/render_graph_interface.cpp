@@ -30,25 +30,18 @@ void RenderGraph::deinit()
   {
     p->deinit();
   }
+  m_compiledPasses.clear();
   m_passes.clear();
 }
 
 /**********************************************************/
-void RenderGraph::compile()
+void RenderGraph::compile(const GraphFeatures& features)
 /**********************************************************/
 {
-  m_barriers.clear();
-  m_barriers.resize(m_passes.size());
+  m_compiledPasses.clear();
   m_finalBarriers.clear();
   m_finalStates.clear();
   m_endStates.clear();
-
-  // Assign one unique command buffer index per pass (index == pass position).
-  m_passCmdIndex.resize(m_passes.size());
-  for (size_t i = 0; i < m_passes.size(); ++i)
-  {
-    m_passCmdIndex[i] = static_cast<uint32_t>(i);
-  }
 
   struct CurrentState
   {
@@ -63,7 +56,12 @@ void RenderGraph::compile()
 
   for (size_t i = 0; i < m_passes.size(); ++i)
   {
-    PassBuilder builder;
+    if (!m_passes[i]->isEnabled(features))
+      continue;
+
+    CompiledPass& compiled = m_compiledPasses.emplace_back(
+        CompiledPass{m_passes[i].get(), static_cast<uint32_t>(i), {}});
+    PassBuilder builder(features);
     m_passes[i]->setup(builder);
 
     for (const auto& usage : builder.getUsages())
@@ -97,7 +95,7 @@ void RenderGraph::compile()
         barrier.newState = usage.state;
         barrier.dstStage = usage.stage;
 
-        m_barriers[i].push_back(barrier);
+        compiled.barriers.push_back(barrier);
       }
 
       // Update the tracker
@@ -152,21 +150,22 @@ void RenderGraph::compile()
 
 /**********************************************************/
 void RenderGraph::execute(IRenderContext& ctx, bool skipFirstPass,
-                          bool preserveFirstPassOutputs) const
+                          bool preserveFirstPassOutputs)
 /**********************************************************/
 {
-  for (size_t i = 0; i < m_passes.size(); ++i)
+  for (size_t i = 0; i < m_compiledPasses.size(); ++i)
   {
-    ctx.activatePass(m_passCmdIndex[i]);
-    if (!m_barriers[i].empty())
+    const CompiledPass& compiled = m_compiledPasses[i];
+    ctx.activatePass(compiled.cmdIndex);
+    if (!compiled.barriers.empty())
     {
       if (preserveFirstPassOutputs && i == 0)
       {
-        auto barriers = m_barriers[i];
+        auto barriers = compiled.barriers;
         for (auto& barrier : barriers)
         {
-          auto it = m_endStates.find(barrier.resource);
-          if (it != m_endStates.end())
+          auto it = m_executedStates.find(barrier.resource);
+          if (it != m_executedStates.end())
           {
             barrier.oldState = it->second.first;
             barrier.srcStage = it->second.second;
@@ -175,12 +174,12 @@ void RenderGraph::execute(IRenderContext& ctx, bool skipFirstPass,
         ctx.submitBarriers(barriers);
       }
       else
-        ctx.submitBarriers(m_barriers[i]);
+        ctx.submitBarriers(compiled.barriers);
     }
     if (!skipFirstPass || i != 0)
     {
-      ctx.beginDebugLabel(m_passes[i]->name());
-      m_passes[i]->execute(ctx);
+      ctx.beginDebugLabel(compiled.pass->name());
+      compiled.pass->execute(ctx);
       ctx.endDebugLabel();
     }
   }
@@ -193,4 +192,5 @@ void RenderGraph::execute(IRenderContext& ctx, bool skipFirstPass,
 
   // End the last active command buffer.
   ctx.activatePass(kEndPassIndex);
+  m_executedStates = m_endStates;
 }

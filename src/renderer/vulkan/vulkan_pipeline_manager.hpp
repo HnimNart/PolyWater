@@ -11,6 +11,7 @@
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_swapchain_render_manager.hpp"
 #include "interfaces/render_graph_interface.hpp"
+#include "pipeline_traits.hpp"
 #include "shader_manager.hpp"
 #include "vulkan_acceleration_structures.hpp"
 #include "vulkan_scene_asset_manager.hpp"
@@ -52,9 +53,14 @@ public:
   /**
    * @brief Registers a new pipeline layout under a string identifier.
    * @param mode The string identifier (e.g., "Raster")
+   * @param traits What the pipeline can do
    * @param factory The lambda or function that constructs the graph
    */
-  void registerPipeline(const std::string& mode, PipelineFactoryFunc factory);
+  void registerPipeline(const std::string& mode, const PipelineTraits& traits,
+                        PipelineFactoryFunc factory);
+
+  // The mode must be registered
+  const PipelineTraits& traits(const std::string& mode) const;
 
   /**
    * @brief Factory method to create a fully configured RenderGraph
@@ -78,7 +84,12 @@ public:
   void logAvailableGraphs(const std::string& mode) const;
 
 private:
-  std::unordered_map<std::string, PipelineFactoryFunc> m_registry;
+  struct Pipeline
+  {
+    PipelineTraits traits;
+    PipelineFactoryFunc factory;
+  };
+  std::unordered_map<std::string, Pipeline> m_registry;
   std::vector<std::string> m_availableGraphsCache;
 };
 }  // namespace vkb

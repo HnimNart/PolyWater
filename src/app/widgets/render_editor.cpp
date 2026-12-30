@@ -5,6 +5,7 @@
 #include <climits>
 
 #include "property_editor.hpp"
+#include "renderer/graph_features.hpp"
 #include "shaders/shared/structs.h"
 
 namespace app
@@ -80,6 +81,10 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
     }
 
     // ---- Output buffer selection ----
+    const PipelineTraits& traits = renderer->pipelineTraits();
+    if (!isOutputAvailable(traits, m_currentOutput))
+      m_currentOutput = RenderOutput::ToneMapped;
+
     PE::entry("Output",
               [&]()
               {
@@ -87,6 +92,8 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                 {
                   for (const OutputOption& option : kOutputOptions)
                   {
+                    if (!isOutputAvailable(traits, option.output))
+                      continue;
                     bool isSelected = (m_currentOutput == option.output);
                     if (ImGui::Selectable(option.name, isSelected))
                     {
@@ -104,7 +111,7 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                                      &renderer->renderParams().seed);
 
     // ---- Mode-specific parameters ----
-    if (currentMode == "PathTracing")
+    if (traits.accumulates)
     {
       shaderio::RenderParams& params = renderer->renderParams();
       hasChanged |= PE::DragInt("Samples", &params.nSamples, 1.0F, 0, 1024);
@@ -137,8 +144,6 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
     }
     else
     {
-      // Handles both "Raster" and "Meshlet" modes (or any other raster-based
-      // graph)
       shaderio::RasterParams& params = renderer->rasterParams();
       if (PE::Checkbox("Wireframe Mode", (bool*) &params.wireframe))
       {
@@ -155,14 +160,11 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                            "Note: Wide lines require hardware support.");
       }
 
-      if (currentMode == "Raster" || currentMode == "Meshlet")
+      bool depthPrepass = params.depthPrepassEnabled != 0;
+      if (PE::Checkbox("Depth Prepass", &depthPrepass))
       {
-        bool depthPrepass = params.depthPrepassEnabled != 0;
-        if (PE::Checkbox("Depth Prepass", &depthPrepass))
-        {
-          params.depthPrepassEnabled = depthPrepass ? 1 : 0;
-          hasChanged = true;
-        }
+        params.depthPrepassEnabled = depthPrepass ? 1 : 0;
+        hasChanged = true;
       }
 
       hasChanged |= PE::SliderInt(

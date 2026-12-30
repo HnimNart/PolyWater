@@ -21,6 +21,10 @@ public:
   ~VulkanShadowDenoisePass() override = default;
 
   void init() override;
+  bool isEnabled(const GraphFeatures& features) const override
+  {
+    return features.shadowDenoise;
+  }
   void deinit() override;
 
   void setup(PassBuilder& builder) override;

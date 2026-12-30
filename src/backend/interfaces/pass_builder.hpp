@@ -2,6 +2,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "graph_features.hpp"
 #include "rhi_definitions.hpp"
 
 struct ResourceUsage
@@ -18,6 +19,11 @@ struct ResourceUsage
 class PassBuilder
 {
 public:
+  PassBuilder() = default;
+  explicit PassBuilder(const GraphFeatures& features) : m_features(features) {}
+
+  const GraphFeatures& features() const { return m_features; }
+
   // What resources do i need to read?
   void read(RenderOutput name, PipelineStage stage, ResourceState state)
   {
@@ -42,6 +48,7 @@ public:
   const std::vector<ResourceUsage>& getUsages() const { return m_usages; }
 
 private:
+  GraphFeatures m_features;
   std::vector<ResourceUsage> m_usages;
   std::unordered_map<RenderOutput, std::pair<ResourceState, PipelineStage>>
       m_finalStates;

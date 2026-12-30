@@ -199,30 +199,23 @@ void VulkanShadowDenoisePass::execute(IRenderContext& ctx)
     vkCmdPipelineBarrier2(cmd, &depInfo);
   };
 
-  if (rp.shadowDenoiserEnabled == 0)
+  int32_t numPasses = std::clamp(rp.shadowDenoisePasses, 1, 7);
+  for (int32_t i = 0; i < numPasses; ++i)
   {
-    dispatchPass(RenderOutput::Linear, RenderOutput::Denoised, 0, 1, 1);
-  }
-  else
-  {
-    int32_t numPasses = std::clamp(rp.shadowDenoisePasses, 1, 7);
-    for (int32_t i = 0; i < numPasses; ++i)
-    {
-      int32_t isFirst = (i == 0) ? 1 : 0;
-      int32_t isLast = (i == numPasses - 1) ? 1 : 0;
-      RenderOutput dst = ((numPasses - 1 - i) % 2 == 0)
-                             ? RenderOutput::Denoised
-                             : RenderOutput::AccumLinear;
-      RenderOutput src =
-          (i == 0) ? RenderOutput::Linear
-                   : (dst == RenderOutput::Denoised ? RenderOutput::AccumLinear
-                                                    : RenderOutput::Denoised);
+    int32_t isFirst = (i == 0) ? 1 : 0;
+    int32_t isLast = (i == numPasses - 1) ? 1 : 0;
+    RenderOutput dst = ((numPasses - 1 - i) % 2 == 0)
+                           ? RenderOutput::Denoised
+                           : RenderOutput::AccumLinear;
+    RenderOutput src =
+        (i == 0) ? RenderOutput::Linear
+                 : (dst == RenderOutput::Denoised ? RenderOutput::AccumLinear
+                                                  : RenderOutput::Denoised);
 
-      dispatchPass(src, dst, 1 << i, isFirst, isLast);
-      if (!isLast)
-      {
-        imageBarrier(dst);
-      }
+    dispatchPass(src, dst, 1 << i, isFirst, isLast);
+    if (!isLast)
+    {
+      imageBarrier(dst);
     }
   }
 

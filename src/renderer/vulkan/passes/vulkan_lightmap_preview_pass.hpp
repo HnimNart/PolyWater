@@ -34,6 +34,10 @@ public:
                             const VulkanSceneAssetManager* assets,
                             const LightmapPreview* preview);
   void init() override;
+  bool isEnabled(const GraphFeatures& features) const override
+  {
+    return features.lightmapPreview;
+  }
   void deinit() override;
   void setup(PassBuilder& builder) override;
   void execute(IRenderContext& ctx) override;

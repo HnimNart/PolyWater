@@ -45,7 +45,9 @@ public:
     return nullptr;
   }
 
-  void compile();
+  // Leaves out the passes that the features disable. This only works out the
+  // barriers, so it is cheap to call again when the features change.
+  void compile(const GraphFeatures& features = {});
 
   uint32_t numCmdBuffers() const
   {
@@ -55,25 +57,32 @@ public:
   // -----------------------------------------------------------------------
   // EXECUTE: Delegates to the Context
   // -----------------------------------------------------------------------
-  // When preserving outputs, the graph must already have executed once.
+  // The first pass is the first enabled one. When preserving its outputs, the
+  // graph must already have executed once.
   void execute(IRenderContext& ctx, bool skipFirstPass = false,
-               bool preserveFirstPassOutputs = false) const;
+               bool preserveFirstPassOutputs = false);
 
 private:
+  struct CompiledPass
+  {
+    IRenderPass* pass;
+    // Passed to ctx.activatePass(). Every pass has its own command buffer, also
+    // when it is disabled, so this is the position in m_passes.
+    uint32_t cmdIndex;
+    std::vector<BarrierInfo> barriers;  // Submitted before the pass
+  };
+  using StateMap =
+      std::unordered_map<RenderOutput, std::pair<ResourceState, PipelineStage>>;
+
   std::vector<std::unique_ptr<IRenderPass>> m_passes;
-  std::vector<std::vector<BarrierInfo>>
-      m_barriers;  // List of barriers per pass
+  std::vector<CompiledPass> m_compiledPasses;  // Only the enabled passes
 
-  // Per-pass command buffer index assigned during compile().
-  // Entry i is the index passed to ctx.activatePass() before pass i executes.
-  // In the current "one command buffer per pass" model this is always i.
-  std::vector<uint32_t> m_passCmdIndex;
-
-  std::unordered_map<RenderOutput, std::pair<ResourceState, PipelineStage>>
-      m_finalStates;
+  StateMap m_finalStates;
   std::vector<BarrierInfo> m_finalBarriers;
-  std::unordered_map<RenderOutput, std::pair<ResourceState, PipelineStage>>
-      m_endStates;
+  StateMap m_endStates;
+  // The end states of the last execution, which may have been compiled for
+  // other features
+  StateMap m_executedStates;
 
   std::string m_name = "";
 #ifdef PROFILE_APP

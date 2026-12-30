@@ -21,7 +21,7 @@ namespace vkb
 class VulkanToneMapPass final : public IToneMapper, public IRenderPass
 {
 public:
-  VulkanToneMapPass(VulkanContextManager* core, RenderOutput input);
+  explicit VulkanToneMapPass(VulkanContextManager* core);
   ~VulkanToneMapPass() override;
 
   void init() override;
@@ -48,7 +48,6 @@ public:
 
 private:
   VulkanContextManager* m_core = nullptr;
-  RenderOutput m_input;
   void runAutoExposureHistogram(VkCommandBuffer cmd, const VkExtent2D& size,
                                 const VkDescriptorImageInfo& inImage);
   void runAutoExposure(VkCommandBuffer cmd);

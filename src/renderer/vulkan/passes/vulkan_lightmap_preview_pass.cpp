@@ -72,7 +72,7 @@ void VulkanLightmapPreviewPass::deinit()
 void VulkanLightmapPreviewPass::setup(PassBuilder& builder)
 /**********************************************************/
 {
-  builder.write(RenderOutput::Denoised, PipelineStage::RenderTarget,
+  builder.write(builder.features().toneMapInput, PipelineStage::RenderTarget,
                 ResourceState::RenderTarget);
   builder.read(RenderOutput::DepthBuffer, PipelineStage::RenderTarget,
                ResourceState::DepthRead);
@@ -83,15 +83,14 @@ void VulkanLightmapPreviewPass::execute(IRenderContext& ctx)
 /**********************************************************/
 {
   const auto& vkCtx = VulkanRenderContext::get(ctx);
-  if (!vkCtx.pushValues.rasterParams.lightmapTexelGrid ||
-      m_preview->meshes.empty())
+  if (m_preview->meshes.empty())
     return;
 
   const auto* scene = vkCtx.sceneResources;
   const auto* gBuffers = vkCtx.gBuffers;
   VkCommandBuffer cmd = vkCtx.cmdBuffer;
   VkRenderingAttachmentInfo color = DEFAULT_VkRenderingAttachmentInfo;
-  color.imageView = gBuffers->getColorImageView(RenderOutput::Denoised);
+  color.imageView = gBuffers->getColorImageView(vkCtx.features.toneMapInput);
   color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
   VkRenderingAttachmentInfo depth = DEFAULT_VkRenderingAttachmentInfo;
   depth.imageView = gBuffers->getDepthImageView();

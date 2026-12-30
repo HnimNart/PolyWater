@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "graph_features.hpp"
 #include "rhi_definitions.hpp"
 #include "shaders/shared/structs.h"
 
@@ -53,4 +54,5 @@ public:
   uint64_t frameNumber{0};  // Timeline value for synchronization
   scene::Scene* sceneResources = nullptr;
   shaderio::PushConstant pushValues;
+  GraphFeatures features;  // What the graph was compiled for
 };

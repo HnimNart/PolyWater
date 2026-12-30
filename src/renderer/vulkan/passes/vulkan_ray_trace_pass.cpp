@@ -61,6 +61,8 @@ void VulkanRayTracePass::setup(PassBuilder& builder)
   // We use General state because it's a Storage Image write
   builder.write(RenderOutput::Linear, PipelineStage::RayTracing,
                 ResourceState::General);
+  builder.write(RenderOutput::AccumLinear, PipelineStage::RayTracing,
+                ResourceState::General);
   builder.write(RenderOutput::Albedo, PipelineStage::RayTracing,
                 ResourceState::General);
   builder.write(RenderOutput::Normal, PipelineStage::RayTracing,

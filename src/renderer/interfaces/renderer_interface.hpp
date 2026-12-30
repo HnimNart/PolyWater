@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "backend/interfaces/render_context_interface.hpp"
+#include "renderer/pipeline_traits.hpp"
 #include "renderer/shader_manager.hpp"
 #include "scene/scene_manager.hpp"
 
@@ -54,6 +55,8 @@ public:
   virtual IToneMapper& postProcessor() noexcept = 0;
   shaderio::RenderParams& renderParams() { return m_renderParams; }
   shaderio::RasterParams& rasterParams() { return m_rasterParams; }
+  // What the pipeline of the current render mode can do
+  const PipelineTraits& pipelineTraits() const { return m_pipelineTraits; }
   const ShaderManager& getShaderManager() const { return m_shaderManager; }
   uint32_t getFrameCount() const { return m_frameIndex; }
   int maxFrames() const { return m_maxFrames; }
@@ -68,6 +71,9 @@ public:
   // Output / IO
   // -------------------------------------------------------------------------
   virtual int64_t getImageDescriptor(RenderOutput output) const = 0;
+  // The output that the UI samples in the next rendered frame. Set it together
+  // with getting its descriptor.
+  void setShownOutput(RenderOutput output) { m_shownOutput = output; }
   virtual void saveImage(const std::filesystem::path& filename,
                          int quality = 100) const = 0;
 
@@ -80,9 +86,11 @@ public:
 protected:
   shaderio::RenderParams m_renderParams;
   shaderio::RasterParams m_rasterParams;
+  PipelineTraits m_pipelineTraits;
   ShaderManager m_shaderManager;
   uint32_t m_frameIndex = 0;
   int m_maxFrames = 0;
 
   bool m_denoise{false};
+  RenderOutput m_shownOutput = RenderOutput::ToneMapped;
 };

@@ -10,9 +10,7 @@ namespace vkb
 {
 
 /**********************************************************/
-VulkanToneMapPass::VulkanToneMapPass(VulkanContextManager* core,
-                                     RenderOutput input) :
-    m_core(core), m_input(input)
+VulkanToneMapPass::VulkanToneMapPass(VulkanContextManager* core) : m_core(core)
 /**********************************************************/
 {
 }
@@ -44,9 +42,10 @@ void VulkanToneMapPass::init()
 void VulkanToneMapPass::setup(PassBuilder& builder)
 /**********************************************************/
 {
-  // 1. Read the HDR "Linear" color buffer produced by Raster/RayTrace
+  // 1. Read the final HDR color buffer
   // We need it in 'ShaderResource' state so the compute shader can sample it.
-  builder.read(m_input, PipelineStage::Compute, ResourceState::ShaderResource);
+  builder.read(builder.features().toneMapInput, PipelineStage::Compute,
+               ResourceState::ShaderResource);
 
   // 2. Write to the LDR "ToneMapped" color buffer
   builder.write(RenderOutput::ToneMapped, PipelineStage::Compute,
@@ -72,7 +71,7 @@ void VulkanToneMapPass::execute(IRenderContext& ctx)
 #endif
   NVVK_DBG_SCOPE(vkCtx.cmdBuffer);
   VkDescriptorImageInfo inputColor =
-      vkCtx.gBuffers->getDescriptorImageInfo(m_input);
+      vkCtx.gBuffers->getDescriptorImageInfo(vkCtx.features.toneMapInput);
   VkDescriptorImageInfo outputColor =
       vkCtx.gBuffers->getDescriptorImageInfo(RenderOutput::ToneMapped);
   inputColor.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;

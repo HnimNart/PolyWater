@@ -23,6 +23,10 @@ public:
   }
 
   void init() override;
+  bool isEnabled(const GraphFeatures& features) const override
+  {
+    return features.depthPrepass;
+  }
   void setup(PassBuilder& builder) override;
   void execute(IRenderContext& ctx) override;
   void deinit() override;

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "renderer/graph_features.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
 
@@ -13,7 +14,8 @@ public:
   {
     barriers.push_back(value);
   }
-  void activatePass(uint32_t) override {}
+  std::vector<uint32_t> activated;
+  void activatePass(uint32_t index) override { activated.push_back(index); }
 };
 
 class TestPass : public IRenderPass
@@ -50,7 +52,28 @@ private:
   int& m_executions;
 };
 
-class LinearReader : public IRenderPass
+// Writes the tone map input like the shadow denoiser, from an earlier Linear
+class OptionalPass : public IRenderPass
+{
+public:
+  void init() override {}
+  void deinit() override {}
+  std::string_view name() const override { return "Optional"; }
+  bool isEnabled(const GraphFeatures& features) const override
+  {
+    return features.shadowDenoise;
+  }
+  void setup(PassBuilder& builder) override
+  {
+    builder.read(RenderOutput::Linear, PipelineStage::Compute,
+                 ResourceState::General);
+    builder.write(RenderOutput::Denoised, PipelineStage::Compute,
+                  ResourceState::General);
+  }
+  void execute(IRenderContext&) override {}
+};
+
+class ToneMapInputReader : public IRenderPass
 {
 public:
   void init() override {}
@@ -58,7 +81,7 @@ public:
   std::string_view name() const override { return "Reader"; }
   void setup(PassBuilder& builder) override
   {
-    builder.read(RenderOutput::Linear, PipelineStage::Fragment,
+    builder.read(builder.features().toneMapInput, PipelineStage::Fragment,
                  ResourceState::General);
   }
   void execute(IRenderContext&) override {}
@@ -134,12 +157,34 @@ TEST(RenderGraph, PreservesFirstPassOutputsWhenPausedAndResumed)
   EXPECT_EQ(context.barriers[0][0].oldState, ResourceState::ShaderResource);
 }
 
+TEST(RenderGraph, leavesOutDisabledPasses)
+{
+  int executions = 0;
+  RenderGraph graph = makeGraph();
+  graph.addPass(std::make_unique<TestPass>(true, executions));
+  graph.addPass(std::make_unique<OptionalPass>());
+  graph.addPass(std::make_unique<ToneMapInputReader>());
+
+  graph.compile();
+  RecordingContext context;
+  graph.execute(context);
+  // The command buffers of the other passes keep their index
+  EXPECT_EQ(context.activated, (std::vector<uint32_t>{0, 2, kEndPassIndex}));
+
+  graph.compile(
+      {.shadowDenoise = true, .toneMapInput = RenderOutput::Denoised});
+  EXPECT_EQ(graph.numCmdBuffers(), 3u);
+  context.activated.clear();
+  graph.execute(context);
+  EXPECT_EQ(context.activated, (std::vector<uint32_t>{0, 1, 2, kEndPassIndex}));
+}
+
 TEST(RenderGraph, readWaitsForWriteInTheSameState)
 {
   int executions = 0;
   RenderGraph graph = makeGraph();
   graph.addPass(std::make_unique<TestPass>(true, executions));
-  graph.addPass(std::make_unique<LinearReader>());
+  graph.addPass(std::make_unique<ToneMapInputReader>());
   graph.compile();
   RecordingContext context;
   graph.execute(context);
@@ -151,4 +196,96 @@ TEST(RenderGraph, readWaitsForWriteInTheSameState)
   EXPECT_EQ(barrier.newState, ResourceState::General);
   EXPECT_EQ(barrier.srcStage, PipelineStage::RayTracing);
   EXPECT_EQ(barrier.dstStage, PipelineStage::Fragment);
+}
+
+TEST(RenderGraph, preservesOutputsAcrossCompiles)
+{
+  int executions = 0;
+  RenderGraph graph = makeGraph();
+  graph.addPass(std::make_unique<TestPass>(true, executions));
+  graph.addPass(std::make_unique<OptionalPass>());
+  graph.addPass(std::make_unique<ToneMapInputReader>());
+  graph.compile();
+  RecordingContext context;
+  graph.execute(context);
+
+  // Linear was last read by the fragment stage, whatever comes next
+  graph.compile(
+      {.shadowDenoise = true, .toneMapInput = RenderOutput::Denoised});
+  context.barriers.clear();
+  graph.execute(context, false, true);
+  ASSERT_FALSE(context.barriers.empty());
+  EXPECT_EQ(context.barriers[0][0].resource, RenderOutput::Linear);
+  EXPECT_EQ(context.barriers[0][0].oldState, ResourceState::General);
+  EXPECT_EQ(context.barriers[0][0].srcStage, PipelineStage::Fragment);
+}
+
+namespace
+{
+constexpr PipelineTraits kRaster{.denoisesShadows = true, .writesDepth = true};
+constexpr PipelineTraits kPathTracing{.accumulates = true,
+                                      .denoisesImage = true};
+
+/**********************************************************/
+GraphFeatures featuresOf(const PipelineTraits& traits, bool shadowDenoise,
+                         bool denoiseImage, RenderOutput shownOutput)
+/**********************************************************/
+{
+  shaderio::RasterParams rasterParams;
+  rasterParams.shadowDenoiserEnabled = shadowDenoise;
+  return makeGraphFeatures(
+      traits, {.rasterParams = rasterParams, .denoiseImage = denoiseImage},
+      shownOutput);
+}
+}  // namespace
+
+TEST(GraphFeatures, denoisesShadowsOnlyWhenEnabled)
+{
+  GraphFeatures features =
+      featuresOf(kRaster, false, false, RenderOutput::ToneMapped);
+  EXPECT_FALSE(features.shadowDenoise);
+  EXPECT_EQ(features.toneMapInput, RenderOutput::Linear);
+
+  features = featuresOf(kRaster, true, false, RenderOutput::ToneMapped);
+  EXPECT_TRUE(features.shadowDenoise);
+  EXPECT_EQ(features.toneMapInput, RenderOutput::Denoised);
+
+  EXPECT_FALSE(featuresOf(kPathTracing, true, false, RenderOutput::ToneMapped)
+                   .shadowDenoise);
+}
+
+TEST(GraphFeatures, combinesTraitsForHybridPipelines)
+{
+  constexpr PipelineTraits hybrid{
+      .accumulates = true, .denoisesShadows = true, .writesDepth = true};
+  const GraphFeatures features =
+      featuresOf(hybrid, true, false, RenderOutput::AccumLinear);
+  EXPECT_TRUE(features.shadowDenoise);
+  EXPECT_EQ(features.toneMapInput, RenderOutput::Denoised);
+  EXPECT_EQ(features.shownOutput, RenderOutput::AccumLinear);
+
+  // Without its own OIDN pass, that setting must not change the tone map input
+  EXPECT_EQ(
+      featuresOf(hybrid, false, true, RenderOutput::ToneMapped).toneMapInput,
+      RenderOutput::Linear);
+}
+
+TEST(GraphFeatures, showsOnlyOutputsThatThePipelineProduces)
+{
+  const auto shown =
+      [](const PipelineTraits& traits, bool denoise, RenderOutput output)
+  { return featuresOf(traits, false, denoise, output).shownOutput; };
+
+  EXPECT_EQ(shown(kPathTracing, false, RenderOutput::AccumLinear),
+            RenderOutput::AccumLinear);
+  EXPECT_EQ(shown(kRaster, false, RenderOutput::AccumLinear),
+            RenderOutput::ToneMapped);
+  EXPECT_EQ(shown(kPathTracing, false, RenderOutput::DepthBuffer),
+            RenderOutput::ToneMapped);
+  EXPECT_EQ(shown(kRaster, false, RenderOutput::Swapchain),
+            RenderOutput::ToneMapped);
+  EXPECT_EQ(shown(kRaster, false, RenderOutput::Denoised),
+            RenderOutput::Linear);
+  EXPECT_EQ(shown(kPathTracing, true, RenderOutput::Denoised),
+            RenderOutput::Denoised);
 }

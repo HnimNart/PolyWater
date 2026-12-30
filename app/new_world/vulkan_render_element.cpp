@@ -377,8 +377,10 @@ void VulkanRendererElement::onUIRender()
   m_selectionEditor.beginFrame(resourceManager);
   if (ImGui::Begin("Viewport") && !m_app->isPaused())
   {
-    ImTextureID outputId = ImTextureID(
-        renderer->getImageDescriptor(m_renderEditor.currentOutput()));
+    // Both for the same output, since the settings below can still change it
+    const RenderOutput output = m_renderEditor.currentOutput();
+    renderer->setShownOutput(output);
+    ImTextureID outputId = ImTextureID(renderer->getImageDescriptor(output));
     ImGui::Image(outputId, ImGui::GetContentRegionAvail());
     const ImVec2 viewportMin = ImGui::GetItemRectMin();
     const ImVec2 viewportSize = ImGui::GetItemRectSize();

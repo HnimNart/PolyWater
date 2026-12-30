@@ -11,6 +11,7 @@
 #include "nvvk/gbuffers.hpp"
 #include "nvvk/helpers.hpp"
 #include "passes/vulkan_tone_map_pass.hpp"
+#include "renderer/graph_features.hpp"
 #include "renderer/interfaces/tone_mapper_interface.hpp"
 #include "scene/resources/scene_resources.hpp"
 #include "shaders/shared/structs.h"
@@ -127,8 +128,7 @@ bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
   {
     m_accel->updateInstances(scene, m_shaderManager);
   }
-  // Path tracing needs to know what a ray hit, so it does not use these
-  if (m_graph->name() != "PathTracing")
+  if (m_pipelineTraits.usesShadowGeometry)
   {
     m_accel->updateShadowGeometry(scene);
   }
@@ -225,12 +225,31 @@ void VulkanRenderer::buildGraph(const std::string& name)
   };
 
   m_graph = m_pipelineManager.buildGraph(settings, name);
+  m_pipelineTraits = m_pipelineManager.traits(name);
   m_graph->init();
-  m_graph->compile();
+  compileGraph();
 
   // Tell the frame sync manager how many command buffers to allocate per
   // frame (one per pass).  The device is already idle from the call above.
   m_frameSyncManager->resizeCmdBuffers(*m_context, m_graph->numCmdBuffers());
+}
+
+/**********************************************************/
+GraphFeatures VulkanRenderer::featuresFor(RenderOutput shownOutput) const
+/**********************************************************/
+{
+  return makeGraphFeatures(m_pipelineTraits,
+                           {.rasterParams = m_rasterParams,
+                            .denoiseImage = m_denoise},
+                           shownOutput);
+}
+
+/**********************************************************/
+void VulkanRenderer::compileGraph()
+/**********************************************************/
+{
+  m_features = featuresFor(m_shownOutput);
+  m_graph->compile(m_features);
 }
 
 /**********************************************************/
@@ -267,8 +286,12 @@ void VulkanRenderer::render(IRenderContext& ctx)
 {
   auto& vkCtx = VulkanRenderContext::get(ctx);
 
+  if (featuresFor(m_shownOutput) != m_features)
+    compileGraph();
+
   // Link Core Subsystems
   vkCtx.gBuffers = m_gBuffers.get();
+  vkCtx.features = m_features;
 
   // Update GPU Resources (Uploads & Barriers)
   updateResources(vkCtx);
@@ -290,9 +313,9 @@ void VulkanRenderer::render(IRenderContext& ctx)
   }
 
   // Execute Render Graph
-  const bool pathTracing = m_graph->name() == "PathTracing";
-  const bool limited = pathTracing && frameLimitReached();
-  m_graph->execute(ctx, limited, pathTracing && m_frameIndex > 0);
+  const bool accumulates = m_pipelineTraits.accumulates;
+  const bool limited = accumulates && frameLimitReached();
+  m_graph->execute(ctx, limited, accumulates && m_frameIndex > 0);
 
   if (!limited)
     m_frameIndex++;
@@ -348,26 +371,17 @@ void VulkanRenderer::initGBuffers()
 int64_t VulkanRenderer::getImageDescriptor(RenderOutput output) const
 /**********************************************************/
 {
-  if (output == RenderOutput::DepthBuffer)
+  // This falls back to the tone mapped image for outputs that the current mode
+  // does not produce, and for the swapchain, which the UI pass renders to
+  const RenderOutput shown = featuresFor(output).shownOutput;
+  if (shown == RenderOutput::DepthBuffer)
   {
-    VkDescriptorSet depthDS = m_gBuffers->getDepthDescriptorSet();
-    if (depthDS != VK_NULL_HANDLE)
-    {
-      return reinterpret_cast<int64_t>(depthDS);
-    }
-    // Depth buffer not available (no depth format); fall through to ToneMapped.
+    if (VkDescriptorSet depth = m_gBuffers->getDepthDescriptorSet())
+      return reinterpret_cast<int64_t>(depth);
     return reinterpret_cast<int64_t>(
         m_gBuffers->getDescriptorSet(RenderOutput::ToneMapped));
   }
-  if (output == RenderOutput::Swapchain)
-  {
-    // The swapchain image is the render target during the UI pass itself and
-    // cannot be sampled while being written to. Display the ToneMapped buffer
-    // as a proxy — it is the scene output just before UI compositing.
-    return reinterpret_cast<int64_t>(
-        m_gBuffers->getDescriptorSet(RenderOutput::ToneMapped));
-  }
-  return reinterpret_cast<int64_t>(m_gBuffers->getDescriptorSet(output));
+  return reinterpret_cast<int64_t>(m_gBuffers->getDescriptorSet(shown));
 }
 
 /**********************************************************/

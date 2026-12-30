@@ -23,6 +23,13 @@
 namespace vkb
 {
 
+namespace
+{
+// Raster and Meshlet only differ in how they draw the geometry
+constexpr PipelineTraits kRasterTraits{
+    .denoisesShadows = true, .writesDepth = true, .usesShadowGeometry = true};
+}  // namespace
+
 /**********************************************************/
 VulkanPipelineManager::VulkanPipelineManager()
 /**********************************************************/
@@ -32,6 +39,7 @@ VulkanPipelineManager::VulkanPipelineManager()
   // ---------------------------------------------------------
   registerPipeline(
       "Raster",
+      kRasterTraits,
       [](const BuildConfig& settings)
       {
 
@@ -52,8 +60,7 @@ VulkanPipelineManager::VulkanPipelineManager()
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
         graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(
             settings.context, settings.assetManager, settings.lightmapPreview));
-        graph->addPass(std::make_unique<VulkanToneMapPass>(
-            settings.context, RenderOutput::Denoised));
+        graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context));
 
         if (settings.swapchainManager)
         {
@@ -68,6 +75,7 @@ VulkanPipelineManager::VulkanPipelineManager()
   // ---------------------------------------------------------
   registerPipeline(
       "Meshlet",
+      kRasterTraits,
       [](const BuildConfig& settings)
       {
 
@@ -90,8 +98,7 @@ VulkanPipelineManager::VulkanPipelineManager()
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
         graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(
             settings.context, settings.assetManager, settings.lightmapPreview));
-        graph->addPass(std::make_unique<VulkanToneMapPass>(
-            settings.context, RenderOutput::Denoised));
+        graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context));
 
         if (settings.swapchainManager)
         {
@@ -103,6 +110,7 @@ VulkanPipelineManager::VulkanPipelineManager()
 
   registerPipeline(
       "PathTracing",
+      {.accumulates = true, .denoisesImage = true},
       [](const BuildConfig& settings)
       {
 
@@ -123,11 +131,7 @@ VulkanPipelineManager::VulkanPipelineManager()
           graph->addPass(std::make_unique<OIDNDenoisePass>(settings.context));
         }
 
-        const RenderOutput toneMapInput =
-            settings.denoise ? RenderOutput::Denoised : RenderOutput::Linear;
-
-        graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context,
-                                                           toneMapInput));
+        graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context));
 
         if (settings.swapchainManager)
         {
@@ -158,6 +162,7 @@ std::unique_ptr<RenderGraph> VulkanPipelineManager::buildLightmapBakeGraph(
 
 /**********************************************************/
 void VulkanPipelineManager::registerPipeline(const std::string& mode,
+                                             const PipelineTraits& traits,
                                              PipelineFactoryFunc factory)
 /**********************************************************/
 {
@@ -166,7 +171,7 @@ void VulkanPipelineManager::registerPipeline(const std::string& mode,
   {
     LOGW("Pipeline %s already registred; overwriting", mode.c_str());
   }
-  m_registry[mode] = std::move(factory);
+  m_registry[mode] = {traits, std::move(factory)};
 
   // Update the cache immediately
   m_availableGraphsCache.clear();
@@ -193,7 +198,15 @@ VulkanPipelineManager::buildGraph(const BuildConfig& settings,
   }
 
   // Call the registered factory function to build the graph
-  return it->second(settings);
+  return it->second.factory(settings);
+}
+
+/**********************************************************/
+const PipelineTraits&
+VulkanPipelineManager::traits(const std::string& mode) const
+/**********************************************************/
+{
+  return m_registry.at(mode).traits;
 }
 
 /**********************************************************/

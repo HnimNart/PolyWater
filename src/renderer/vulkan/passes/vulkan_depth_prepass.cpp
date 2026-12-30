@@ -57,9 +57,6 @@ void VulkanDepthPrepass::execute(IRenderContext& ctx)
 /**********************************************************/
 {
   const auto& vkCtx = VulkanRenderContext::get(ctx);
-  if (!vkCtx.pushValues.rasterParams.depthPrepassEnabled)
-    return;
-
   const VkCommandBuffer cmd = vkCtx.cmdBuffer;
 #ifdef PROFILE_APP
   core::ProfilerTimeline::FrameSectionID section{};
