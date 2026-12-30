@@ -284,9 +284,9 @@ struct RasterParams
   bool wireframe = false;
   float wireframeLineWidth = 1.0f;
 
-  int shadowSamples = 2;
+  int shadowSamples = 1;
   int bakedIndirectEnabled = 1;
-  int environmentSamples = 8;
+  int environmentSamples = 4;
   int lightmapTexelGrid = 0;
   int depthPrepassEnabled = 1;
 };
