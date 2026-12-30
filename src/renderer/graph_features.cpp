@@ -3,6 +3,14 @@
 #include "shaders/shared/structs.h"
 
 /**********************************************************/
+bool isSplitLightingOutput(RenderOutput output)
+/**********************************************************/
+{
+  return output == RenderOutput::ShadowRatio ||
+         output == RenderOutput::SkyLight;
+}
+
+/**********************************************************/
 bool isOutputAvailable(const PipelineTraits& traits, RenderOutput output)
 /**********************************************************/
 {
@@ -12,6 +20,9 @@ bool isOutputAvailable(const PipelineTraits& traits, RenderOutput output)
       return traits.accumulates;
     case RenderOutput::DepthBuffer:
       return traits.writesDepth;
+    case RenderOutput::ShadowRatio:
+    case RenderOutput::SkyLight:
+      return traits.splitsLighting;
     default:
       return true;
   }
@@ -26,9 +37,10 @@ GraphFeatures makeGraphFeatures(const PipelineTraits& traits,
   GraphFeatures features;
   features.depthPrepass = settings.rasterParams.depthPrepassEnabled != 0;
   features.lightmapPreview = settings.rasterParams.lightmapTexelGrid != 0;
-  features.shadowDenoise = traits.denoisesShadows &&
-                           settings.rasterParams.shadowDenoiserEnabled != 0;
-  if (features.shadowDenoise || (traits.denoisesImage && settings.denoiseImage))
+  features.splitLighting =
+      traits.splitsLighting &&
+      (settings.shadowDenoise.enabled || isSplitLightingOutput(shownOutput));
+  if (features.splitLighting || (traits.denoisesImage && settings.denoiseImage))
     features.toneMapInput = RenderOutput::Denoised;
 
   // Without a denoiser the tone map input is already the final HDR image. The

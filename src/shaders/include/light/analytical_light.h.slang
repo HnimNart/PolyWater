@@ -51,18 +51,19 @@ struct AnalyticalLightSampler
   }
 
   /**********************************************************/
-  float3 estimateRasterLightShadow(float3 worldPos, float3 N,
-                                   float2 pixelPos, IBSDF bsdf,
-                                   int shadowSamples, int lightIndex)
+  ShadowedLighting estimateRasterLightShadow(float3 worldPos, float3 N,
+                                             float2 pixelPos, IBSDF bsdf,
+                                             int shadowSamples, int lightIndex)
   /**********************************************************/
   {
+    ShadowedLighting result = {};
     LightSample lightSample = eval(lightIndex, worldPos);
     if (lightSample.intensity <= 0.0f)
-      return float3(0.0f);
+      return result;
 
     float3 L = normalize(lightSample.direction);
     if (dot(N, L) <= 0.0f)
-      return float3(0.0f);
+      return result;
 
     float maxDist = (lightSample.type == LightType::eDirectional)
                         ? 1e6f
@@ -73,23 +74,28 @@ struct AnalyticalLightSampler
     float visibility =
         traceSoftShadowCone(worldPos, N, L, maxDist, coneTan, pixelPos,
                             lightIndex, shadowSamples);
+    result.unshadowed =
+        bsdf.eval(L, N) * lightSample.color * lightSample.intensity;
     if (visibility > 0.0f)
-      return bsdf.eval(L, N) * lightSample.color * lightSample.intensity *
-             visibility;
-    return float3(0.0f);
+      result.shadowed = result.unshadowed * visibility;
+    return result;
   }
 
   /**********************************************************/
-  float3 estimateRasterLightingShadow(float3 worldPos, float3 N,
-                                      float2 pixelPos, IBSDF bsdf,
-                                      int shadowSamples)
+  ShadowedLighting estimateRasterLightingShadow(float3 worldPos, float3 N,
+                                                float2 pixelPos, IBSDF bsdf,
+                                                int shadowSamples)
   /**********************************************************/
   {
-    float3 color = float3(0.0f);
+    ShadowedLighting result = {};
     for (int i = 0; i < lightCount; ++i)
-      color += estimateRasterLightShadow(worldPos, N, pixelPos, bsdf,
-                                         shadowSamples, i);
-    return color;
+    {
+      ShadowedLighting light = estimateRasterLightShadow(
+          worldPos, N, pixelPos, bsdf, shadowSamples, i);
+      result.unshadowed += light.unshadowed;
+      result.shadowed += light.shadowed;
+    }
+    return result;
   }
 };
 

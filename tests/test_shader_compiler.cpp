@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <string_view>
 
 #include "backend/vulkan/compiler/shader_cache.hpp"
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
@@ -86,6 +87,29 @@ TEST(ShaderCompilerTest, CompilesPathTracingMisShaders)
     ASSERT_FALSE(source.empty()) << name;
     EXPECT_TRUE(compiler.compileFile(source)) << name;
   }
+}
+
+TEST(ShaderCompilerTest, CompilesShadowDenoiseShaders)
+{
+  detail::VulkanSlangCompiler compiler;
+  compiler.addSearchPaths(core::getShaderDirs());
+  compiler.defaultTarget();
+  compiler.defaultOptions();
+  const auto compiles = [&](const char* name)
+  {
+    const auto source = core::findFile(name, core::getShaderDirs());
+    return !source.empty() && compiler.compileFile(source);
+  };
+  EXPECT_TRUE(compiles("shadow_denoise.slang"));
+
+  ASSERT_TRUE(compiles("gltf_fragment.slang"));
+  const std::string_view code(
+      reinterpret_cast<const char*>(compiler.getSpirv()),
+      compiler.getSpirvSize());
+  // Entry point names end with a null character
+  using namespace std::string_view_literals;
+  EXPECT_NE(code.find("fragmentMain\0"sv), std::string_view::npos);
+  EXPECT_NE(code.find("fragmentMainSplit\0"sv), std::string_view::npos);
 }
 
 TEST(ShaderCompilerTest, CompilesSkySamplers)

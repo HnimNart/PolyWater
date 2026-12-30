@@ -1,48 +1,19 @@
 #include "gltf_shared.h.slang"
 #include "include/bsdf/diffuse.h.slang"
 #include "include/bsdf/pbr.h.slang"
-#include "include/light/analytical_light.h.slang"
-#include "include/light/area_light.h.slang"
-#include "include/light/environment_light.h.slang"
-#include "include/light/sky_light.h.slang"
-#include "include/raytrace/trace.h.slang"
+#include "include/light/direct_lighting.h.slang"
+#include "include/light/split_lighting.h.slang"
 #include "shared/structs.h"
 
-/**********************************************************/
-float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
-                                   float3 albedo, float2 pixelPos, IBSDF bsdf,
-                                   bool useLightmap, inout uint seed)
-/**********************************************************/
+struct ShadedFragment
 {
-  float3 color = float3(0.0f);
-  float3 ambient = light->backgroundColor;
-
-  int shadowSamples = pushConst.rasterParams.shadowSamples;
-
-  if (light->useSky == 1)
-  {
-    SkyRasterLighting sky = SkyRasterLighting(light->skySimpleParam);
-    color += sky.estimateSunLighting(worldPos, N, bsdf, shadowSamples);
-    ambient = sky.estimateAmbient(N);
-  }
-
-  AnalyticalLightSampler analyticalSampler = AnalyticalLightSampler(
-      light->punctual.lights.get(), light->punctual.numLights);
-  color += analyticalSampler.estimateRasterLightingShadow(worldPos, N, pixelPos,
-                                                          bsdf, shadowSamples);
-  AreaLightSampler areaSampler = AreaLightSampler(light->areaLight);
-  color += areaSampler.estimateRasterLighting(worldPos, N, pixelPos, bsdf,
-                                              shadowSamples);
-
-  if (pushConst.rasterParams.environmentSamples > 0)
-    return color + estimateRasterBackgroundLighting(
-                       light, worldPos, N, pixelPos, bsdf,
-                       pushConst.rasterParams.environmentSamples);
-  return color + (useLightmap ? float3(0.0f) : ambient * albedo * 0.025);
-}
+  SplitLighting lighting;
+  float3 normal;
+  float3 albedo;
+};
 
 /**********************************************************/
-[shader("pixel")] PSout fragmentMain(FragmentInput stage)
+ShadedFragment shadeFragment(FragmentInput stage)
 /**********************************************************/
 {
   SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
@@ -52,15 +23,10 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
 
   bool hasLightmap = state.instance.lightmapTextureIndex > 0 &&
                      state.mesh.triMesh.lightmapUvs.count > 0;
-  bool useLightmap =
-      hasLightmap && pushConst.rasterParams.bakedIndirectEnabled != 0;
-  uint2 pixel = uint2(stage.sv_position.xy);
-  uint seed = tea(pixel.x, pixel.y) + pushConst.renderParams.seed;
+  RasterParams params = pushConst.rasterParams;
+  bool useLightmap = hasLightmap && params.bakedIndirectEnabled != 0;
 
-  PSout output;
-  float3 finalColor = float3(0);
-  float3 outNormal = float3(0);
-  float3 outAlbedo = float3(1);
+  ShadedFragment result = {};
 
   switch ((MaterialType) state.instance.hit_group)
   {
@@ -76,31 +42,31 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
       }
 
       DiffuseEvaluator bsdf = DiffuseEvaluator(albedo);
-      finalColor = evaluateDirectSceneLighting(
+      result.lighting = evaluateDirectLighting(
           &sceneInfo->light, stage.worldPos, N, albedo, stage.sv_position.xy,
-          bsdf, useLightmap, seed);
+          bsdf, params.shadowSamples, params.environmentSamples, !useLightmap);
       if (useLightmap)
-        finalColor += textures[state.instance.lightmapTextureIndex]
-                          .Sample(stage.lightmapTexCoord)
-                          .rgb *
-                      albedo * M_1_PI;
-      outNormal = N;
-      outAlbedo = albedo;
+        result.lighting.sharp += textures[state.instance.lightmapTextureIndex]
+                                     .Sample(stage.lightmapTexCoord)
+                                     .rgb *
+                                 albedo * M_1_PI;
+      result.normal = N;
+      result.albedo = albedo;
       break;
     }
     case MaterialType::eEmissive:
     {
-      finalColor = material.emission;
-      outNormal = normalize(stage.worldNormal);
-      outAlbedo = material.emission;
+      result.lighting.sharp = material.emission;
+      result.normal = normalize(stage.worldNormal);
+      result.albedo = material.emission;
       break;
     }
 
     case MaterialType::eNormals:
     {
-      finalColor = (stage.worldNormal.rgb + 1.0f) * 0.5f;
-      outNormal = normalize(stage.worldNormal);
-      outAlbedo = finalColor;
+      result.lighting.sharp = (stage.worldNormal.rgb + 1.0f) * 0.5f;
+      result.normal = normalize(stage.worldNormal);
+      result.albedo = result.lighting.sharp;
       break;
     }
 
@@ -120,25 +86,54 @@ float3 evaluateDirectSceneLighting(Light* light, float3 worldPos, float3 N,
 
       PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
                                        material.metallicFactor);
-      finalColor = evaluateDirectSceneLighting(
+      result.lighting = evaluateDirectLighting(
           &sceneInfo->light, stage.worldPos, N, albedo, stage.sv_position.xy,
-          bsdf, useLightmap, seed);
+          bsdf, params.shadowSamples, params.environmentSamples, !useLightmap);
       if (useLightmap)
       {
-        finalColor += textures[state.instance.lightmapTextureIndex]
-                          .Sample(stage.lightmapTexCoord)
-                          .rgb *
-                      albedo * (1.0f - material.metallicFactor) *
-                      (0.96f * M_1_PI);
+        result.lighting.sharp += textures[state.instance.lightmapTextureIndex]
+                                     .Sample(stage.lightmapTexCoord)
+                                     .rgb *
+                                 albedo * (1.0f - material.metallicFactor) *
+                                 (0.96f * M_1_PI);
       }
-      outNormal = N;
-      outAlbedo = albedo;
+      result.normal = N;
+      result.albedo = albedo;
       break;
     }
   }
 
-  output.color = float4(finalColor, 1.0f);
-  output.normal = float4(outNormal, 1.0);
-  output.albedo = float4(outAlbedo, 1.0);
+  return result;
+}
+
+/**********************************************************/
+[shader("pixel")] PSout fragmentMain(FragmentInput stage)
+/**********************************************************/
+{
+  ShadedFragment fragment = shadeFragment(stage);
+
+  PSout output;
+  output.color = float4(fragment.lighting.combined(), 1.0f);
+  output.normal = float4(fragment.normal, 1.0);
+  output.albedo = float4(fragment.albedo, 1.0);
+  return output;
+}
+
+/**********************************************************/
+// Keeps the noisy parts of the lighting apart; see split_lighting.h.slang
+[shader("pixel")] PSoutSplit fragmentMainSplit(FragmentInput stage)
+/**********************************************************/
+{
+  ShadedFragment fragment = shadeFragment(stage);
+  SplitLightingTexels texels =
+      packSplitLighting(fragment.lighting, fragment.albedo);
+
+  PSoutSplit output;
+  output.sharp = texels.sharp;
+  output.normal = float4(fragment.normal, 1.0);
+  output.albedo = float4(fragment.albedo, 1.0);
+  output.unshadowed = texels.unshadowed;
+  output.shadowRatio = texels.shadowRatio;
+  output.skyLight = texels.skyLight;
   return output;
 }

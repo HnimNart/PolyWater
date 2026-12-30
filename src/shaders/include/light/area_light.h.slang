@@ -101,11 +101,12 @@ struct AreaLightSampler
   }
 
   /**********************************************************/
-  float3 estimateRasterLighting(float3 worldPos, float3 N, float2 pixelPos,
-                                IBSDF bsdf, int shadowSamples)
+  ShadowedLighting estimateRasterLighting(float3 worldPos, float3 N,
+                                          float2 pixelPos, IBSDF bsdf,
+                                          int shadowSamples)
   /**********************************************************/
   {
-    float3 color = float3(0.0f);
+    ShadowedLighting result = {};
     uint areaCount = areaLight.nTriangles;
     if (areaCount > 0)
     {
@@ -131,17 +132,17 @@ struct AreaLightSampler
             visibility = traceSoftShadowTriangle(tri, worldPos, N, pixelPos,
                                                  int(i), shadowSamples);
           }
+          // Cancel the area-sampling PDF factors in the centroid estimate.
+          float geometry = tri.area * cosTheta / max(0.01f, distSq);
+          float3 unshadowed = bsdf.eval(direction, N) * tri.emission *
+                              (geometry * weight);
+          result.unshadowed += unshadowed;
           if (visibility > 0.0f)
-          {
-            // Cancel the area-sampling PDF factors in the centroid estimate.
-            float geometry = tri.area * cosTheta / max(0.01f, distSq);
-            color += bsdf.eval(direction, N) * tri.emission *
-                     (geometry * weight * visibility);
-          }
+            result.shadowed += unshadowed * visibility;
         }
       }
     }
-    return color;
+    return result;
   }
 
   /**********************************************************/

@@ -40,13 +40,18 @@ enum RenderOutput : uint8_t
   Denoised = 3,     // HDR clean
   Albedo = 4,       // First-hit albedo (OIDN auxiliary input)
   Normal = 5,       // First-hit world-space normal (OIDN auxiliary input)
-  DepthBuffer = 6,  // Depth (handled separately by GBuffer)
-  Swapchain = 7,    // Swapchain (handled by SwapchainManager)
-  BakePositions = 8,
-  BakeNormals = 9,
-  BakeGeometricNormals = 10,
-  BakeOutput = 11,
-  Count = 12,
+  Unshadowed = 6,   // Lamp and area light without shadows
+  ShadowRatio = 7,  // Shadowed / unshadowed light
+  SkyLight = 8,     // Environment light / albedo
+  ShadowRatioScratch = 9,
+  SkyLightScratch = 10,
+  DepthBuffer = 11,  // Depth (handled separately by GBuffer)
+  Swapchain = 12,    // Swapchain (handled by SwapchainManager)
+  BakePositions = 13,
+  BakeNormals = 14,
+  BakeGeometricNormals = 15,
+  BakeOutput = 16,
+  Count = 17,
 };
 
 // A Generic Barrier "Instruction" calculated by the Graph

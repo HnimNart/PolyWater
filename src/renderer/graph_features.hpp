@@ -1,6 +1,7 @@
 #pragma once
 
 #include "backend/interfaces/graph_features.hpp"
+#include "backend/interfaces/shadow_denoise_settings.hpp"
 #include "pipeline_traits.hpp"
 
 // Forward declarations
@@ -13,6 +14,7 @@ struct RasterParams;
 struct GraphSettings
 {
   const shaderio::RasterParams& rasterParams;
+  const ShadowDenoiseSettings& shadowDenoise;
   bool denoiseImage = false;  // With OIDN
 };
 
@@ -27,3 +29,6 @@ struct GraphSettings
 // Whether the pipeline has something to show for the output
 [[nodiscard]] bool isOutputAvailable(const PipelineTraits& traits,
                                      RenderOutput output);
+
+// Whether the output is one of the images that the shadow denoiser blurs
+[[nodiscard]] bool isSplitLightingOutput(RenderOutput output);

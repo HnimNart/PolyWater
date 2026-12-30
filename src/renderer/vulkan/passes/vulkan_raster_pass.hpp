@@ -50,6 +50,7 @@ private:
 
   VkShaderEXT m_vertexShader{};
   VkShaderEXT m_fragmentShader{};
+  VkShaderEXT m_splitFragmentShader{};
 #ifdef PROFILE_APP
   nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
 #endif

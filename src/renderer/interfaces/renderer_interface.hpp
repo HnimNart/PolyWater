@@ -55,6 +55,7 @@ public:
   virtual IToneMapper& postProcessor() noexcept = 0;
   shaderio::RenderParams& renderParams() { return m_renderParams; }
   shaderio::RasterParams& rasterParams() { return m_rasterParams; }
+  ShadowDenoiseSettings& shadowDenoise() { return m_shadowDenoise; }
   // What the pipeline of the current render mode can do
   const PipelineTraits& pipelineTraits() const { return m_pipelineTraits; }
   const ShaderManager& getShaderManager() const { return m_shaderManager; }
@@ -86,6 +87,7 @@ public:
 protected:
   shaderio::RenderParams m_renderParams;
   shaderio::RasterParams m_rasterParams;
+  ShadowDenoiseSettings m_shadowDenoise;
   PipelineTraits m_pipelineTraits;
   ShaderManager m_shaderManager;
   uint32_t m_frameIndex = 0;

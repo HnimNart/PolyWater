@@ -24,6 +24,8 @@ static constexpr OutputOption kOutputOptions[] = {
     {RenderOutput::Denoised, "Denoised (HDR)"},
     {RenderOutput::Albedo, "Albedo"},
     {RenderOutput::Normal, "Normal (World-space)"},
+    {RenderOutput::ShadowRatio, "Shadow Buffer"},
+    {RenderOutput::SkyLight, "Sky Light"},
     {RenderOutput::DepthBuffer, "Depth Buffer"},
     {RenderOutput::Swapchain, "Swapchain"},
 };
@@ -36,6 +38,24 @@ const char* outputName(RenderOutput output)
     if (option.output == output)
       return option.name;
   return "Unknown";
+}
+
+/**********************************************************/
+bool renderShadowDenoiseSettings(ShadowDenoiseSettings& settings)
+/**********************************************************/
+{
+  namespace PE = app;
+  bool hasChanged = PE::Checkbox("Shadow Denoiser", &settings.enabled);
+  if (!settings.enabled)
+    return hasChanged;
+
+  hasChanged |= PE::SliderInt(
+      "Denoise Passes", &settings.passes, 1, 7, "%d", 0,
+      "Each pass doubles the sample spacing. Try Spatial Sigma first.");
+  hasChanged |= PE::SliderFloat(
+      "Spatial Sigma", &settings.spatialSigma, 0.5f, 8.0f, "%.2f", 0,
+      "Blur width in pixels (higher = smoother, softer and slower)");
+  return hasChanged;
 }
 
 /**********************************************************/
@@ -174,28 +194,10 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
           "Environment Samples", &params.environmentSamples, 0, 64, "%d", 0,
           "Rays per pixel for environment lighting. More samples reduce noise; "
           "0 uses the original ambient approximation.");
-      bool denoiserOn = (params.shadowDenoiserEnabled != 0);
-      if (PE::Checkbox("Shadow Denoiser", &denoiserOn))
-      {
-        params.shadowDenoiserEnabled = denoiserOn ? 1 : 0;
-        hasChanged = true;
-      }
-      if (denoiserOn)
-      {
-        hasChanged |= PE::SliderInt(
-            "Denoise Passes", &params.shadowDenoisePasses, 1, 7, "%d", 0,
-            "Number of a-trous wavelet passes (steps 1..2^(N-1))");
-        hasChanged |= PE::SliderFloat(
-            "Spatial Sigma", &params.shadowDenoiseSpatialSigma, 0.5f, 10.0f,
-            "%.2f", 0, "Gaussian spatial falloff per pass (higher = blurrier)");
-        hasChanged |= PE::SliderFloat(
-            "Normal Power", &params.shadowDenoiseNormalPower, 0.0f, 32.0f,
-            "%.1f", 0, "Edge-stopping exponent for surface normals");
-        hasChanged |= PE::SliderFloat(
-            "Depth Scale", &params.shadowDenoiseDepthScale, 0.5f, 50.0f, "%.2f",
-            0, "Depth tolerance multiplier (higher = blurrier)");
-      }
     }
+
+    if (traits.splitsLighting)
+      hasChanged |= renderShadowDenoiseSettings(renderer->shadowDenoise());
 
     PE::end();
   }

@@ -22,6 +22,11 @@ VkImage VulkanRenderContext::getResourceImage(RenderOutput resource) const
     case RenderOutput::Denoised:
     case RenderOutput::Albedo:
     case RenderOutput::Normal:
+    case RenderOutput::Unshadowed:
+    case RenderOutput::ShadowRatio:
+    case RenderOutput::SkyLight:
+    case RenderOutput::ShadowRatioScratch:
+    case RenderOutput::SkyLightScratch:
       return gBuffers->getColorImage(resource);
 
     case RenderOutput::DepthBuffer:

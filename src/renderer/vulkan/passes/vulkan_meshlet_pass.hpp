@@ -37,6 +37,7 @@ private:
   VulkanContextManager* m_context = nullptr;
   std::shared_ptr<const VulkanMeshletDrawer> m_meshlets;
   VkShaderEXT m_fragmentShader{};
+  VkShaderEXT m_splitFragmentShader{};
 #ifdef PROFILE_APP
   nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
 #endif

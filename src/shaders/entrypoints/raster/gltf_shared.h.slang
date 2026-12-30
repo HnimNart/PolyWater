@@ -30,6 +30,17 @@ struct PSout
   float4 albedo : SV_Target2;
 };
 
+// SplitLightingTexels, together with the normal and albedo
+struct PSoutSplit
+{
+  float4 sharp : SV_Target0;
+  float4 normal : SV_Target1;
+  float4 albedo : SV_Target2;
+  float4 unshadowed : SV_Target3;
+  float4 shadowRatio : SV_Target4;
+  float4 skyLight : SV_Target5;
+};
+
 #define TASK_WORKGROUP_SIZE 32
 
 

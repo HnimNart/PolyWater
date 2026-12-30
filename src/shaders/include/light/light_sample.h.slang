@@ -15,4 +15,11 @@ struct LightSample
   float3 color;
 };
 
+// Raster lamp lighting with and without its shadows. Only `shadowed` is noisy.
+struct ShadowedLighting
+{
+  float3 unshadowed;
+  float3 shadowed;
+};
+
 #endif

@@ -78,10 +78,11 @@ Parts of this framework were written with help from AI.
 
 **Rendering Infrastructure**
 - Bindless descriptor model (global texture/buffer arrays)
-- Modular render-graph with declarative pass dependencies and resource barriers
+- Modular render-graph with declarative pass dependencies and resource barriers, which leaves out the passes that the settings do not need
 - Swapchain management with multi-frame-in-flight synchronisation
 - Slang → SPIR-V compilation pipeline with runtime shader reload
-- G-buffer management (Linear, Denoised, Albedo, Normal outputs)
+- G-buffer management (Linear, Denoised, Albedo, Normal, Shadow Buffer, Sky Light outputs)
+- Shadow denoiser for Raster and Meshlet that blurs only the lamp shadows and sky light ([how it works](docs/shadow_denoiser.md))
 - GPU profiling via `nvvk::ProfilerGpuTimer` (optional, compiled with `PROFILE_APP`)
 
 ---

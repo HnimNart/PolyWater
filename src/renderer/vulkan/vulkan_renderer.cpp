@@ -240,6 +240,7 @@ GraphFeatures VulkanRenderer::featuresFor(RenderOutput shownOutput) const
 {
   return makeGraphFeatures(m_pipelineTraits,
                            {.rasterParams = m_rasterParams,
+                            .shadowDenoise = m_shadowDenoise,
                             .denoiseImage = m_denoise},
                            shownOutput);
 }
@@ -292,6 +293,7 @@ void VulkanRenderer::render(IRenderContext& ctx)
   // Link Core Subsystems
   vkCtx.gBuffers = m_gBuffers.get();
   vkCtx.features = m_features;
+  vkCtx.shadowDenoise = m_shadowDenoise;
 
   // Update GPU Resources (Uploads & Barriers)
   updateResources(vkCtx);
@@ -354,11 +356,18 @@ void VulkanRenderer::initGBuffers()
               VK_FORMAT_R32G32B32A32_SFLOAT,  // [2] AccumLinear
               VK_FORMAT_R32G32B32A32_SFLOAT,  // [3] Denoised
               VK_FORMAT_R32G32B32A32_SFLOAT,  // [4] Albedo (OIDN)
-              VK_FORMAT_R32G32B32A32_SFLOAT   // [5] Normal (OIDN)
+              VK_FORMAT_R32G32B32A32_SFLOAT,  // [5] Normal (OIDN)
+              VK_FORMAT_R16G16B16A16_SFLOAT,  // [6] Unshadowed
+              VK_FORMAT_R16G16B16A16_SFLOAT,  // [7] ShadowRatio
+              VK_FORMAT_R16G16B16A16_SFLOAT,  // [8] SkyLight
+              VK_FORMAT_R16G16B16A16_SFLOAT,  // [9] ShadowRatioScratch
+              VK_FORMAT_R16G16B16A16_SFLOAT   // [10] SkyLightScratch
           },
       .depthFormat = nvvk::findDepthFormat(m_context->getPhysicalDevice()),
       .imageSampler = linearSampler,
       .descriptorPool = m_context->getDescriptorPool()};
+  // The outputs before the depth buffer are the color images
+  assert(info.colorFormats.size() == RenderOutput::DepthBuffer);
 
   m_gBuffers->init(info);
 }

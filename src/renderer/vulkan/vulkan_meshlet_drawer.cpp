@@ -12,6 +12,7 @@
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
 #include "core/timers.hpp"
+#include "renderer/vulkan/passes/raster_targets.hpp"
 #include "renderer/vulkan/vulkan_acceleration_structures.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
 #include "shaders/shared/bindings.h"
@@ -187,13 +188,7 @@ void VulkanMeshletDrawer::bindState(const VulkanRenderContext& ctx,
   pipelineState.cmdApplyAllStates(cmd);
   pipelineState.cmdSetViewportAndScissor(cmd, size);
 
-  const VkBool32 colorBlendEnables[3] = {VK_FALSE, VK_FALSE, VK_FALSE};
-  vkCmdSetColorBlendEnableEXT(cmd, 0, 3, colorBlendEnables);
-  const VkColorComponentFlags allRgba =
-      VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-      VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-  const VkColorComponentFlags colorWriteMasks[3] = {allRgba, allRgba, allRgba};
-  vkCmdSetColorWriteMaskEXT(cmd, 0, 3, colorWriteMasks);
+  cmdSetRasterTargetState(cmd);
 
   // --- Dynamic State Setups ---
   vkCmdSetCullMode(cmd, VK_CULL_MODE_NONE);

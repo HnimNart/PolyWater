@@ -27,7 +27,7 @@ namespace
 {
 // Raster and Meshlet only differ in how they draw the geometry
 constexpr PipelineTraits kRasterTraits{
-    .denoisesShadows = true, .writesDepth = true, .usesShadowGeometry = true};
+    .splitsLighting = true, .writesDepth = true, .usesShadowGeometry = true};
 }  // namespace
 
 /**********************************************************/

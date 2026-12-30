@@ -8,8 +8,8 @@
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
+#include "renderer/vulkan/passes/raster_targets.hpp"
 #include "renderer/vulkan/vulkan_meshlet_drawer.hpp"
-#include "scene/resources/scene.hpp"
 
 namespace vkb
 {
@@ -27,10 +27,12 @@ VulkanMeshletPass::VulkanMeshletPass(
 void VulkanMeshletPass::init()
 /**********************************************************/
 {
-  m_fragmentShader =
-      m_meshlets->createShader(VulkanSlangCompiler::instance().compile(
-                                   "gltf_fragment.slang", gltf_fragment_slang),
-                               VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentMain");
+  const VkShaderModuleCreateInfo code = VulkanSlangCompiler::instance().compile(
+      "gltf_fragment.slang", gltf_fragment_slang);
+  m_fragmentShader = m_meshlets->createShader(
+      code, VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentMain");
+  m_splitFragmentShader = m_meshlets->createShader(
+      code, VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentMainSplit");
 }
 
 /**********************************************************/
@@ -39,19 +41,16 @@ void VulkanMeshletPass::deinit()
 {
   m_fragmentStatistics.deinit(m_context->getDevice());
   vkDestroyShaderEXT(m_context->getDevice(), m_fragmentShader, nullptr);
+  vkDestroyShaderEXT(m_context->getDevice(), m_splitFragmentShader, nullptr);
   m_fragmentShader = VK_NULL_HANDLE;
+  m_splitFragmentShader = VK_NULL_HANDLE;
 }
 
 /**********************************************************/
 void VulkanMeshletPass::setup(PassBuilder& builder)
 /**********************************************************/
 {
-  builder.write(RenderOutput::Linear, PipelineStage::RenderTarget,
-                ResourceState::RenderTarget);
-  builder.write(RenderOutput::Normal, PipelineStage::RenderTarget,
-                ResourceState::RenderTarget);
-  builder.write(RenderOutput::Albedo, PipelineStage::RenderTarget,
-                ResourceState::RenderTarget);
+  declareRasterTargets(builder);
   builder.write(RenderOutput::DepthBuffer, PipelineStage::RenderTarget,
                 ResourceState::DepthWrite);
 }
@@ -71,34 +70,12 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
     _profId = m_gpuTimer->cmdFrameBeginSection(cmd, std::string(name()));
 #endif
   const nvvk::GBuffer* gBuffers = vkCtx.gBuffers;
-  const shaderio::SceneInfo& scene_info = vkCtx.sceneResources->sceneInfo;
   const VkExtent2D& size = gBuffers->getSize();
 
   NVVK_DBG_SCOPE(cmd);
 
   // Rendering to the GBuffer - Attachments
-  VkRenderingAttachmentInfo colorAttachments[3] = {
-      DEFAULT_VkRenderingAttachmentInfo, DEFAULT_VkRenderingAttachmentInfo,
-      DEFAULT_VkRenderingAttachmentInfo};
-  colorAttachments[0].loadOp = scene_info.light.useSky
-                                   ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                   : VK_ATTACHMENT_LOAD_OP_CLEAR;
-  colorAttachments[0].imageView =
-      gBuffers->getColorImageView(RenderOutput::Linear);
-  colorAttachments[0].clearValue = {
-      .color = VkClearColorValue{scene_info.light.backgroundColor.x,
-                                 scene_info.light.backgroundColor.y,
-                                 scene_info.light.backgroundColor.z, 1.0f}};
-
-  colorAttachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-  colorAttachments[1].imageView =
-      gBuffers->getColorImageView(RenderOutput::Normal);
-  colorAttachments[1].clearValue = {.color = {0.0f, 0.0f, 0.0f, 0.0f}};
-
-  colorAttachments[2].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-  colorAttachments[2].imageView =
-      gBuffers->getColorImageView(RenderOutput::Albedo);
-  colorAttachments[2].clearValue = {.color = {0.0f, 0.0f, 0.0f, 0.0f}};
+  const RasterTargets targets = rasterTargets(vkCtx);
 
   VkRenderingAttachmentInfo depthAttachment = DEFAULT_VkRenderingAttachmentInfo;
   depthAttachment.imageView = gBuffers->getDepthImageView();
@@ -109,18 +86,20 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
 
   VkRenderingInfo renderingInfo = DEFAULT_VkRenderingInfo;
   renderingInfo.renderArea = DEFAULT_VkRect2D(gBuffers->getSize());
-  renderingInfo.colorAttachmentCount = 3;
-  renderingInfo.pColorAttachments = colorAttachments;
+  renderingInfo.colorAttachmentCount = targets.count;
+  renderingInfo.pColorAttachments = targets.attachments.data();
   renderingInfo.pDepthAttachment = &depthAttachment;
 
   const bool measureFragments = m_fragmentStatistics.begin(
       vkCtx, m_context->getPhysicalDevice(), size, name().begin());
 
+  const VkShaderEXT fragmentShader =
+      vkCtx.features.splitLighting ? m_splitFragmentShader : m_fragmentShader;
   m_meshlets->beginVisibleList(cmd);
   vkCmdBeginRendering(cmd, &renderingInfo);
   // Depth writes stay on: this also draws the meshlets that the depth pass
   // left out because they were hidden in the previous frame
-  m_meshlets->drawAll(vkCtx, m_fragmentShader);
+  m_meshlets->drawAll(vkCtx, fragmentShader);
   vkCmdEndRendering(cmd);
   m_meshlets->endVisibleList(cmd);
   if (measureFragments)

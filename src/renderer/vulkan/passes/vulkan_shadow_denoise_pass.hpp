@@ -2,6 +2,8 @@
 
 #include <volk/volk.h>
 
+#include <cstdint>
+
 #include <nvvk/descriptors.hpp>
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
@@ -11,8 +13,16 @@
 #include "nvvk/profiler_vk.hpp"
 #endif
 
+// Forward declarations
+namespace shaderio
+{
+enum class ShadowDenoiseStep : int;
+}
+
 namespace vkb
 {
+
+class VulkanRenderContext;
 
 class VulkanShadowDenoisePass final : public IRenderPass
 {
@@ -23,7 +33,7 @@ public:
   void init() override;
   bool isEnabled(const GraphFeatures& features) const override
   {
-    return features.shadowDenoise;
+    return features.splitLighting;
   }
   void deinit() override;
 
@@ -36,8 +46,17 @@ public:
 #endif
 
 private:
+  struct LightingImages
+  {
+    RenderOutput shadowRatio;
+    RenderOutput skyLight;
+  };
+
   void createDescriptorLayout();
   void createComputePipeline();
+  void dispatch(const VulkanRenderContext& ctx,
+                shaderio::ShadowDenoiseStep step, const LightingImages& source,
+                const LightingImages& target, int32_t sampleSpacing = 1) const;
 
   VulkanContextManager* m_contextManager{nullptr};
 

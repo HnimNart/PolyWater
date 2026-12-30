@@ -61,7 +61,7 @@ public:
   std::string_view name() const override { return "Optional"; }
   bool isEnabled(const GraphFeatures& features) const override
   {
-    return features.shadowDenoise;
+    return features.splitLighting;
   }
   void setup(PassBuilder& builder) override
   {
@@ -172,7 +172,7 @@ TEST(RenderGraph, leavesOutDisabledPasses)
   EXPECT_EQ(context.activated, (std::vector<uint32_t>{0, 2, kEndPassIndex}));
 
   graph.compile(
-      {.shadowDenoise = true, .toneMapInput = RenderOutput::Denoised});
+      {.splitLighting = true, .toneMapInput = RenderOutput::Denoised});
   EXPECT_EQ(graph.numCmdBuffers(), 3u);
   context.activated.clear();
   graph.execute(context);
@@ -211,7 +211,7 @@ TEST(RenderGraph, preservesOutputsAcrossCompiles)
 
   // Linear was last read by the fragment stage, whatever comes next
   graph.compile(
-      {.shadowDenoise = true, .toneMapInput = RenderOutput::Denoised});
+      {.splitLighting = true, .toneMapInput = RenderOutput::Denoised});
   context.barriers.clear();
   graph.execute(context, false, true);
   ASSERT_FALSE(context.barriers.empty());
@@ -222,7 +222,7 @@ TEST(RenderGraph, preservesOutputsAcrossCompiles)
 
 namespace
 {
-constexpr PipelineTraits kRaster{.denoisesShadows = true, .writesDepth = true};
+constexpr PipelineTraits kRaster{.splitsLighting = true, .writesDepth = true};
 constexpr PipelineTraits kPathTracing{.accumulates = true,
                                       .denoisesImage = true};
 
@@ -231,38 +231,45 @@ GraphFeatures featuresOf(const PipelineTraits& traits, bool shadowDenoise,
                          bool denoiseImage, RenderOutput shownOutput)
 /**********************************************************/
 {
-  shaderio::RasterParams rasterParams;
-  rasterParams.shadowDenoiserEnabled = shadowDenoise;
-  return makeGraphFeatures(
-      traits, {.rasterParams = rasterParams, .denoiseImage = denoiseImage},
-      shownOutput);
+  const shaderio::RasterParams rasterParams;
+  const ShadowDenoiseSettings settings{.enabled = shadowDenoise};
+  return makeGraphFeatures(traits,
+                           {.rasterParams = rasterParams,
+                            .shadowDenoise = settings,
+                            .denoiseImage = denoiseImage},
+                           shownOutput);
 }
 }  // namespace
 
-TEST(GraphFeatures, denoisesShadowsOnlyWhenEnabled)
+TEST(GraphFeatures, splitsLightingOnlyWhenNeeded)
 {
   GraphFeatures features =
       featuresOf(kRaster, false, false, RenderOutput::ToneMapped);
-  EXPECT_FALSE(features.shadowDenoise);
+  EXPECT_FALSE(features.splitLighting);
   EXPECT_EQ(features.toneMapInput, RenderOutput::Linear);
 
-  features = featuresOf(kRaster, true, false, RenderOutput::ToneMapped);
-  EXPECT_TRUE(features.shadowDenoise);
+  // Showing one of its images needs the split too
+  features = featuresOf(kRaster, false, false, RenderOutput::SkyLight);
+  EXPECT_TRUE(features.splitLighting);
   EXPECT_EQ(features.toneMapInput, RenderOutput::Denoised);
+  EXPECT_EQ(features.shownOutput, RenderOutput::SkyLight);
 
+  EXPECT_TRUE(
+      featuresOf(kRaster, true, false, RenderOutput::ToneMapped).splitLighting);
   EXPECT_FALSE(featuresOf(kPathTracing, true, false, RenderOutput::ToneMapped)
-                   .shadowDenoise);
+                   .splitLighting);
 }
 
 TEST(GraphFeatures, combinesTraitsForHybridPipelines)
 {
   constexpr PipelineTraits hybrid{
-      .accumulates = true, .denoisesShadows = true, .writesDepth = true};
+      .accumulates = true, .splitsLighting = true, .writesDepth = true};
   const GraphFeatures features =
       featuresOf(hybrid, true, false, RenderOutput::AccumLinear);
-  EXPECT_TRUE(features.shadowDenoise);
+  EXPECT_TRUE(features.splitLighting);
   EXPECT_EQ(features.toneMapInput, RenderOutput::Denoised);
   EXPECT_EQ(features.shownOutput, RenderOutput::AccumLinear);
+  EXPECT_TRUE(isOutputAvailable(hybrid, RenderOutput::ShadowRatio));
 
   // Without its own OIDN pass, that setting must not change the tone map input
   EXPECT_EQ(
@@ -279,6 +286,8 @@ TEST(GraphFeatures, showsOnlyOutputsThatThePipelineProduces)
   EXPECT_EQ(shown(kPathTracing, false, RenderOutput::AccumLinear),
             RenderOutput::AccumLinear);
   EXPECT_EQ(shown(kRaster, false, RenderOutput::AccumLinear),
+            RenderOutput::ToneMapped);
+  EXPECT_EQ(shown(kPathTracing, false, RenderOutput::ShadowRatio),
             RenderOutput::ToneMapped);
   EXPECT_EQ(shown(kPathTracing, false, RenderOutput::DepthBuffer),
             RenderOutput::ToneMapped);
