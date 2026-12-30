@@ -18,6 +18,7 @@
 [[vk::push_constant]]
 ConstantBuffer<ShadowDenoisePush> pc;
 
+static const int GROUP_SIZE = 16;
 static const int MAX_RADIUS = 16;
 
 // Where the blur stops at edges. These hardly change the image, so they are not
@@ -25,11 +26,99 @@ static const int MAX_RADIUS = 16;
 static const float NORMAL_POWER = 16.0f;  // Higher stops at flatter creases
 static const float DEPTH_SCALE = 3.0f;    // Higher allows larger depth steps
 
+// What the blur needs to know about the surface in a pixel
+struct SurfaceTexel
+{
+  float3 normal;
+  float depth;
+  float3 hasLight;  // 1 in channels that a lamp reaches, otherwise 0
+};
+
+// A SurfaceTexel in 12 bytes. The tile is slower with larger ones.
+struct PackedSurface
+{
+  uint normalXY;         // Half floats
+  uint normalZAndLight;  // Half float, then one bit per channel of hasLight
+  float depth;
+
+  __init(SurfaceTexel surface)
+  {
+    normalXY = f32tof16(surface.normal.x) | (f32tof16(surface.normal.y) << 16);
+    uint3 light = uint3(surface.hasLight) << uint3(16, 17, 18);
+    normalZAndLight = f32tof16(surface.normal.z) | light.x | light.y | light.z;
+    depth = surface.depth;
+  }
+
+  SurfaceTexel unpack()
+  {
+    SurfaceTexel surface;
+    surface.normal = float3(f16tof32(normalXY & 0xffffu),
+                            f16tof32(normalXY >> 16),
+                            f16tof32(normalZAndLight & 0xffffu));
+    surface.depth = depth;
+    surface.hasLight = float3((normalZAndLight >> uint3(16, 17, 18)) & 1u);
+    return surface;
+  }
+};
+
+// The surfaces that a work group blurs over: its own pixels, and up to
+// MAX_RADIUS more on both sides along the blur axis.
+static const int MAX_TILE_LENGTH = GROUP_SIZE + 2 * MAX_RADIUS;
+groupshared PackedSurface tile[MAX_TILE_LENGTH * GROUP_SIZE];
+
+/**********************************************************/
+SurfaceTexel readSurface(int2 pixel)
+/**********************************************************/
+{
+  SurfaceTexel surface;
+  surface.normal = inNormal[pixel].xyz;
+  surface.depth = inDepth[pixel];
+  surface.hasLight = select(inUnshadowed[pixel].rgb > float3(0.0f),
+                            float3(1.0f), float3(0.0f));
+  return surface;
+}
+
+/**********************************************************/
+int blurRadius()
+/**********************************************************/
+{
+  return clamp(int(ceil(2.0f * pc.spatialSigma)), 1, MAX_RADIUS);
+}
+
+// Position in the tile, for a pixel relative to the first one of the group
+/**********************************************************/
+int tileIndex(int2 offset, int2 axis)
+/**********************************************************/
+{
+  int along = dot(offset, axis) + blurRadius();
+  int across = dot(offset, axis.yx);
+  return along * GROUP_SIZE + across;
+}
+
+// Neighboring pixels blur over mostly the same surfaces, so the work group
+// reads each of them only once. All its threads have to call this.
+/**********************************************************/
+void loadTile(int2 firstPixel, int2 size, int2 axis, uint threadIndex)
+/**********************************************************/
+{
+  int radius = blurRadius();
+  int count = (GROUP_SIZE + 2 * radius) * GROUP_SIZE;
+  for (int i = int(threadIndex); i < count; i += GROUP_SIZE * GROUP_SIZE)
+  {
+    int2 offset =
+        axis * (i / GROUP_SIZE - radius) + axis.yx * (i % GROUP_SIZE);
+    int2 pixel = clamp(firstPixel + offset, int2(0, 0), size - 1);
+    tile[i] = PackedSurface(readSurface(pixel));
+  }
+  GroupMemoryBarrierWithGroupSync();
+}
+
 // Blurs along one axis. A horizontal and a vertical pass together cover a
 // square with far fewer samples than a square kernel.
 /**********************************************************/
-void blurLighting(int2 pixel, int2 size, float3 centerNormal,
-                  inout float4 ratio, inout float4 skyLight)
+void blurLighting(int2 pixel, int2 size, int2 axis, bool useTile,
+                  float3 centerNormal, inout float4 ratio,
+                  inout float4 skyLight)
 /**********************************************************/
 {
   BilateralKernel kernel =
@@ -41,20 +130,22 @@ void blurLighting(int2 pixel, int2 size, float3 centerNormal,
   float3 sumSky = float3(0.0f);
   float sumSkyWeight = 0.0f;
 
-  int2 axis = pc.step == ShadowDenoiseStep::eBlurHorizontal ? int2(1, 0)
-                                                            : int2(0, 1);
-  int radius = clamp(int(ceil(2.0f * pc.spatialSigma)), 1, MAX_RADIUS);
+  int radius = blurRadius();
   for (int i = -radius; i <= radius; ++i)
   {
     int2 tap = axis * i;
     int2 coord = kernel.sampleCoord(tap);
-    float weight = kernel.weight(tap, inNormal[coord].xyz, inDepth[coord]);
+    SurfaceTexel surface;
+    if (useTile)
+      surface = tile[tileIndex(pixel % GROUP_SIZE + tap, axis)].unpack();
+    else
+      surface = readSurface(coord);
+    float weight = kernel.weight(tap, surface.normal, surface.depth);
     if (weight <= 0.0f)
       continue;
 
     // The ratio means nothing in channels that no lamp reaches
-    float3 ratioWeight = select(inUnshadowed[coord].rgb > float3(0.0f),
-                                float3(weight), float3(0.0f));
+    float3 ratioWeight = weight * surface.hasLight;
     sumRatio += inShadowRatio[coord].rgb * ratioWeight;
     sumRatioWeight += ratioWeight;
 
@@ -72,8 +163,9 @@ void blurLighting(int2 pixel, int2 size, float3 centerNormal,
 }
 
 /**********************************************************/
-[numthreads(16, 16, 1)]
-void main(uint3 dispatchThreadID : SV_DispatchThreadID)
+[numthreads(GROUP_SIZE, GROUP_SIZE, 1)]
+void main(uint3 dispatchThreadID : SV_DispatchThreadID,
+          uint3 groupID : SV_GroupID, uint threadIndex : SV_GroupIndex)
 /**********************************************************/
 {
   int2 pixel = int2(dispatchThreadID.xy);
@@ -81,7 +173,17 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
   uint width, height;
   inSharp.GetDimensions(width, height);
 
-  if (pixel.x >= width || pixel.y >= height)
+  int2 size = int2(width, height);
+
+  int2 axis = pc.step == ShadowDenoiseStep::eBlurHorizontal ? int2(1, 0)
+                                                            : int2(0, 1);
+  // With wider spacing the samples lie too far apart for a tile
+  bool useTile =
+      pc.step != ShadowDenoiseStep::eCombine && pc.sampleSpacing == 1;
+  if (useTile)
+    loadTile(int2(groupID.xy) * GROUP_SIZE, size, axis, threadIndex);
+
+  if (any(pixel >= size))
     return;
 
   float3 normal = inNormal[pixel].xyz;
@@ -91,7 +193,7 @@ void main(uint3 dispatchThreadID : SV_DispatchThreadID)
   // Sky / background pixels have zero normal; pass through unblurred
   bool isBackground = dot(normal, normal) < 0.01f;
   if (pc.step != ShadowDenoiseStep::eCombine && !isBackground)
-    blurLighting(pixel, int2(width, height), normal, ratio, skyLight);
+    blurLighting(pixel, size, axis, useTile, normal, ratio, skyLight);
 
   bool combines = pc.step == ShadowDenoiseStep::eCombine ||
                   pc.step == ShadowDenoiseStep::eBlurVerticalAndCombine;

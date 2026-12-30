@@ -55,6 +55,10 @@ approximation. The rays use interleaved gradient noise
 ([Jimenez 2014](https://advances.realtimerendering.com/s2014/)), which gives neighboring
 pixels well-spread samples. A small blur then removes more of the noise.
 
+Neighboring pixels blur over mostly the same surfaces. In the first pass, each
+work group therefore reads normals and depths once into shared memory
+(`loadTile`). Later passes read pixels that lie too far apart for that.
+
 ## Using it in another pipeline
 
 The denoiser only looks at images. It does not matter whether a fragment, compute
