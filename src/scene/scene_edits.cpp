@@ -45,7 +45,8 @@ struct MaterialEdit
       return std::tie(material.baseColorFactor, material.ior,
                       material.asymmetry, material.emission,
                       material.metallicFactor, material.roughnessFactor,
-                      material.sigma_t, material.baseColorTextureIndex);
+                      material.sigma_t, material.baseColorTextureIndex,
+                      material.checkerColor, material.checkerScale);
     };
     return fields(material) == fields(other.material);
   }

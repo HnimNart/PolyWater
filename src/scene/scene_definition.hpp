@@ -33,6 +33,8 @@ struct DataMaterial
   glm::vec3 emission{0.0f};
   glm::vec3 ior{1.5f};
   std::string textureId = "";  // name of texture
+  glm::vec3 checkerColor{0.1f};
+  float checkerScale{0.0f};  // Squares per UV unit, 0 is no checkerboard
 };
 
 struct DataInstance

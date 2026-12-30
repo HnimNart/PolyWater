@@ -1,6 +1,7 @@
 #include "gltf_shared.h.slang"
 #include "include/bsdf/diffuse.h.slang"
 #include "include/bsdf/pbr.h.slang"
+#include "include/core/checker.h.slang"
 #include "include/light/direct_lighting.h.slang"
 #include "include/light/split_lighting.h.slang"
 #include "shared/structs.h"
@@ -26,6 +27,10 @@ ShadedFragment shadeFragment(FragmentInput stage)
   RasterParams params = pushConst.rasterParams;
   bool useLightmap = hasLightmap && params.bakedIndirectEnabled != 0;
 
+  // Derivatives must be taken outside of the switch
+  float2 uvFootprint =
+      max(abs(ddx(stage.worldTexCoord)), abs(ddy(stage.worldTexCoord)));
+
   ShadedFragment result = {};
 
   switch ((MaterialType) state.instance.hit_group)
@@ -33,7 +38,8 @@ ShadedFragment shadeFragment(FragmentInput stage)
     case MaterialType::eDiffuse:
     {
       float3 N = normalize(stage.worldNormal);
-      float3 albedo = material.baseColorFactor.xyz;
+      float3 albedo =
+          getBaseColor(material, stage.worldTexCoord, uvFootprint);
       if (material.baseColorTextureIndex > 0)
       {
         albedo *= textures[material.baseColorTextureIndex]
@@ -76,7 +82,8 @@ ShadedFragment shadeFragment(FragmentInput stage)
       float3 V = normalize(sceneInfo->cameraPosition - stage.worldPos);
       float3 N = normalize(stage.worldNormal);
 
-      float3 albedo = material.baseColorFactor.xyz;
+      float3 albedo =
+          getBaseColor(material, stage.worldTexCoord, uvFootprint);
       if (material.baseColorTextureIndex > 0)
       {
         albedo *= textures[material.baseColorTextureIndex]

@@ -1,0 +1,170 @@
+{
+  "sceneInfo": {
+    "backgroundColor": [
+      0.6,
+      0.7,
+      0.8
+    ],
+    "useSky": false,
+    "camera": {
+      "eye": [
+        5.0,
+        4.0,
+        7.0
+      ],
+      "center": [
+        0.0,
+        0.5,
+        0.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "clip": [
+        0.01,
+        1000.0
+      ]
+    },
+    "lights": [
+      {
+        "type": "Point",
+        "position": [
+          3.0,
+          6.0,
+          4.0
+        ],
+        "color": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "intensity": 60.0
+      }
+    ]
+  },
+  "assets": {
+    "meshes": {
+      "plane": "models/plane.gltf",
+      "cube": "models/cube.obj",
+      "sphere": "models/sphere.gltf"
+    }
+  },
+  "materials": [
+    {
+      "id": "floor",
+      "baseColor": [
+        0.8,
+        0.8,
+        0.8,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6,
+      "checker": {
+        "scale": 10.0,
+        "color": [
+          0.15,
+          0.15,
+          0.15
+        ]
+      }
+    },
+    {
+      "id": "cube",
+      "baseColor": [
+        0.9,
+        0.4,
+        0.2,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6,
+      "checker": {
+        "scale": 4.0,
+        "color": [
+          0.95,
+          0.9,
+          0.8
+        ]
+      }
+    },
+    {
+      "id": "sphere",
+      "baseColor": [
+        0.2,
+        0.4,
+        0.9,
+        1.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.6,
+      "checker": {
+        "scale": 16.0,
+        "color": [
+          0.9,
+          0.9,
+          0.9
+        ]
+      }
+    }
+  ],
+  "instances": [
+    {
+      "name": "Floor",
+      "meshId": "Plane",
+      "materialId": "floor",
+      "transform": {
+        "translate": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "hitGroup": "Gltf"
+    },
+    {
+      "name": "Cube",
+      "meshId": "cube",
+      "materialId": "cube",
+      "transform": {
+        "translate": [
+          -1.5,
+          1.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "hitGroup": "Gltf"
+    },
+    {
+      "name": "Sphere",
+      "meshId": "Sphere",
+      "materialId": "sphere",
+      "transform": {
+        "translate": [
+          1.5,
+          1.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "hitGroup": "Gltf"
+    }
+  ],
+  "instancesComplete": true
+}

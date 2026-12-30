@@ -96,6 +96,8 @@ void SceneManager::buildSceneFromDefinition(
     info.roughnessFactor = fmaxf(1e-3f, matData.roughness);
     info.emission = matData.emission;
     info.ior = matData.ior;
+    info.checkerColor = matData.checkerColor;
+    info.checkerScale = matData.checkerScale;
 
     // Resolve Texture Index
     if (!matData.textureId.empty())

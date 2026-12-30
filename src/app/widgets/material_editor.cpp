@@ -51,6 +51,16 @@ bool materialFields(shaderio::Material& mat,
   };
   changed |= nameCombo("Base Color Texture", texture ? *texture : "None",
                        mat.baseColorTextureIndex, textureItems);
+
+  changed |= PE::SliderFloat("Checker Squares", &mat.checkerScale, 0.0f, 64.0f,
+                             "%.0f", ImGuiSliderFlags_None,
+                             "Checkerboard squares across the UV range. 0 "
+                             "turns it off.");
+  if (mat.checkerScale > 0.0f)
+  {
+    changed |=
+        PE::ColorEdit3("Checker Color", glm::value_ptr(mat.checkerColor));
+  }
   return changed;
 }
 

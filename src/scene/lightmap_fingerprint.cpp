@@ -191,6 +191,12 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
     f.real(m.roughnessFactor);
     f.vec(m.sigma_t);
     f.scalar(m.baseColorTextureIndex);
+    // Only when used, so that older bakes stay valid
+    if (m.checkerScale > 0.0f)
+    {
+      f.vec(m.checkerColor);
+      f.real(m.checkerScale);
+    }
   }
   std::vector<std::string> textureNames;
   for (const auto& [name, image] : resources.textureImageMap())

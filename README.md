@@ -25,6 +25,7 @@ Parts of this framework were written with help from AI.
 **Shading & Materials**
 - Slang-based shader library shared between C++ and GPU (cross-platform shaders)
 - PBR metallic-roughness material model with anisotropic GGX-Smith microfacet BRDF
+- Checkerboard pattern on Diffuse and glTF PBR materials, with a second color and a square count (needs UVs)
 - Material types: Diffuse (Lambertian), Mirror, Dielectric (with refraction/transmission), Emissive, Volumetric (participating media with Henyey-Greenstein phase function), and Normals (debug visualisation)
 
 **Lighting**

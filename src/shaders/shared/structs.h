@@ -177,6 +177,10 @@ struct Material
   float3 sigma_t;
   int baseColorTextureIndex;
 
+  // Checkerboard of the base color and this color
+  float3 checkerColor = float3(0.1);
+  float checkerScale = 0.0f;  // Squares per UV unit, 0 turns it off
+
   uint32_t pad;
 };
 CHECK_STRUCT_ALIGNMENT(Material)

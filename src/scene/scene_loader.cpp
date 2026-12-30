@@ -132,6 +132,14 @@ void SceneLoader::parseMaterials(const json& j, SceneDefinition& scene)
         parseVec3(matJson.value("emission", json::array()), glm::vec4(0.0f));
     mat.ior = parseVec3(matJson.value("ior", json::array()), glm::vec3(1.5f));
 
+    if (matJson.contains("checker"))
+    {
+      const auto& checker = matJson["checker"];
+      mat.checkerScale = JSON_VAL(checker, "scale", 8.0f);
+      mat.checkerColor =
+          parseVec3(checker.value("color", json::array()), mat.checkerColor);
+    }
+
     // Texture Resolution
     if (matJson.contains("textureId"))
     {
