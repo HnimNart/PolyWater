@@ -102,7 +102,7 @@ bool LightmapEditor::render(scene::LightmapController& lightmaps,
 
     ImGui::EndDisabled();
 
-    ImGui::SliderInt("Bake samples", &settings.samples, 1, 4096);
+    ImGui::SliderInt("Bake samples", &settings.samples, 1, (1 << 16));
     ImGui::SliderInt("Bake bounces", &settings.bounces, 1, 16);
     ImGui::Checkbox("Use MIS for lightmap bake", &settings.misEnabled);
     if (ImGui::IsItemHovered())
@@ -177,8 +177,9 @@ void LightmapEditor::renderWindow(scene::LightmapController& lightmaps,
     const ImGuiWindow* window = ImGui::FindWindowByName(windowName);
     const ImGuiWindowSettings* settings =
         ImGui::FindWindowSettingsByID(ImHashStr(windowName));
-    const ImGuiID dockId =
-        window ? window->DockId : settings ? settings->DockId : 0;
+    const ImGuiID dockId = window     ? window->DockId
+                           : settings ? settings->DockId
+                                      : 0;
     const ImGuiDockNode* node = ImGui::DockBuilderGetNode(dockId);
     // A saved tabless dock can hide the preview with no way to select it.
     if (node && node->IsNoTabBar())
@@ -187,10 +188,9 @@ void LightmapEditor::renderWindow(scene::LightmapController& lightmaps,
       ImGui::SetNextWindowDockID(0, ImGuiCond_Always);
       ImGui::SetNextWindowPos(viewport->GetWorkCenter(), ImGuiCond_Always,
                               ImVec2(0.5f, 0.5f));
-      ImGui::SetNextWindowSize(
-          ImVec2(std::min(720.0f, viewport->WorkSize.x),
-                 std::min(740.0f, viewport->WorkSize.y)),
-          ImGuiCond_Always);
+      ImGui::SetNextWindowSize(ImVec2(std::min(720.0f, viewport->WorkSize.x),
+                                      std::min(740.0f, viewport->WorkSize.y)),
+                               ImGuiCond_Always);
     }
     ImGui::SetNextWindowFocus();
     ImGui::SetNextWindowCollapsed(false);

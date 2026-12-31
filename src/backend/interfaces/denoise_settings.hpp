@@ -7,7 +7,7 @@ struct ShadowDenoiseSettings
 {
   bool enabled = true;
   int passes = 1;
-  float spatialSigma = 2.5f;
+  float spatialSigma = 5.0f;
 };
 
 // What the image denoiser needs to know to decide if a frame is worth denoising
