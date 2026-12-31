@@ -3,7 +3,6 @@
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
 #include "backend/vulkan/core/vulkan_frame_synchronization_manager.hpp"
-#include "core/string_utils.hpp"
 #include "core/timers.hpp"
 #include "nvvk/check_error.hpp"
 #include "nvvk/debug_util.hpp"
@@ -56,7 +55,7 @@ void VulkanRenderer::init(const std::string& mode)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
-  buildGraph(mode);
+  buildGraph(m_pipelineManager.resolveMode(mode));
 }
 
 /**********************************************************/
@@ -174,27 +173,7 @@ size_t VulkanRenderer::availableLightmapTextures() const
 void VulkanRenderer::setRenderMode(const std::string& mode)
 /**********************************************************/
 {
-  auto available = m_pipelineManager.getAvailableGraphs();
-
-  std::string targetModeLower = mode;
-  core::toLower(targetModeLower);
-
-  std::string matchedMode;
-  for (const auto& candidate : available)
-  {
-    std::string candidateLower = candidate;
-    core::toLower(candidateLower);
-    if (candidateLower == targetModeLower)
-    {
-      matchedMode = candidate;
-      break;
-    }
-  }
-
-  if (matchedMode.empty())
-  {
-    m_pipelineManager.logAvailableGraphs(matchedMode);
-  }
+  const std::string& matchedMode = m_pipelineManager.resolveMode(mode);
   const std::string& current_mode = m_graph ? m_graph->name() : "";
   if (current_mode != matchedMode)
   {

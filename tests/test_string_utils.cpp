@@ -149,6 +149,14 @@ TEST(StringUtils_GetLowercasedStem, AlreadyLowercase)
   EXPECT_EQ(core::getLowercasedStem("model.gltf"), "model");
 }
 
+TEST(StringUtils_EqualsIgnoreCase, OnlyIgnoresCase)
+{
+  EXPECT_TRUE(core::equalsIgnoreCase("PathTracing", "pathtracing"));
+  EXPECT_TRUE(core::equalsIgnoreCase("RASTER", "Raster"));
+  EXPECT_FALSE(core::equalsIgnoreCase("Raster", "Raste"));
+  EXPECT_FALSE(core::equalsIgnoreCase("", "Raster"));
+}
+
 TEST(StringUtils_GetFileName, SameAsGetFilename)
 {
   // getFileName and getFilename should behave identically

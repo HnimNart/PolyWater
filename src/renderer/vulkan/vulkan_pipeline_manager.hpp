@@ -61,13 +61,18 @@ public:
   void registerPipeline(const std::string& mode, const PipelineTraits& traits,
                         PipelineFactoryFunc factory);
 
+  /**
+   * @brief Finds the registered name of a mode, ignoring upper and lower case.
+   * @note Throws if there is no such mode
+   */
+  const std::string& resolveMode(const std::string& mode) const;
+
   // The mode must be registered
   const PipelineTraits& traits(const std::string& mode) const;
 
   /**
    * @brief Factory method to create a fully configured RenderGraph
-   * @param mode The string identifier (e.g., "Raster", "Meshlet",
-   * "PathTracing")
+   * @param mode The registered name, see resolveMode()
    */
   std::unique_ptr<RenderGraph> buildGraph(const BuildConfig& settings,
                                           const std::string& mode) const;
@@ -78,12 +83,6 @@ public:
    * @brief Returns a list of all currently registered pipeline names.
    */
   const std::vector<std::string>& getAvailableGraphs() const;
-
-  /**
-   * @brief Prints a list of all currently registered pipeline names.
-   * @note Throws after printing
-   */
-  void logAvailableGraphs(const std::string& mode) const;
 
 private:
   struct Pipeline

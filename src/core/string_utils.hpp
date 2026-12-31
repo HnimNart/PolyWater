@@ -4,6 +4,7 @@
 #include <cctype>
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace core
 {
@@ -40,6 +41,17 @@ inline void toLower(std::string& str)
 {
   std::transform(str.begin(), str.end(), str.begin(),
                  [](unsigned char c) { return std::tolower(c); });
+}
+
+/**
+ * @brief Compares two strings without looking at upper and lower case.
+ */
+/**********************************************************/
+inline bool equalsIgnoreCase(std::string_view a, std::string_view b)
+/**********************************************************/
+{
+  return std::ranges::equal(a, b, [](unsigned char x, unsigned char y)
+                            { return std::tolower(x) == std::tolower(y); });
 }
 
 /**

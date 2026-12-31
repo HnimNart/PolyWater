@@ -195,14 +195,8 @@ VulkanPipelineManager::buildGraph(const BuildConfig& settings,
                                   const std::string& mode) const
 /**********************************************************/
 {
-  auto it = m_registry.find(mode);
-  if (it == m_registry.end())
-  {
-    logAvailableGraphs(mode);
-  }
-
   // Call the registered factory function to build the graph
-  return it->second.factory(settings);
+  return m_registry.at(mode).factory(settings);
 }
 
 /**********************************************************/
@@ -222,18 +216,21 @@ VulkanPipelineManager::getAvailableGraphs() const
 }
 
 /**********************************************************/
-void VulkanPipelineManager::logAvailableGraphs(const std::string& mode) const
+const std::string&
+VulkanPipelineManager::resolveMode(const std::string& mode) const
 /**********************************************************/
 {
-  std::string valid_list;
-  for (size_t i = 0; i < m_availableGraphsCache.size(); ++i)
+  std::string available;
+  for (const std::string& name : m_availableGraphsCache)
   {
-    valid_list += "'" + m_availableGraphsCache[i] + "'" +
-                  (i < m_availableGraphsCache.size() - 1 ? ", " : "");
+    if (core::equalsIgnoreCase(name, mode))
+    {
+      return name;
+    }
+    available += (available.empty() ? "" : ", ") + name;
   }
-  LOGE(
-      "Attempted to set invalid render mode: '%s'. Available modes are: [%s]\n",
-      mode.c_str(), valid_list.c_str());
+  throw std::runtime_error("Unknown render mode '" + mode +
+                           "'. Available modes: " + available);
 }
 
 }  // namespace vkb
