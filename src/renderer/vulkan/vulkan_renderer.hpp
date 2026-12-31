@@ -79,6 +79,7 @@ public:
   std::string getCurrentMode() const override;
 
   void setDenoise(bool value) final;
+  void setImageDenoiser(ImageDenoiser denoiser) final;
 
 private:
   void initGBuffers();

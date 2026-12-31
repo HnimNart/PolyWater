@@ -45,6 +45,10 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
   VkPhysicalDeviceFragmentShadingRateFeaturesKHR fsrFeatures{
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR};
 
+  VkPhysicalDeviceCooperativeMatrixFeaturesKHR cooperativeMatrixFeatures{
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR};
+  cooperativeMatrixFeatures.cooperativeMatrix = VK_TRUE;
+
   // Setup Context Initialization
   nvvk::ContextInitInfo vkSetup;
   vkSetup.apiVersion = VK_API_VERSION_1_4;
@@ -60,7 +64,8 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
       // ClosestHit, etc.)
       {VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME, &rtPipelineFeature, true},
 
-      // Enables inline ray queries in graphics/compute shaders (e.g. shadow rays)
+      // Enables inline ray queries in graphics/compute shaders (e.g. shadow
+      // rays)
       {VK_KHR_RAY_QUERY_EXTENSION_NAME, &rayQueryFeature, true},
 
       // Allows using independent, dynamic shader objects instead of monolithic
@@ -89,12 +94,15 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
       // per-invocation shader debugging in Nsight Graphics.
       {VK_KHR_SHADER_NON_SEMANTIC_INFO_EXTENSION_NAME, nullptr, false},
 
-  // Enables Variable Rate Shading (VRS) to decouple fragment shading
-  // execution rate from the render target resolution
-  // {VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME, &fsrFeatures, true},
+      // Enables Variable Rate Shading (VRS) to decouple fragment shading
+      // execution rate from the render target resolution
+      // {VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME, &fsrFeatures, true},
 
-      // Share buffers and a semaphore with the OIDN denoiser. Without these,
-      // only denoising is unavailable.
+      // Speeds up the vk_oidn denoiser, which also works without it
+      {VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME, &cooperativeMatrixFeatures,
+       false},
+
+  // Share buffers and a semaphore with Intel's OIDN library.
 #ifdef _WIN32
       {VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME, nullptr, false},
       {VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME, nullptr, false},
@@ -108,6 +116,10 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
   nvvk::ValidationSettings validationSettings;
   validationSettings.setPreset(
       nvvk::ValidationSettings::LayerPresets::eStandard);
+  // vk_oidn 0.3.1 leaves out a pipeline flag that its shaders need, on devices
+  // with only one subgroup size. The error would stop debug builds.
+  validationSettings.message_id_filter = {
+      "VUID-RuntimeSpirv-OpTypeCooperativeMatrixKHR-10770"};
   vkSetup.instanceCreateInfoExt = validationSettings.buildPNextChain();
   vkSetup.instanceExtensions = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
 

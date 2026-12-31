@@ -22,16 +22,13 @@ public:
   {
     for (int i = 0; i < frames; ++i)
     {
+      const DenoiseFrame frame{.frameIndex = m_frameIndex,
+                               .maxFrames = maxFrames,
+                               .interval = interval};
       const bool limited = maxFrames > 0 && m_frameIndex >= maxFrames;
-      const uint32_t samples = limited ? m_frameIndex : m_frameIndex + 1;
-      const DenoiseSchedule::Frame frame{.samples = samples,
-                                         .restarted = m_frameIndex == 0,
-                                         .finished = maxFrames > 0 &&
-                                                     samples >= maxFrames,
-                                         .interval = interval};
       if (m_schedule.isDue(frame))
       {
-        denoised.push_back(samples);
+        denoised.push_back(limited ? m_frameIndex : m_frameIndex + 1);
         m_schedule.markDenoised(frame);
       }
       if (!limited)

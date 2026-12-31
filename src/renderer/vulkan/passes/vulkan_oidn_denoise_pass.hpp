@@ -13,8 +13,7 @@
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
-#include "renderer/denoise_schedule.hpp"
-#include "renderer/interfaces/render_graph_interface.hpp"
+#include "renderer/interfaces/denoise_pass_interface.hpp"
 
 #ifdef PROFILE_APP
 #include "nvvk/profiler_vk.hpp"
@@ -54,7 +53,7 @@
 namespace vkb
 {
 
-class OIDNDenoisePass final : public IRenderPass
+class OIDNDenoisePass final : public IDenoisePass
 {
 public:
   /**
@@ -72,12 +71,6 @@ public:
   void execute(IRenderContext& ctx) override;
   std::string_view name() const override { return "OIDNDenoise"; }
 
-  // Call before each execute()
-  void setFrame(const DenoiseSchedule::Frame& frame) { m_frame = frame; }
-
-  // True after an error while running. The pass then only passes the noisy
-  // image on, and should be removed from the graph.
-  bool failed() const { return m_failed; }
 #ifdef PROFILE_APP
   void setGpuTimer(nvvk::ProfilerGpuTimer* t) override { m_gpuTimer = t; }
 #endif
@@ -131,7 +124,6 @@ private:
 
   oidn::DeviceRef m_oidnDevice;
   oidn::FilterRef m_filter;
-  bool m_failed = false;
 
   // Timeline semaphore shared with OIDN. Vulkan signals the odd values and OIDN
   // the even ones; m_timelineValue is the last one that will be signalled.
@@ -145,9 +137,6 @@ private:
   SharedBuffer m_albedoBuf;  // OIDN input  – first-hit albedo
   SharedBuffer m_normalBuf;  // OIDN input  – first-hit normal
   SharedBuffer m_outputBuf;  // OIDN output – denoised colour → Denoised
-
-  DenoiseSchedule m_schedule;
-  DenoiseSchedule::Frame m_frame;
 
   VkExtent2D m_size{};
 #ifdef PROFILE_APP

@@ -30,6 +30,10 @@ static constexpr OutputOption kOutputOptions[] = {
     {RenderOutput::Swapchain, "Swapchain"},
 };
 
+// In the order of ImageDenoiser
+static constexpr const char* kImageDenoiserNames[] = {"vk_oidn (Vulkan)",
+                                                      "Intel OIDN (CUDA)"};
+
 /**********************************************************/
 const char* outputName(RenderOutput output)
 /**********************************************************/
@@ -155,6 +159,15 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
       if (PE::Checkbox("Denoise", &denoiseEnabled))
       {
         renderer->setDenoise(denoiseEnabled);
+      }
+      // Also shown when off, as an unsupported denoiser turns itself off
+      int denoiser = static_cast<int>(renderer->imageDenoiser());
+      if (PE::Combo("Denoiser", &denoiser, kImageDenoiserNames,
+                    IM_ARRAYSIZE(kImageDenoiserNames), -1,
+                    "Both give nearly the same image. The Vulkan version is "
+                    "faster. Switching restarts the accumulation."))
+      {
+        renderer->setImageDenoiser(static_cast<ImageDenoiser>(denoiser));
       }
       if (denoiseEnabled)
       {

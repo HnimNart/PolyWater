@@ -10,9 +10,9 @@
 #include "nvvk/formats.hpp"
 #include "nvvk/gbuffers.hpp"
 #include "nvvk/helpers.hpp"
-#include "passes/vulkan_oidn_denoise_pass.hpp"
 #include "passes/vulkan_tone_map_pass.hpp"
 #include "renderer/graph_features.hpp"
+#include "renderer/interfaces/denoise_pass_interface.hpp"
 #include "renderer/interfaces/tone_mapper_interface.hpp"
 #include "scene/resources/scene_resources.hpp"
 #include "shaders/shared/structs.h"
@@ -118,7 +118,7 @@ void VulkanRenderer::reload()
 bool VulkanRenderer::update(const scene::SceneResourcesManager& scene)
 /**********************************************************/
 {
-  if (auto* denoisePass = m_graph->findPass<OIDNDenoisePass>();
+  if (auto* denoisePass = m_graph->findPass<IDenoisePass>();
       denoisePass && denoisePass->failed())
   {
     setDenoise(false);
@@ -225,6 +225,7 @@ void VulkanRenderer::buildGraph(const std::string& name)
       .accel = m_accel.get(),
       .lightmapPreview = &m_lightmapPreview,
       .denoise = m_denoise,
+      .imageDenoiser = m_imageDenoiser,
 #ifdef PROFILE_APP
       .gpuTimer = m_gpuTimer,
 #endif
@@ -232,7 +233,7 @@ void VulkanRenderer::buildGraph(const std::string& name)
 
   m_graph = m_pipelineManager.buildGraph(settings, name);
   m_pipelineTraits = m_pipelineManager.traits(name);
-  if (m_pipelineTraits.denoisesImage && !m_graph->findPass<OIDNDenoisePass>())
+  if (m_pipelineTraits.denoisesImage && !m_graph->findPass<IDenoisePass>())
   {
     m_denoise = false;  // The denoiser may not support this device
   }
@@ -304,6 +305,9 @@ void VulkanRenderer::render(IRenderContext& ctx)
   vkCtx.gBuffers = m_gBuffers.get();
   vkCtx.features = m_features;
   vkCtx.shadowDenoise = m_shadowDenoise;
+  vkCtx.denoiseFrame = {.frameIndex = m_frameIndex,
+                        .maxFrames = static_cast<uint32_t>(m_maxFrames),
+                        .interval = static_cast<uint32_t>(m_denoiseInterval)};
 
   // Update GPU Resources (Uploads & Barriers)
   updateResources(vkCtx);
@@ -327,16 +331,6 @@ void VulkanRenderer::render(IRenderContext& ctx)
   // Execute Render Graph
   const bool accumulates = m_pipelineTraits.accumulates;
   const bool limited = accumulates && frameLimitReached();
-  if (auto* denoisePass = m_graph->findPass<OIDNDenoisePass>())
-  {
-    const uint32_t samples = limited ? m_frameIndex : m_frameIndex + 1;
-    denoisePass->setFrame(
-        {.samples = samples,
-         .restarted = m_frameIndex == 0,
-         .finished =
-             m_maxFrames > 0 && samples >= static_cast<uint32_t>(m_maxFrames),
-         .interval = static_cast<uint32_t>(m_denoiseInterval)});
-  }
   m_graph->execute(ctx, limited, accumulates && m_frameIndex > 0);
 
   if (!limited)
@@ -593,6 +587,23 @@ void VulkanRenderer::setDenoise(bool value)
 
   m_denoise = value;
   reload();
+}
+
+/**********************************************************/
+void VulkanRenderer::setImageDenoiser(ImageDenoiser denoiser)
+/**********************************************************/
+{
+  if (denoiser == m_imageDenoiser)
+  {
+    return;
+  }
+
+  m_imageDenoiser = denoiser;
+  if (m_denoise && m_pipelineTraits.denoisesImage)
+  {
+    buildGraph(m_graph->name());
+    reset();
+  }
 }
 
 /**********************************************************/

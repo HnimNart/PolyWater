@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "backend/interfaces/render_context_interface.hpp"
+#include "renderer/image_denoiser.hpp"
 #include "renderer/pipeline_traits.hpp"
 #include "renderer/shader_manager.hpp"
 #include "scene/scene_manager.hpp"
@@ -83,6 +84,8 @@ public:
   // -------------------------------------------------------------------------
   virtual void setDenoise(bool value) = 0;
   bool denoise() const { return m_denoise; }
+  virtual void setImageDenoiser(ImageDenoiser denoiser) = 0;
+  ImageDenoiser imageDenoiser() const { return m_imageDenoiser; }
   int denoiseInterval() const { return m_denoiseInterval; }
   void setDenoiseInterval(int value)
   {
@@ -99,6 +102,7 @@ protected:
   int m_maxFrames = 0;
 
   bool m_denoise{false};
+  ImageDenoiser m_imageDenoiser = ImageDenoiser::VkOidn;
   RenderOutput m_shownOutput = RenderOutput::ToneMapped;
   int m_denoiseInterval = 8;  // Accumulated frames between denoised images
 };

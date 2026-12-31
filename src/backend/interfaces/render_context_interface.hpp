@@ -5,9 +5,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "denoise_settings.hpp"
 #include "graph_features.hpp"
 #include "rhi_definitions.hpp"
-#include "shadow_denoise_settings.hpp"
 #include "shaders/shared/structs.h"
 
 namespace scene
@@ -56,5 +56,6 @@ public:
   scene::Scene* sceneResources = nullptr;
   shaderio::PushConstant pushValues;
   ShadowDenoiseSettings shadowDenoise;
+  DenoiseFrame denoiseFrame;
   GraphFeatures features;  // What the graph was compiled for
 };

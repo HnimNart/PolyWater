@@ -259,7 +259,7 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
            .scale = glm::vec3(disScale(gen) * 0.8f),
            .materialIndex = matId,
            .meshIndex = scene_resources.getMeshIDFromName(baseObject),
-           .hit_group = MaterialType::eDiffuse},
+           .hit_group = MaterialType::eVolumetric},
           name);
     }
   }

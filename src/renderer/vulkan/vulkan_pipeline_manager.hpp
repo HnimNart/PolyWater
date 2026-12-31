@@ -10,6 +10,7 @@
 
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_swapchain_render_manager.hpp"
+#include "image_denoiser.hpp"
 #include "interfaces/render_graph_interface.hpp"
 #include "pipeline_traits.hpp"
 #include "shader_manager.hpp"
@@ -39,6 +40,7 @@ public:
     VulkanAccelerationStructures* accel;
     const LightmapPreview* lightmapPreview;
     bool denoise;
+    ImageDenoiser imageDenoiser;
 #ifdef PROFILE_APP
     nvvk::ProfilerGpuTimer* gpuTimer = nullptr;
 #endif

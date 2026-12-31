@@ -10,7 +10,6 @@
 #include "renderer/vulkan/passes/vulkan_meshlet_depth_prepass.hpp"
 #include "renderer/vulkan/passes/vulkan_meshlet_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_mip_reduction_pass.hpp"
-#include "renderer/vulkan/passes/vulkan_oidn_denoise_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_raster_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ray_trace_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_shadow_denoise_pass.hpp"
@@ -18,6 +17,7 @@
 #include "renderer/vulkan/passes/vulkan_tone_map_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ui_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_bake_pass.hpp"
+#include "renderer/vulkan/vulkan_denoiser_factory.hpp"
 #include "renderer/vulkan/vulkan_meshlet_drawer.hpp"
 
 namespace vkb
@@ -128,7 +128,8 @@ VulkanPipelineManager::VulkanPipelineManager()
 
         if (settings.denoise)
         {
-          if (auto denoisePass = OIDNDenoisePass::create(settings.context))
+          if (auto denoisePass =
+                  createDenoisePass(settings.imageDenoiser, settings.context))
           {
             graph->addPass(std::move(denoisePass));
           }

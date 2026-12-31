@@ -1,7 +1,7 @@
 #pragma once
 
+#include "backend/interfaces/denoise_settings.hpp"
 #include "backend/interfaces/graph_features.hpp"
-#include "backend/interfaces/shadow_denoise_settings.hpp"
 #include "pipeline_traits.hpp"
 
 // Forward declarations

@@ -234,7 +234,7 @@ void OIDNDenoisePass::execute(IRenderContext& ctx)
     _profId = m_gpuTimer->cmdFrameBeginSection(cmd, std::string(name()));
 #endif
 
-  if (m_schedule.isDue(m_frame))
+  if (m_schedule.isDue(vkCtx.denoiseFrame))
   {
     const uint64_t inputsReady = m_timelineValue + 1;
     const uint64_t outputReady = m_timelineValue + 2;
@@ -251,7 +251,7 @@ void OIDNDenoisePass::execute(IRenderContext& ctx)
     if (const std::string error = takeOidnError(); error.empty())
     {
       m_timelineValue = outputReady;
-      m_schedule.markDenoised(m_frame);
+      m_schedule.markDenoised(vkCtx.denoiseFrame);
       vkCtx.waitSemaphores.push_back(
           {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
            .semaphore = m_semaphore,

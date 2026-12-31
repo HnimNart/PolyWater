@@ -9,6 +9,9 @@ add_library(${LIB_NAME} STATIC ${PLUGIN_SOURCES})
 include(DownloadOIDN)
 target_link_libraries(${LIB_NAME} PRIVATE OpenImageDenoise)
 
+include(DownloadVkOidn)
+target_link_libraries(${LIB_NAME} PRIVATE vk_oidn::vk_oidn)
+
 if(WIN32)
     add_custom_command(TARGET VulkanRenderer POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
