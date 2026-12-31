@@ -194,6 +194,33 @@ void SceneLoader::parseSceneInfo(const json& j, SceneDefinition& scene)
 {
   scene.useSky = JSON_VAL(j, "useSky", false);
 
+  // Angles are in radians, so that they load exactly as they were saved
+  if (j.contains("sky"))
+  {
+    const auto& s = j["sky"];
+    shaderio::SkySimpleParameters& sky = scene.sky;
+    sky.sunDirection =
+        parseVec3(s.value("sunDirection", json::array()), sky.sunDirection);
+    sky.angularSizeOfLight =
+        JSON_VAL(s, "angularSizeOfLight", sky.angularSizeOfLight);
+    sky.sunColor = parseVec3(s.value("sunColor", json::array()), sky.sunColor);
+    sky.glowSize = JSON_VAL(s, "glowSize", sky.glowSize);
+    sky.skyColor = parseVec3(s.value("skyColor", json::array()), sky.skyColor);
+    sky.glowIntensity = JSON_VAL(s, "glowIntensity", sky.glowIntensity);
+    sky.horizonColor =
+        parseVec3(s.value("horizonColor", json::array()), sky.horizonColor);
+    sky.horizonSize = JSON_VAL(s, "horizonSize", sky.horizonSize);
+    sky.groundColor =
+        parseVec3(s.value("groundColor", json::array()), sky.groundColor);
+    sky.glowSharpness = JSON_VAL(s, "glowSharpness", sky.glowSharpness);
+    sky.directionUp =
+        parseVec3(s.value("directionUp", json::array()), sky.directionUp);
+    sky.sunIntensity = JSON_VAL(s, "sunIntensity", sky.sunIntensity);
+    sky.lightRadiance =
+        parseVec3(s.value("lightRadiance", json::array()), sky.lightRadiance);
+    sky.brightness = JSON_VAL(s, "brightness", sky.brightness);
+  }
+
   if (j.contains("backgroundColor"))
   {
     scene.backgroundColor = parseVec3(j["backgroundColor"]);
@@ -243,6 +270,17 @@ void SceneLoader::parseSceneInfo(const json& j, SceneDefinition& scene)
 
       std::string typeStr = JSON_VAL(l, "type", std::string("Point"));
       light.type = parseLightType(typeStr);
+
+      // Older files don't have these. Point lights keep zeros, because the
+      // values are part of the key of a saved lightmap bake.
+      if (light.type != shaderio::LightType::ePoint)
+      {
+        light.direction = glm::vec3(0.0f, -1.0f, 0.0f);
+        light.coneAngle = glm::radians(45.0f);
+      }
+      light.direction =
+          parseVec3(l.value("direction", json::array()), light.direction);
+      light.coneAngle = JSON_VAL(l, "coneAngle", light.coneAngle);
 
       scene.lights.push_back(light);
     }

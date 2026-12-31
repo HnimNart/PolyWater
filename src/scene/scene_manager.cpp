@@ -136,6 +136,7 @@ void SceneManager::buildSceneFromDefinition(
   // Fill SceneInfo (Lights & Globals)
   shaderio::SceneInfo sceneInfo = m_scene_resources.sceneInfo();
   sceneInfo.light.useSky = data.useSky;
+  sceneInfo.light.skySimpleParam = data.sky;
   sceneInfo.light.backgroundColor = data.backgroundColor;
 
   auto& lights = m_scene_resources.getPunctualLights();
@@ -152,6 +153,8 @@ void SceneManager::buildSceneFromDefinition(
     light.color = l.color;
     light.intensity = l.intensity;
     light.type = l.type;
+    light.direction = l.direction;
+    light.coneAngle = l.coneAngle;
   }
   if (lights.empty())
   {

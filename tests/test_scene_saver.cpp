@@ -2,9 +2,11 @@
 
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 
 #include "scene/resources/scene_resources.hpp"
 #include "scene/scene_loader.hpp"
+#include "scene/scene_manager.hpp"
 #include "scene/scene_saver.hpp"
 
 TEST(SceneSaver, SavesLoadableSceneJson)
@@ -101,10 +103,27 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   info.light.backgroundColor = {0.2f, 0.3f, 0.4f};
   info.light.useSky = true;
   auto& light = resources.getPunctualLights().emplace_back();
-  light.type = shaderio::LightType::eDirectional;
+  light.type = shaderio::LightType::eSpot;
   light.position = {2.0f, 3.0f, 4.0f};
   light.color = {1.0f, 1.0f, 1.0f};
   light.intensity = 5.0f;
+  light.direction = {0.6f, -0.8f, 0.0f};
+  light.coneAngle = 0.35f;
+  auto& sky = info.light.skySimpleParam;
+  sky = {.sunDirection = {0.0f, 0.6f, 0.8f},
+         .angularSizeOfLight = 0.1f,
+         .sunColor = {0.9f, 0.8f, 0.7f},
+         .glowSize = 0.2f,
+         .skyColor = {0.1f, 0.2f, 0.9f},
+         .glowIntensity = 0.3f,
+         .horizonColor = {0.4f, 0.5f, 0.6f},
+         .horizonSize = 0.7f,
+         .groundColor = {0.3f, 0.2f, 0.1f},
+         .glowSharpness = 5.0f,
+         .directionUp = {0.0f, 0.0f, 1.0f},
+         .sunIntensity = 2.0f,
+         .lightRadiance = {11.0f, 12.0f, 13.0f},
+         .brightness = 0.6f};
 
   core::CameraManipulator camera;
   camera.setLookat({5.0f, 6.0f, 7.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
@@ -136,8 +155,55 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   EXPECT_EQ(actual.camera.eye, glm::vec3(5.0f, 6.0f, 7.0f));
   EXPECT_EQ(actual.backgroundColor, glm::vec3(0.2f, 0.3f, 0.4f));
   ASSERT_EQ(actual.lights.size(), 1);
-  EXPECT_EQ(actual.lights[0].type, shaderio::LightType::eDirectional);
+  EXPECT_EQ(actual.lights[0].type, shaderio::LightType::eSpot);
   EXPECT_FLOAT_EQ(actual.lights[0].intensity, 5.0f);
+
+  // Exactly the same, or a saved lightmap bake would look out of date
+  scene::SceneManager loaded;
+  actual.meshPaths.clear();
+  actual.instances.clear();
+  loaded.buildSceneFromDefinition(actual, {});
+  const auto& loadedLight =
+      loaded.sceneResourceManager().getPunctualLights().at(0);
+  EXPECT_EQ(loadedLight.direction, light.direction);
+  EXPECT_EQ(loadedLight.coneAngle, light.coneAngle);
+  const auto& loadedSky = loaded.sceneInfo().light.skySimpleParam;
+  EXPECT_EQ(loadedSky.sunDirection, sky.sunDirection);
+  EXPECT_EQ(loadedSky.angularSizeOfLight, sky.angularSizeOfLight);
+  EXPECT_EQ(loadedSky.sunColor, sky.sunColor);
+  EXPECT_EQ(loadedSky.glowSize, sky.glowSize);
+  EXPECT_EQ(loadedSky.skyColor, sky.skyColor);
+  EXPECT_EQ(loadedSky.glowIntensity, sky.glowIntensity);
+  EXPECT_EQ(loadedSky.horizonColor, sky.horizonColor);
+  EXPECT_EQ(loadedSky.horizonSize, sky.horizonSize);
+  EXPECT_EQ(loadedSky.groundColor, sky.groundColor);
+  EXPECT_EQ(loadedSky.glowSharpness, sky.glowSharpness);
+  EXPECT_EQ(loadedSky.directionUp, sky.directionUp);
+  EXPECT_EQ(loadedSky.sunIntensity, sky.sunIntensity);
+  EXPECT_EQ(loadedSky.lightRadiance, sky.lightRadiance);
+  EXPECT_EQ(loadedSky.brightness, sky.brightness);
+}
+
+TEST(SceneSaver, loadsLightsOfOlderFiles)
+{
+  const auto filename =
+      std::filesystem::temp_directory_path() /
+      ("PolyWater_older_lights_" +
+       std::to_string(
+           std::chrono::steady_clock::now().time_since_epoch().count()) +
+       ".json");
+  std::ofstream(filename)
+      << R"({"sceneInfo": {"lights": [{"type": "Point"}, {"type": "Spot"}]}})";
+  scene::SceneDefinition actual;
+  scene::SceneLoader loader;
+  ASSERT_TRUE(loader.load(filename.string(), actual));
+  std::filesystem::remove(filename);
+
+  ASSERT_EQ(actual.lights.size(), 2);
+  EXPECT_EQ(actual.lights[0].direction, glm::vec3(0.0f));
+  EXPECT_EQ(actual.lights[1].direction, glm::vec3(0.0f, -1.0f, 0.0f));
+  EXPECT_FLOAT_EQ(actual.lights[1].coneAngle, glm::radians(45.0f));
+  EXPECT_EQ(actual.sky.sunIntensity, 1.0f);
 }
 
 TEST(SceneSaver, leavesOutRemovedTextures)

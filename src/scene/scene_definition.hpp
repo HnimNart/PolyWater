@@ -54,6 +54,8 @@ struct DataLight
   glm::vec3 position;
   glm::vec3 color;
   float intensity;
+  glm::vec3 direction{0.0f};  // Not used by point lights
+  float coneAngle{0.0f};      // Radians, only used by spot lights
 };
 
 struct DataEnvmap
@@ -92,6 +94,7 @@ struct SceneDefinition
   DataCamera camera;
   glm::vec3 backgroundColor{0.0f};
   bool useSky = false;
+  shaderio::SkySimpleParameters sky;
 
   void clear();
 

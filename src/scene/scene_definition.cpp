@@ -30,6 +30,7 @@ void SceneDefinition::clear()
   instances.clear();
   instancesComplete = false;
   lights.clear();
+  sky = {};
 }
 
 /**********************************************************/

@@ -125,6 +125,7 @@ scene::SceneDefinition currentSceneDefinition(
   const auto& info = resources.sceneInfo();
   data.backgroundColor = info.light.backgroundColor;
   data.useSky = info.light.useSky;
+  data.sky = info.light.skySimpleParam;
   data.envmap.useEnvMap = info.light.useEnv;
   if (!resources.envmapSourcePath().empty())
   {
@@ -136,8 +137,8 @@ scene::SceneDefinition currentSceneDefinition(
   data.lights.clear();
   for (const auto& light : resources.getPunctualLights())
   {
-    data.lights.push_back(
-        {light.type, light.position, light.color, light.intensity});
+    data.lights.push_back({light.type, light.position, light.color,
+                           light.intensity, light.direction, light.coneAngle});
   }
 
   const auto currentCamera = camera.getCamera();
@@ -227,6 +228,22 @@ json makeJson(const scene::SceneDefinition& data)
   auto& sceneInfo = root["sceneInfo"];
   sceneInfo["backgroundColor"] = toJson(data.backgroundColor);
   sceneInfo["useSky"] = data.useSky;
+  sceneInfo["sky"] = {
+      {"sunDirection", toJson(data.sky.sunDirection)},
+      {"angularSizeOfLight", data.sky.angularSizeOfLight},
+      {"sunColor", toJson(data.sky.sunColor)},
+      {"glowSize", data.sky.glowSize},
+      {"skyColor", toJson(data.sky.skyColor)},
+      {"glowIntensity", data.sky.glowIntensity},
+      {"horizonColor", toJson(data.sky.horizonColor)},
+      {"horizonSize", data.sky.horizonSize},
+      {"groundColor", toJson(data.sky.groundColor)},
+      {"glowSharpness", data.sky.glowSharpness},
+      {"directionUp", toJson(data.sky.directionUp)},
+      {"sunIntensity", data.sky.sunIntensity},
+      {"lightRadiance", toJson(data.sky.lightRadiance)},
+      {"brightness", data.sky.brightness},
+  };
   sceneInfo["camera"] = {
       {"eye", toJson(data.camera.eye)},
       {"center", toJson(data.camera.center)},
@@ -250,6 +267,8 @@ json makeJson(const scene::SceneDefinition& data)
         {"position", toJson(light.position)},
         {"color", toJson(light.color)},
         {"intensity", light.intensity},
+        {"direction", toJson(light.direction)},
+        {"coneAngle", light.coneAngle},
     });
   }
 
