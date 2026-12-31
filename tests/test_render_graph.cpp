@@ -277,6 +277,20 @@ TEST(GraphFeatures, combinesTraitsForHybridPipelines)
       RenderOutput::Linear);
 }
 
+TEST(GraphFeatures, showsNormalsThroughTheToneMappedImage)
+{
+  for (const PipelineTraits& traits : {kRaster, kPathTracing})
+  {
+    const GraphFeatures features =
+        featuresOf(traits, false, false, RenderOutput::Normal);
+    EXPECT_TRUE(features.showNormals);
+    EXPECT_EQ(features.shownOutput, RenderOutput::ToneMapped);
+    EXPECT_EQ(features.toneMapInput, RenderOutput::Linear);
+  }
+  EXPECT_FALSE(
+      featuresOf(kRaster, false, false, RenderOutput::ToneMapped).showNormals);
+}
+
 TEST(GraphFeatures, showsOnlyOutputsThatThePipelineProduces)
 {
   const auto shown =

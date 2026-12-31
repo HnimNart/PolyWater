@@ -47,6 +47,9 @@ GraphFeatures makeGraphFeatures(const PipelineTraits& traits,
   // UI draws to the swapchain, so it can't show that one.
   if (shownOutput == RenderOutput::Denoised)
     features.shownOutput = features.toneMapInput;
+  // Normals are signed, so they go through the tone mapped image as colors
+  else if (shownOutput == RenderOutput::Normal)
+    features.showNormals = true;
   else if (isOutputAvailable(traits, shownOutput) &&
            shownOutput != RenderOutput::Swapchain)
     features.shownOutput = shownOutput;

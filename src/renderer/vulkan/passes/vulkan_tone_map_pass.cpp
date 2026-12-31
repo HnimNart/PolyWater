@@ -9,6 +9,16 @@
 namespace vkb
 {
 
+namespace
+{
+/**********************************************************/
+RenderOutput inputImage(const GraphFeatures& features)
+/**********************************************************/
+{
+  return features.showNormals ? RenderOutput::Normal : features.toneMapInput;
+}
+}  // namespace
+
 /**********************************************************/
 VulkanToneMapPass::VulkanToneMapPass(VulkanContextManager* core) : m_core(core)
 /**********************************************************/
@@ -42,9 +52,9 @@ void VulkanToneMapPass::init()
 void VulkanToneMapPass::setup(PassBuilder& builder)
 /**********************************************************/
 {
-  // 1. Read the final HDR color buffer
+  // 1. Read the final HDR color buffer, or the normals to show
   // We need it in 'ShaderResource' state so the compute shader can sample it.
-  builder.read(builder.features().toneMapInput, PipelineStage::Compute,
+  builder.read(inputImage(builder.features()), PipelineStage::Compute,
                ResourceState::ShaderResource);
 
   // 2. Write to the LDR "ToneMapped" color buffer
@@ -71,13 +81,13 @@ void VulkanToneMapPass::execute(IRenderContext& ctx)
 #endif
   NVVK_DBG_SCOPE(vkCtx.cmdBuffer);
   VkDescriptorImageInfo inputColor =
-      vkCtx.gBuffers->getDescriptorImageInfo(vkCtx.features.toneMapInput);
+      vkCtx.gBuffers->getDescriptorImageInfo(inputImage(vkCtx.features));
   VkDescriptorImageInfo outputColor =
       vkCtx.gBuffers->getDescriptorImageInfo(RenderOutput::ToneMapped);
   inputColor.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
   outputColor.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
   runCompute(vkCtx.cmdBuffer, vkCtx.gBuffers->getSize(), m_tonemapperData,
-             inputColor, outputColor);
+             inputColor, outputColor, vkCtx.features.showNormals);
 
 #ifdef PROFILE_APP
   if (_profActive)
@@ -165,6 +175,11 @@ VkResult VulkanToneMapPass::init(nvvk::ResourceAllocator* alloc,
                                             nullptr, &m_tonemapPipeline));
   NVVK_DBG_NAME(m_tonemapPipeline);
 
+  compInfo.stage.pName = "ShowNormals";
+  NVVK_FAIL_RETURN(vkCreateComputePipelines(m_device, nullptr, 1, &compInfo,
+                                            nullptr, &m_showNormalsPipeline));
+  NVVK_DBG_NAME(m_showNormalsPipeline);
+
   // Auto-Exposure Pipelines
   compInfo.stage.pName = "Histogram";
   NVVK_FAIL_RETURN(vkCreateComputePipelines(m_device, nullptr, 1, &compInfo,
@@ -190,6 +205,7 @@ void VulkanToneMapPass::deinit()
   m_alloc->destroyBuffer(m_histogramBuffer);
 
   vkDestroyPipeline(m_device, m_tonemapPipeline, nullptr);
+  vkDestroyPipeline(m_device, m_showNormalsPipeline, nullptr);
   vkDestroyPipeline(m_device, m_histogramPipeline, nullptr);
   vkDestroyPipeline(m_device, m_exposurePipeline, nullptr);
   vkDestroyPipelineLayout(m_device, m_pipelineLayout, nullptr);
@@ -197,6 +213,7 @@ void VulkanToneMapPass::deinit()
 
   m_pipelineLayout = VK_NULL_HANDLE;
   m_tonemapPipeline = VK_NULL_HANDLE;
+  m_showNormalsPipeline = VK_NULL_HANDLE;
   m_device = VK_NULL_HANDLE;
 
   m_initialized = false;
@@ -210,7 +227,8 @@ void VulkanToneMapPass::deinit()
 void VulkanToneMapPass::runCompute(VkCommandBuffer cmd, const VkExtent2D& size,
                                    const shaderio::TonemapperData& tonemapper,
                                    const VkDescriptorImageInfo& inImage,
-                                   const VkDescriptorImageInfo& outImage)
+                                   const VkDescriptorImageInfo& outImage,
+                                   bool showNormals)
 /**********************************************************/
 {
   NVVK_DBG_SCOPE(cmd);  // <-- Helps to debug in NSight
@@ -243,7 +261,7 @@ void VulkanToneMapPass::runCompute(VkCommandBuffer cmd, const VkExtent2D& size,
                             writeSetContainer.data());
 
   // Run auto-exposure histogram/exposure if enabled
-  if (tonemapper.isActive && tonemapper.autoExposure)
+  if (!showNormals && tonemapper.isActive && tonemapper.autoExposure)
   {
     static bool firstRun = true;
     if (firstRun)
@@ -257,7 +275,8 @@ void VulkanToneMapPass::runCompute(VkCommandBuffer cmd, const VkExtent2D& size,
   }
 
   // Run tonemapper compute shader
-  vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_tonemapPipeline);
+  vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                    showNormals ? m_showNormalsPipeline : m_tonemapPipeline);
   VkExtent2D groupSize = nvvk::getGroupCounts(
       size, VkExtent2D{TONEMAP_WORKGROUP_SIZE, TONEMAP_WORKGROUP_SIZE});
   vkCmdDispatch(cmd, groupSize.width, groupSize.height, 1);

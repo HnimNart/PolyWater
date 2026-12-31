@@ -10,6 +10,7 @@ struct GraphFeatures
   bool depthPrepass = false;
   bool splitLighting = false;  // Keep shadows and sky light in own images
   bool lightmapPreview = false;
+  bool showNormals = false;  // Draw normals as colors instead of tone mapping
   RenderOutput toneMapInput = RenderOutput::Linear;
   RenderOutput shownOutput = RenderOutput::ToneMapped;  // Sampled by the UI
 

@@ -44,7 +44,8 @@ public:
   void runCompute(VkCommandBuffer cmd, const VkExtent2D& size,
                   const shaderio::TonemapperData& tonemapper,
                   const VkDescriptorImageInfo& inImage,
-                  const VkDescriptorImageInfo& outImage);
+                  const VkDescriptorImageInfo& outImage,
+                  bool showNormals);
 
 private:
   VulkanContextManager* m_core = nullptr;
@@ -59,6 +60,7 @@ private:
   nvvk::DescriptorPack m_descriptorPack;
   VkPipelineLayout m_pipelineLayout{};
   VkPipeline m_tonemapPipeline{};
+  VkPipeline m_showNormalsPipeline{};
   VkPipeline m_histogramPipeline{};
   VkPipeline m_exposurePipeline{};
 

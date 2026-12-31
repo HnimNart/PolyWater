@@ -64,6 +64,23 @@ void Tonemap(uint2 globalThreadID: SV_DispatchThreadID)
   outImage[int2(globalThreadID.xy)] = color;
 }
 
+// Shows signed normals as colors, by mapping [-1, 1] to [0, 1]
+/**********************************************************/
+[shader("compute")]
+[numthreads(TONEMAP_WORKGROUP_SIZE, TONEMAP_WORKGROUP_SIZE, 1)]
+void ShowNormals(uint2 globalThreadID: SV_DispatchThreadID)
+/**********************************************************/
+{
+  uint2 imageSize;
+  outImage.GetDimensions(imageSize.x, imageSize.y);
+
+  if(any(globalThreadID >= imageSize))
+    return;
+
+  float3 normal = InColorBuffer[globalThreadID].xyz;
+  outImage[globalThreadID] = float4(normal * 0.5 + 0.5, 1.0);
+}
+
 
 //////////////////////////////////////////////////////////////////////////////
 // Histogram Tonemapping
