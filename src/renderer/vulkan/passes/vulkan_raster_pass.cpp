@@ -19,8 +19,8 @@
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
 
 // Generated Shaders
-#include "_autogen/gltf_fragment.slang.h"
-#include "_autogen/gltf_raster.slang.h"
+#include "_autogen/scene_fragment.slang.h"
+#include "_autogen/scene_vertex.slang.h"
 
 namespace vkb
 {
@@ -256,10 +256,10 @@ void VulkanRasterPass::compileShaders()
   SCOPED_TIMER_FUNC();
 
   VkShaderModuleCreateInfo vertexCode = VulkanSlangCompiler::instance().compile(
-      "gltf_raster.slang", gltf_raster_slang);
+      "scene_vertex.slang", scene_vertex_slang);
   VkShaderModuleCreateInfo fragmentCode =
-      VulkanSlangCompiler::instance().compile("gltf_fragment.slang",
-                                              gltf_fragment_slang);
+      VulkanSlangCompiler::instance().compile("scene_fragment.slang",
+                                              scene_fragment_slang);
 
   const VkPushConstantRange pushConstantRange{
       .stageFlags = VK_SHADER_STAGE_ALL_GRAPHICS,

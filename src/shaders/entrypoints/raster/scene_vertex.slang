@@ -1,4 +1,4 @@
-#include "gltf_shared.h.slang"
+#include "raster_common.h.slang"
 #include "include/geometry/raster_position.h.slang"
 
 /**********************************************************/

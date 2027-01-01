@@ -8,8 +8,8 @@
 #include <nvvk/graphics_pipeline.hpp>
 #include <nvvk/specialization.hpp>
 
-#include "_autogen/gltf_meshlet.slang.h"
-#include "_autogen/gltf_task.slang.h"
+#include "_autogen/meshlet_mesh.slang.h"
+#include "_autogen/meshlet_task.slang.h"
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
@@ -307,8 +307,8 @@ void VulkanMeshletDrawer::createShaders()
   SCOPED_TIMER_FUNC();
 
   const VkShaderModuleCreateInfo taskCode =
-      VulkanSlangCompiler::instance().compile("gltf_task.slang",
-                                              gltf_task_slang);
+      VulkanSlangCompiler::instance().compile("meshlet_task.slang",
+                                              meshlet_task_slang);
   const WorkgroupSizes& sizes = m_context->getWorkgroupSizes();
   m_taskShader =
       createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
@@ -317,8 +317,8 @@ void VulkanMeshletDrawer::createShaders()
       createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
                    VK_SHADER_STAGE_MESH_BIT_EXT, "taskVisibleMain", sizes.task);
   m_meshShader =
-      createShader(VulkanSlangCompiler::instance().compile("gltf_meshlet.slang",
-                                                           gltf_meshlet_slang),
+      createShader(VulkanSlangCompiler::instance().compile("meshlet_mesh.slang",
+                                                           meshlet_mesh_slang),
                    VK_SHADER_STAGE_MESH_BIT_EXT, VK_SHADER_STAGE_FRAGMENT_BIT,
                    "meshMain", sizes.mesh);
 }

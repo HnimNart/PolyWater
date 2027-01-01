@@ -4,7 +4,7 @@
 #include <nvvk/default_structs.hpp>
 #include <nvvk/gbuffers.hpp>
 
-#include "_autogen/gltf_fragment.slang.h"
+#include "_autogen/scene_fragment.slang.h"
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
@@ -28,7 +28,7 @@ void VulkanMeshletPass::init()
 /**********************************************************/
 {
   const VkShaderModuleCreateInfo code = VulkanSlangCompiler::instance().compile(
-      "gltf_fragment.slang", gltf_fragment_slang);
+      "scene_fragment.slang", scene_fragment_slang);
   m_fragmentShader = m_meshlets->createShader(
       code, VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentMain");
   m_splitFragmentShader = m_meshlets->createShader(

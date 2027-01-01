@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#include "gltf_shared.h.slang"
+#include "raster_common.h.slang"
 #include "include/bsdf/pbr.h.slang"
 #include "shared/bindings.h"
 #include "shared/slang_types.h"

@@ -1,4 +1,4 @@
-#include "gltf_shared.h.slang"
+#include "raster_common.h.slang"
 #include "include/bsdf/diffuse.h.slang"
 #include "include/bsdf/pbr.h.slang"
 #include "include/core/checker.h.slang"

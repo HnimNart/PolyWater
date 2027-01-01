@@ -5,7 +5,7 @@
 #include <nvvk/gbuffers.hpp>
 #include <nvvk/graphics_pipeline.hpp>
 
-#include "_autogen/gltf_depth.slang.h"
+#include "_autogen/scene_depth.slang.h"
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
@@ -28,8 +28,8 @@ void VulkanDepthPrepass::init()
   NVVK_CHECK(vkCreatePipelineLayout(m_context->getDevice(), &layoutInfo,
                                     nullptr, &m_layout));
 
-  const auto code = VulkanSlangCompiler::instance().compile("gltf_depth.slang",
-                                                            gltf_depth_slang);
+  const auto code = VulkanSlangCompiler::instance().compile("scene_depth.slang",
+                                                            scene_depth_slang);
   const VkShaderCreateInfoEXT shaderInfo{
       .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT,
       .stage = VK_SHADER_STAGE_VERTEX_BIT,

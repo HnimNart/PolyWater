@@ -102,7 +102,7 @@ TEST(ShaderCompilerTest, CompilesShadowDenoiseShaders)
   };
   EXPECT_TRUE(compiles("shadow_denoise.slang"));
 
-  ASSERT_TRUE(compiles("gltf_fragment.slang"));
+  ASSERT_TRUE(compiles("scene_fragment.slang"));
   const std::string_view code(
       reinterpret_cast<const char*>(compiler.getSpirv()),
       compiler.getSpirvSize());
@@ -148,7 +148,7 @@ void main()
   compiler.defaultTarget();
   compiler.defaultOptions();
   EXPECT_TRUE(compiler.compileFile(source));
-  for (const char* name : {"sky_simple.slang", "gltf_fragment.slang"})
+  for (const char* name : {"sky_simple.slang", "scene_fragment.slang"})
   {
     const auto shader = core::findFile(name, core::getShaderDirs());
     ASSERT_FALSE(shader.empty()) << name;

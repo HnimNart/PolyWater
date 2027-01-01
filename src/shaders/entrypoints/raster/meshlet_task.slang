@@ -1,4 +1,4 @@
-#include "gltf_shared.h.slang"
+#include "raster_common.h.slang"
 
 WORKGROUP_SIZE_CONSTANT kWorkgroupSize = 32;
 

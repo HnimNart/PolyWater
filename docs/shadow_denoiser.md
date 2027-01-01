@@ -165,7 +165,7 @@ Hi-Z pyramid is built from.
 |---|---|
 | `src/shaders/include/light/split_lighting.h.slang` | The split, its packing and its reverse |
 | `src/shaders/include/light/direct_lighting.h.slang` | Direct lighting from all lights, split |
-| `src/shaders/entrypoints/raster/gltf_fragment.slang` | Materials of Raster and Meshlet |
+| `src/shaders/entrypoints/raster/scene_fragment.slang` | Materials of Raster and Meshlet |
 | `src/shaders/entrypoints/compute/shadow_denoise.slang` | Blur and recombination |
 | `src/shaders/include/core/bilateral.h.slang` | Weights of the blur |
 | `src/shaders/shared/shadow_denoise.h` | Bindings and push constants, shared with C++ |
