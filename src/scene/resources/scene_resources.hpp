@@ -11,7 +11,7 @@
 #include "core/camera.hpp"
 #include "light_resource_manager.hpp"
 #include "models/optimizer.hpp"
-#include "renderer/interfaces/device_assets_interface.hpp"
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "scene.hpp"
 #include "scene_resource_types.hpp"
 

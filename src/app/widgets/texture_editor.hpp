@@ -5,8 +5,8 @@
 #include <string>
 
 #include "asset_widgets.hpp"
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "core/image.hpp"
-#include "renderer/interfaces/device_assets_interface.hpp"
 #include "scene/resources/scene_resources.hpp"
 
 namespace app

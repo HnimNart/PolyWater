@@ -4,7 +4,7 @@
 
 #include <nvvk/profiler_vk.hpp>
 
-#include "app/gui_system_interface.hpp"
+#include "backend/interfaces/gui_system_interface.hpp"
 #include "render_backend_interface.hpp"
 #include "renderable_interface.hpp"
 #include "vulkan_context_manager.hpp"
@@ -44,7 +44,7 @@ private:
   // IRenderBackend private virtual hooks
   void doInitProfiler(core::ProfilerTimeline* timeline) override;
   IRenderContext* doBeginFrame() override;
-  void doRenderFrame(const std::vector<app::IAppElementPtr>& elements,
+  void doRenderFrame(const RenderCallback& render,
                      IRenderContext const& ctx) override;
   void doEndFrame(IRenderContext const& ctx) override;
   void doPresent() override;

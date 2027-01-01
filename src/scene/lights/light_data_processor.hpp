@@ -5,7 +5,7 @@
 
 #include <glm/glm.hpp>
 
-#include "renderer/interfaces/device_assets_interface.hpp"
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "scene/resources/scene.hpp"
 #include "shaders/shared/structs.h"
 

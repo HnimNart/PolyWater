@@ -9,7 +9,7 @@
 #include <backends/imgui_impl_vulkan.h>
 #include <vk_mem_alloc.h>  // Assuming VMA is included via this or similar
 
-#include "app/gui_system_interface.hpp"
+#include "backend/interfaces/gui_system_interface.hpp"
 #include "backend/vulkan/gui/vulkan_imgui_system.hpp"
 #include "core/profiler.hpp"
 #include "vulkan_context_manager.hpp"
@@ -159,20 +159,11 @@ IRenderContext* VulkanBackend::doBeginFrame()
 }
 
 /**********************************************************/
-void VulkanBackend::doRenderFrame(
-    const std::vector<std::shared_ptr<app::IAppElement>>& elements,
-    IRenderContext const& frame)
+void VulkanBackend::doRenderFrame(const RenderCallback& render,
+                                  IRenderContext const& frame)
 /**********************************************************/
 {
-  for (const std::shared_ptr<app::IAppElement>& e : elements)
-  {
-    e->callOnRender(frame);
-  }
-
-  for (const std::shared_ptr<app::IAppElement>& e : elements)
-  {
-    e->callOnEndFrame(frame);
-  }
+  render(frame);
 
   // Add swapchain semaphores
   if (m_windowHandle)

@@ -10,11 +10,9 @@
 
 #import <Metal/Metal.h>
 
-#import <app/widgets/fonts.hpp>
-#import <app/widgets/style.hpp>
 #import <core/file_operations.hpp>
 
-#import "app/app_info.hpp"
+#import "backend/interfaces/app_info.hpp"
 #import "backend/metal/core/metal_context_manager.hpp"
 #import "backend/metal/core/metal_render_context.hpp"
 
@@ -77,10 +75,8 @@ void MetalImGuiSystem::setupImGui(const app::ApplicationCreateInfo &info)
       core::utf8FromPath(core::getExecutablePath().replace_extension(".ini"));
 
   ImGui::LoadIniSettingsFromDisk(m_iniFilename.c_str());
-  app::Style{}.setStyle(false);
 
   configureImGuiIO(info);
-  initializeFonts();
   loadSettings(m_iniFilename.c_str());
 }
 
@@ -97,17 +93,6 @@ void MetalImGuiSystem::configureImGuiIO(
   io.ConfigFlags &= ~ImGuiConfigFlags_ViewportsEnable;
 
   io.IniFilename = m_iniFilename.c_str();
-}
-
-/**********************************************************/
-void MetalImGuiSystem::initializeFonts()
-/**********************************************************/
-{
-  ImGuiIO &io = ImGui::GetIO();
-
-  app::addDefaultFont();
-  io.FontDefault = app::getDefaultFont();
-  app::addMonospaceFont();
 }
 
 /******************************************************************************
@@ -232,16 +217,13 @@ void MetalImGuiSystem::onRender(const IRenderContext &ctx)
  *****************************************************************************/
 
 /**********************************************************/
-void MetalImGuiSystem::renderMenu(
-    const std::vector<std::shared_ptr<app::IAppElement>> &elements)
+void MetalImGuiSystem::renderMenu(const std::function<void()> &drawMenus)
 /**********************************************************/
 {
   setupImguiDock();
 
   if (ImGui::BeginMainMenuBar()) {
-    for (const auto &element : elements) {
-      element->callOnUIMenu();
-    }
+    drawMenus();
     ImGui::EndMainMenuBar();
   }
 }

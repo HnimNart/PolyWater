@@ -14,6 +14,8 @@ embed_app_version(${PROJECT_NAME})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     metal_backend
+    app_lib
+    core_lib
     common
     glfw
 )

@@ -4,11 +4,11 @@
 
 #include <memory>
 
-#include "renderable_interface.hpp"
+#include "backend/interfaces/gui_system_interface.hpp"
+#include "backend/interfaces/render_backend_interface.hpp"
 #include "metal_context_manager.hpp"
 #include "metal_render_context.hpp"
-#include "app/gui_system_interface.hpp"
-#include "backend/interfaces/render_backend_interface.hpp"
+#include "renderable_interface.hpp"
 
 namespace mtl
 {
@@ -52,8 +52,8 @@ private:
   // IRenderBackend private virtual hooks
   void doInitProfiler(core::ProfilerTimeline *timeline) override;
   IRenderContext *doBeginFrame() override;
-  void doRenderFrame(const std::vector<app::IAppElementPtr> &elements,
-                     IRenderContext const &ctx) override;
+  void doRenderFrame(const RenderCallback& render,
+                     IRenderContext const& ctx) override;
   void doEndFrame(IRenderContext const &ctx) override;
   void doPresent() override;
   void doAdvance() override;

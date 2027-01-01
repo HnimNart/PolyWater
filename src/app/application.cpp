@@ -1,17 +1,19 @@
 #include "application.hpp"
 
 #include <fmt/ranges.h>
+#include <imgui/imgui.h>
 #define NVLOGGER_ENABLE_FMT
 #include <utility>
 
 #include <app/widgets/fonts.hpp>
+#include <app/widgets/style.hpp>
 #include <core/file_operations.hpp>
 #include <core/logger.hpp>
 
+#include "backend/interfaces/gui_system_interface.hpp"
 #include "backend/interfaces/render_backend_interface.hpp"
 #include "backend/interfaces/render_context_interface.hpp"
 #include "core/progress_bar.hpp"
-#include "gui_system_interface.hpp"
 
 namespace app
 {
@@ -48,6 +50,7 @@ void Application::init(ApplicationCreateInfo const& info)
   }
 
   setupDefaultSettings();
+  setupStyleAndFonts();
   initializeBackend(info);
 
   m_running = true;
@@ -65,6 +68,16 @@ void Application::initializeBackend(const ApplicationCreateInfo& info)
   m_profileTimeline = m_profilerManager->createTimeline({.name = info.name});
   m_backend->initProfiler(m_profileTimeline);
 #endif
+}
+
+/**********************************************************/
+void Application::setupStyleAndFonts()
+/**********************************************************/
+{
+  Style{}.setStyle(false);
+  addDefaultFont();
+  ImGui::GetIO().FontDefault = getDefaultFont();
+  addMonospaceFont();
 }
 
 /**********************************************************/
@@ -233,7 +246,8 @@ void Application::headlessRun()
     IRenderContext* frameCtx = nullptr;
     if ((frameCtx = m_backend->beginFrame()))
     {
-      m_backend->renderFrame(m_elements, *frameCtx);
+      m_backend->renderFrame([this](const IRenderContext& ctx)
+                             { renderElements(ctx); }, *frameCtx);
       m_backend->endFrame(*frameCtx);
       m_backend->advance();
     }
@@ -247,6 +261,20 @@ void Application::headlessRun()
   for (std::shared_ptr<IAppElement>& e : m_elements)
   {
     e->onLastHeadlessFrame();
+  }
+}
+
+/**********************************************************/
+void Application::renderElements(const IRenderContext& ctx)
+/**********************************************************/
+{
+  for (const std::shared_ptr<IAppElement>& e : m_elements)
+  {
+    e->callOnRender(ctx);
+  }
+  for (const std::shared_ptr<IAppElement>& e : m_elements)
+  {
+    e->callOnEndFrame(ctx);
   }
 }
 
@@ -310,7 +338,14 @@ void Application::runFrame()
   // 2. Docking & Menus
   if (m_useMenubar)
   {
-    m_gui->renderMenu(m_elements);
+    m_gui->renderMenu(
+        [this]
+        {
+          for (const std::shared_ptr<IAppElement>& e : m_elements)
+          {
+            e->callOnUIMenu();
+          }
+        });
   }
 
   // Handle Viewport Updates
@@ -337,7 +372,8 @@ void Application::runFrame()
   IRenderContext* frameCtx = nullptr;
   if ((frameCtx = m_backend->beginFrame()))
   {
-    m_backend->renderFrame(m_elements, *frameCtx);
+    m_backend->renderFrame([this](const IRenderContext& ctx)
+                           { renderElements(ctx); }, *frameCtx);
     m_backend->endFrame(*frameCtx);
     m_backend->present();
     m_backend->advance();

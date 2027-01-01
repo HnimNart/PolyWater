@@ -13,8 +13,7 @@
 #include <cstdlib>
 #endif
 
-#include "app/app_element_interface.hpp"
-#include "app/gui_system_interface.hpp"
+#include "backend/interfaces/gui_system_interface.hpp"
 #include "core/profiler.hpp"
 #include "core/types.hpp"
 #include "render_context_interface.hpp"
@@ -39,6 +38,8 @@
 class IRenderBackend
 {
 public:
+  using RenderCallback = std::function<void(IRenderContext const&)>;
+
   virtual ~IRenderBackend() = default;
 
   /** @brief Returns a human-readable name used in profiler section labels.
@@ -129,10 +130,10 @@ public:
     return doBeginFrame();
   }
 
-  /** @brief Render the frame by dispatching to all registered elements. */
+  /** @brief Render the frame. The callback records the commands of the
+   *  application, before the backend adds its own work. */
   /**********************************************************/
-  void renderFrame(const std::vector<app::IAppElementPtr>& elements,
-                   IRenderContext const& ctx)
+  void renderFrame(const RenderCallback& render, IRenderContext const& ctx)
   /**********************************************************/
   {
 #ifdef PROFILE_APP
@@ -140,11 +141,11 @@ public:
     {
       const auto section =
           m_profileTimeline->frameSection(m_sectionNames.renderFrame);
-      doRenderFrame(elements, ctx);
+      doRenderFrame(render, ctx);
       return;
     }
 #endif
-    doRenderFrame(elements, ctx);
+    doRenderFrame(render, ctx);
   }
 
   /** @brief Complete the frame (submit GPU work). */
@@ -303,8 +304,8 @@ private:
   /** @brief Begin a new frame; returns nullptr to skip the frame. */
   virtual IRenderContext* doBeginFrame() = 0;
 
-  /** @brief Render all elements into the frame context. */
-  virtual void doRenderFrame(const std::vector<app::IAppElementPtr>& elements,
+  /** @brief Call the callback, then add the work of the backend. */
+  virtual void doRenderFrame(const RenderCallback& render,
                              IRenderContext const& ctx) = 0;
 
   /** @brief Submit GPU work for the completed frame. */

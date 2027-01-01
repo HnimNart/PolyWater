@@ -1,5 +1,4 @@
 add_library(render_interfaces
-    interfaces/device_assets_interface.hpp
     interfaces/renderer_interface.hpp
     interfaces/render_graph_interface.hpp
     interfaces/render_graph_interface.cpp
@@ -12,12 +11,16 @@ add_library(render_interfaces
     shader_manager.hpp
 )
 
+# Also linked into the shared app_lib
+set_target_properties(render_interfaces PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_link_libraries(render_interfaces
     PUBLIC
         common
+        core_lib
+        scene_lib
         glm
     PRIVATE
-        core_lib    
         fmt
         Slang
 )

@@ -11,7 +11,7 @@
 #include "core/image.hpp"
 #include "light_gizmo.hpp"
 #include "property_editor.hpp"
-#include "renderer/interfaces/device_assets_interface.hpp"
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "shaders/shared/structs.h"
 
 namespace

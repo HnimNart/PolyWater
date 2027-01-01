@@ -10,9 +10,9 @@
 #include <nvvk/semaphore.hpp>
 
 // Project Includes
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "core/image.hpp"
-#include "renderer/interfaces/device_assets_interface.hpp"
 #include "shaders/shared/bindings.h"
 
 // Forward Declarations

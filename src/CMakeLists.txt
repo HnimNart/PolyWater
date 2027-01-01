@@ -84,12 +84,6 @@ target_include_directories(${LIB_NAME} INTERFACE
     ${ROOT_DIR}/ext/stb
 )
 
-target_link_libraries(${LIB_NAME} INTERFACE
-    core_lib
-    app_lib
-    scene_lib
-)
-
 source_group("Sources" FILES ${LIB_SOURCES})
 
 add_subdirectory(core)
@@ -101,6 +95,14 @@ add_subdirectory(renderer)
 add_dependencies(core_lib generate_shaders)
 add_dependencies(scene_lib generate_shaders)
 add_dependencies(app_lib generate_shaders)
+
+# A shared library that uses a target it does not link fails here, instead of
+# getting the symbols from whatever the executable links
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    foreach(lib core_lib scene_lib app_lib)
+        target_link_options(${lib} PRIVATE "LINKER:--no-undefined")
+    endforeach()
+endif()
 
 source_group("Shaders\\Slang" FILES ${SHADER_SLANG_FILES})
 source_group("Shaders\\GLSL" FILES ${SHADER_GLSL_FILES})

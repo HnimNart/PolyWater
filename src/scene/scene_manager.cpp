@@ -6,7 +6,6 @@
 
 #include "core/math.hpp"
 #include "core/timers.hpp"
-#include "renderer/interfaces/renderer_interface.hpp"
 #include "scene_definition.hpp"
 
 namespace scene

@@ -10,7 +10,7 @@
 #include <glm/vec2.hpp>
 
 #include "app_element_interface.hpp"
-#include "app_info.hpp"
+#include "backend/interfaces/app_info.hpp"
 #include "backend/interfaces/render_backend_interface.hpp"
 #include "core/types.hpp"
 #include "frame_pacer.hpp"
@@ -93,12 +93,14 @@ private:
   // ---------------------------------------------------------------------------
   void runFrame();
   void headlessRun();
+  void renderElements(const IRenderContext& ctx);
 
   // ---------------------------------------------------------------------------
   // Initialization Helpers
   // ---------------------------------------------------------------------------
   void initGlfw(const ApplicationCreateInfo& info);
   void initializeBackend(const ApplicationCreateInfo& info);
+  void setupStyleAndFonts();
 
   // Window placement logic
   void testAndSetWindowSizeAndPos(const glm::uvec2& winSize);

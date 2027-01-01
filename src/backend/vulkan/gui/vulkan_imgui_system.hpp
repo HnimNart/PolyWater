@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "app/app_info.hpp"
-#include "app/gui_system_interface.hpp"
+#include "backend/interfaces/app_info.hpp"
+#include "backend/interfaces/gui_system_interface.hpp"
 #include "renderable_interface.hpp"
 
 struct GLFWwindow;
@@ -36,7 +36,7 @@ public:
   void render() override;
 
   // UI Rendering
-  void renderMenu(const std::vector<app::IAppElementPtr>& elements) override;
+  void renderMenu(const std::function<void()>& drawMenus) override;
   bool getWindowSize(const std::string& windowName, WindowSize& size) override;
   void setWindowSize(const WindowSize& size) override;
 
@@ -65,7 +65,6 @@ private:
   void setupImGui(const app::ApplicationCreateInfo& info);
   void destroyContext();
   void configureImGuiIO(const app::ApplicationCreateInfo& info);
-  void initializeFonts();
 
   // Vulkan Backend Helpers
   void initializeGlfwBackend(GLFWwindow* windowHandle);

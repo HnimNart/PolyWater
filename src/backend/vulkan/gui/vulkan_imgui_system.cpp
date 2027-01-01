@@ -25,11 +25,9 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
-#include <app/widgets/fonts.hpp>
-#include <app/widgets/style.hpp>
 #include <core/file_operations.hpp>
 
-#include "app/app_info.hpp"
+#include "backend/interfaces/app_info.hpp"
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "backend/vulkan/core/vulkan_frame_synchronization_manager.hpp"
 #include "backend/vulkan/core/vulkan_swapchain_render_manager.hpp"
@@ -94,10 +92,8 @@ void VulkanImGuiSystem::setupImGui(const app::ApplicationCreateInfo& info)
       core::utf8FromPath(core::getExecutablePath().replace_extension(".ini"));
 
   ImGui::LoadIniSettingsFromDisk(m_iniFilename.c_str());
-  app::Style{}.setStyle(false);
 
   configureImGuiIO(info);
-  initializeFonts();
   loadSettings(m_iniFilename.c_str());
 }
 
@@ -115,17 +111,6 @@ void VulkanImGuiSystem::configureImGuiIO(const app::ApplicationCreateInfo& info)
   }
 
   io.IniFilename = m_iniFilename.c_str();
-}
-
-/**********************************************************/
-void VulkanImGuiSystem::initializeFonts()
-/**********************************************************/
-{
-  ImGuiIO& io = ImGui::GetIO();
-
-  app::addDefaultFont();
-  io.FontDefault = app::getDefaultFont();
-  app::addMonospaceFont();
 }
 
 /******************************************************************************
@@ -265,18 +250,14 @@ void VulkanImGuiSystem::onRender(const IRenderContext& ctx)
  *****************************************************************************/
 
 /**********************************************************/
-void VulkanImGuiSystem::renderMenu(
-    const std::vector<std::shared_ptr<app::IAppElement>>& elements)
+void VulkanImGuiSystem::renderMenu(const std::function<void()>& drawMenus)
 /**********************************************************/
 {
   setupImguiDock();
 
   if (ImGui::BeginMainMenuBar())
   {
-    for (const auto& element : elements)
-    {
-      element->callOnUIMenu();
-    }
+    drawMenus();
     ImGui::EndMainMenuBar();
   }
 }

@@ -10,7 +10,7 @@
 #import <GLFW/glfw3.h>
 #import <GLFW/glfw3native.h>
 
-#import "app/gui_system_interface.hpp"
+#import "backend/interfaces/gui_system_interface.hpp"
 #import "backend/metal/gui/metal_imgui_system.hpp"
 #import "core/profiler.hpp"
 
@@ -185,18 +185,11 @@ IRenderContext *MetalBackend::doBeginFrame()
 }
 
 /**********************************************************/
-void MetalBackend::doRenderFrame(
-    const std::vector<app::IAppElementPtr> &elements,
-    IRenderContext const &ctx)
+void MetalBackend::doRenderFrame(const RenderCallback &render,
+                                 IRenderContext const &ctx)
 /**********************************************************/
 {
-  for (const auto &e : elements) {
-    e->callOnRender(ctx);
-  }
-
-  for (const auto &e : elements) {
-    e->callOnEndFrame(ctx);
-  }
+  render(ctx);
 
   // Draw registered renderables (e.g., MetalImGuiSystem).
   for (const auto &renderable : m_renderRegistry.getElements()) {

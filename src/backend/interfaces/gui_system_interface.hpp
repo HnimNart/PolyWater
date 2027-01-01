@@ -1,10 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <memory>
-#include <vector>
+#include <string>
 
 #include "app_info.hpp"
-#include "app_element_interface.hpp"
 #include "core/types.hpp"
 
 namespace app
@@ -28,8 +28,8 @@ public:
                              WindowSize& size) = 0;
   virtual void setWindowSize(const WindowSize& size) = 0;
 
-  virtual void
-  renderMenu(const std::vector<std::shared_ptr<IAppElement>>& elements) = 0;
+  // Calls drawMenus inside the main menu bar, if it is visible
+  virtual void renderMenu(const std::function<void()>& drawMenus) = 0;
 
   // Settings/Config
   virtual void setConfigFlags(unsigned int flags) = 0;

@@ -4,7 +4,7 @@
 
 #include <memory>
 
-#include "app/app_info.hpp"
+#include "backend/interfaces/app_info.hpp"
 
 // Forward declaration of the Objective-C++ implementation struct.
 // Defined in MetalContextManager.mm.

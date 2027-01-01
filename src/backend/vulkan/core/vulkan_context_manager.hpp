@@ -10,7 +10,7 @@
 #include <nvvk/swapchain.hpp>
 #include <nvvk/validation_settings.hpp>
 
-#include "app/app_info.hpp"
+#include "backend/interfaces/app_info.hpp"
 #include "shaders/shared/structs.h"
 
 namespace vkb

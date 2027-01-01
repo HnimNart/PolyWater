@@ -34,11 +34,12 @@ target_link_libraries(${LIB_NAME}
     PUBLIC
         imgui
         implot
-    PRIVATE
-        imguizmo
         backend_interfaces  
         core_lib
         scene_lib
+        render_interfaces
+    PRIVATE
+        imguizmo
 )
 
 if(TARGET CUDA::nvml)

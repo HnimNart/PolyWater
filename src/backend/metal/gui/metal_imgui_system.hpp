@@ -2,16 +2,16 @@
 
 #ifdef __APPLE__
 
+#include <imgui.h>
+
 #include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-
+#include "backend/interfaces/app_info.hpp"
+#include "backend/interfaces/gui_system_interface.hpp"
 #include "renderable_interface.hpp"
-#include "app/app_info.hpp"
-#include "app/gui_system_interface.hpp"
 
 struct GLFWwindow;
 
@@ -47,7 +47,7 @@ public:
   void render() override;
 
   // UI rendering
-  void renderMenu(const std::vector<std::shared_ptr<app::IAppElement>> &elements) override;
+  void renderMenu(const std::function<void()>& drawMenus) override;
   bool getWindowSize(const std::string &windowName, WindowSize &size) override;
   void setWindowSize(const WindowSize &size) override;
 
@@ -73,7 +73,6 @@ private:
   void setupImGui(const app::ApplicationCreateInfo &info);
   void destroyContext();
   void configureImGuiIO(const app::ApplicationCreateInfo &info);
-  void initializeFonts();
 
   // Metal backend helpers
   void initializeGlfwBackend(GLFWwindow *windowHandle);

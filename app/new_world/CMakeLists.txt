@@ -14,6 +14,10 @@ embed_app_version(${PROJECT_NAME})
 
 target_link_libraries(${PROJECT_NAME} PRIVATE
     vk_render
+    vk_backend
+    app_lib
+    scene_lib
+    core_lib
     common             
 )
 
