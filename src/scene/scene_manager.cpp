@@ -94,6 +94,8 @@ void SceneManager::buildSceneFromDefinition(
     info.roughnessFactor = fmaxf(1e-3f, matData.roughness);
     info.emission = matData.emission;
     info.ior = matData.ior;
+    info.sigma_t = matData.extinction;
+    info.asymmetry = matData.asymmetry;
     info.checkerColor = matData.checkerColor;
     info.checkerScale = matData.checkerScale;
     info.alphaCutoff = matData.alphaCutoff;

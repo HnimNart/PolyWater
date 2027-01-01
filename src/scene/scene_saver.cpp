@@ -84,6 +84,8 @@ scene::SceneDefinition currentSceneDefinition(
     saved.roughness = material.roughnessFactor;
     saved.emission = material.emission;
     saved.ior = material.ior;
+    saved.extinction = material.sigma_t;
+    saved.asymmetry = material.asymmetry;
     saved.checkerColor = material.checkerColor;
     saved.checkerScale = material.checkerScale;
     saved.alphaCutoff = material.alphaCutoff;
@@ -283,6 +285,8 @@ json makeJson(const scene::SceneDefinition& data)
         {"roughness", material.roughness},
         {"emission", toJson(material.emission)},
         {"ior", toJson(material.ior)},
+        {"extinction", toJson(material.extinction)},
+        {"asymmetry", toJson(material.asymmetry)},
     };
     if (!material.textureId.empty())
     {

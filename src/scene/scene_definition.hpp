@@ -36,6 +36,9 @@ struct DataMaterial
   glm::vec3 checkerColor{0.1f};
   float checkerScale{0.0f};  // Squares per UV unit, 0 is no checkerboard
   float alphaCutoff{0.0f};   // Less alpha is a hole, 0 is no cutout
+  // Only used by volumetric materials
+  glm::vec3 extinction{0.0f};
+  glm::vec3 asymmetry{0.0f};
 };
 
 struct DataInstance

@@ -92,6 +92,8 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   material.checkerColor = {0.1f, 0.2f, 0.3f};
   material.checkerScale = 6.0f;
   material.alphaCutoff = 0.5f;
+  material.sigma_t = {1.5f, 2.5f, 3.5f};
+  material.asymmetry = {0.2f, 0.4f, 0.6f};
   const auto materialId = resources.addMaterial(std::move(material), "edited");
 
   shaderio::Instance instance{};
@@ -166,6 +168,10 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   actual.meshPaths.clear();
   actual.instances.clear();
   loaded.buildSceneFromDefinition(actual, {});
+  const auto& loadedMaterial =
+      loaded.sceneResourceManager().getMaterials().at(0);
+  EXPECT_EQ(loadedMaterial.sigma_t, glm::vec3(1.5f, 2.5f, 3.5f));
+  EXPECT_EQ(loadedMaterial.asymmetry, glm::vec3(0.2f, 0.4f, 0.6f));
   const auto& loadedLight =
       loaded.sceneResourceManager().getPunctualLights().at(0);
   EXPECT_EQ(loadedLight.direction, light.direction);
