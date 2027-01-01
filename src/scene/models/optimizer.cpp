@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 #include <functional>
+#include <numeric>
 #include <span>
 #include <stdexcept>
 
@@ -488,6 +489,12 @@ void extractFromGltfPrimitive(const tinygltf::Model& model,
   if (tm.hasColors)
     tm.vertexStride += sizeof(glm::vec4);
 
+  if (primitive.indices < 0)
+  {
+    tm.indices.resize(vertexCount);
+    std::iota(tm.indices.begin(), tm.indices.end(), 0U);
+  }
+
   tm.vertexData.resize(vertexCount * tm.vertexStride);
   uint8_t* vOut = tm.vertexData.data();
 
@@ -626,18 +633,11 @@ OptimizedPayload processAndOptimizeGltf(const std::string& name,
                                         std::span<const SourceStamp> sources)
 /**********************************************************/
 {
-  std::vector<const tinygltf::Primitive*> primitives;
-  for (const auto& mesh : model.meshes)
-  {
-    for (const auto& primitive : mesh.primitives)
-    {
-      primitives.push_back(&primitive);
-    }
-  }
+  const auto primitives = getTrianglePrimitives(model);
   return buildModelPayload(
       name, cachePath / name, sources, primitives.size(),
       [&](size_t i, TempMesh& tm)
-      { extractFromGltfPrimitive(model, *primitives[i], tm); });
+      { extractFromGltfPrimitive(model, *primitives[i].primitive, tm); });
 }
 
 /**********************************************************/

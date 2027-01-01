@@ -110,6 +110,7 @@ else()
                                       test_parallel.cpp
                                       test_light_data_processor.cpp
                                       test_obj_utils.cpp
+                                      test_gltf_import.cpp
                                       test_mesh_cache.cpp
                                       test_physical_sky.cpp
                                       test_render_graph.cpp

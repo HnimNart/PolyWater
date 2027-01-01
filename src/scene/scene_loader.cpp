@@ -2,6 +2,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -100,6 +101,10 @@ void SceneLoader::parseAssets(const json& j, SceneDefinition& scene)
       int id = scene.addMesh(key, path);
     }
   }
+  // Names of the files above in loading order, if that is not by name
+  const auto order = JSON_VAL(j, "meshOrder", std::vector<std::string>{});
+  std::ranges::stable_sort(scene.meshPaths, {}, [&order](const DataMesh& mesh)
+                           { return std::ranges::find(order, mesh.name); });
   scene.removedMeshes =
       JSON_VAL(j, "removedMeshes", std::vector<std::string>{});
 

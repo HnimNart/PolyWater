@@ -130,7 +130,7 @@ SceneResourcesManager::loadModel(const std::string& filename, std::string name)
     auto meshIds = loadGltf(name, filename);
     if (!meshIds.empty())
     {
-      m_meshSourcePaths.insert_or_assign(name, filename);
+      addMeshSource(name, filename);
     }
     return meshIds;
   }
@@ -140,7 +140,7 @@ SceneResourcesManager::loadModel(const std::string& filename, std::string name)
     auto meshIds = loadObj(name, filename);
     if (!meshIds.empty())
     {
-      m_meshSourcePaths.insert_or_assign(name, filename);
+      addMeshSource(name, filename);
     }
     return meshIds;
   }
@@ -149,6 +149,17 @@ SceneResourcesManager::loadModel(const std::string& filename, std::string name)
     LOGE("Error: Unsupported file extension '%s' for file '%s'", ext.c_str(),
          filename.c_str());
     return {};
+  }
+}
+
+/**********************************************************/
+void SceneResourcesManager::addMeshSource(const std::string& name,
+                                          const std::string& filename)
+/**********************************************************/
+{
+  if (m_meshSourcePaths.insert_or_assign(name, filename).second)
+  {
+    m_meshSourceNames.push_back(name);
   }
 }
 
@@ -170,33 +181,62 @@ std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
   // just after reading them
   for (const auto& file : getBufferFiles(model, filename))
     sources.push_back(stampSourceFile(file));
-  if (model.meshes.empty())
+
+  const auto primitives = getTrianglePrimitives(model);
+  size_t primitiveCount = 0;
+  for (const auto& mesh : model.meshes)
+    primitiveCount += mesh.primitives.size();
+  if (primitives.size() < primitiveCount)
   {
-    LOGE("Error: GLTF file %s contains no meshes.", filename.c_str());
+    LOGW("Skipping %zu of %zu primitives of '%s': only triangle lists are "
+         "supported.\n",
+         primitiveCount - primitives.size(), primitiveCount, filename.c_str());
+  }
+  if (primitives.empty())
+  {
+    LOGW("No triangles to load in '%s'.\n", filename.c_str());
     return {};
   }
 
-  MeshID baseID = getNextFreeMeshID();
+  const MeshID baseID = getNextFreeMeshID();
+  std::vector<std::string> names(primitives.size());
+  // The first primitive of a mesh has the name of the mesh. All of these come
+  // first, so that the other primitives cannot take the name of a mesh.
+  for (const bool first : {true, false})
+  {
+    size_t meshStart = 0;
+    for (size_t i = 0; i < primitives.size(); ++i)
+    {
+      const size_t meshIndex = primitives[i].meshIndex;
+      if (meshIndex != primitives[meshStart].meshIndex)
+      {
+        meshStart = i;
+      }
+      if ((i == meshStart) != first)
+      {
+        continue;
+      }
+      std::string meshName = model.meshes[meshIndex].name;
+      if (meshName.empty())
+      {
+        meshName = name + "_" + std::to_string(meshIndex);
+      }
+      if (!first)
+      {
+        meshName += "_primitive" + std::to_string(i - meshStart);
+      }
+      names[i] = getUniqueName(m_meshMap, meshName);
+      m_meshMap[names[i]] = baseID + static_cast<MeshID>(i);
+    }
+  }
 
   std::vector<MeshID> meshIDs;
-  meshIDs.reserve(model.meshes.size());
-  for (size_t i = 0; i < model.meshes.size(); i++)
+  meshIDs.reserve(primitives.size());
+  for (const std::string& meshName : names)
   {
-    const auto& gltfMesh = model.meshes[i];
-    std::string subMeshName = gltfMesh.name;
-    if (subMeshName.empty())
-    {
-      subMeshName = name + "_" + std::to_string(i);  // Fallback if unnamed
-    }
-
-    std::string fullName = subMeshName;
-    std::string uniqueName = getUniqueName(m_meshMap, fullName);
-    MeshID currentID = baseID + static_cast<MeshID>(i);
-    m_meshMap[uniqueName] = currentID;
-    m_loadedMeshNames.push_back(uniqueName);
-
-    meshIDs.emplace_back(currentID);
-    LOGD("Registered: %s -> ID %d", uniqueName.c_str(), currentID);
+    meshIDs.push_back(baseID + static_cast<MeshID>(meshIDs.size()));
+    m_loadedMeshNames.push_back(meshName);
+    LOGD("Registered: %s -> ID %d", meshName.c_str(), meshIDs.back());
   }
 
   // Generate the optimized payload
@@ -204,7 +244,7 @@ std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
       core::getLowercasedStem(filename), model, core::getCacheDir(), sources);
 
   // Update Counters
-  m_pendingMeshes += model.meshes.size();
+  m_pendingMeshes += primitives.size();
   m_pendingOptimizedMesh.push_back(std::move(optimized));
 
   return meshIDs;
@@ -864,6 +904,7 @@ void SceneResourcesManager::clear()
   m_meshMap.clear();
   m_textureMap.clear();
   m_meshSourcePaths.clear();
+  m_meshSourceNames.clear();
   m_textureSourcePaths.clear();
   m_instanceMap.clear();
   m_instanceNames.clear();

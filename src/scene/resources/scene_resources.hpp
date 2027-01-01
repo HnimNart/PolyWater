@@ -215,6 +215,14 @@ public:
   {
     return m_meshSourcePaths;
   }
+  // The names of meshSourcePaths(), in the order that the files were loaded.
+  // Mesh IDs and the names of equally named meshes depend on it.
+  /**********************************************************/
+  const std::vector<std::string>& meshSourceNames() const
+  /**********************************************************/
+  {
+    return m_meshSourceNames;
+  }
   /**********************************************************/
   const std::unordered_map<std::string, std::string>& textureSourcePaths() const
   /**********************************************************/
@@ -254,6 +262,7 @@ private:
   std::vector<MeshID> loadObj(const std::string& name,
                               const std::string& filename);
 
+  void addMeshSource(const std::string& name, const std::string& filename);
   void uploadOptimizedMesh(OptimizedPayload&& payload);
   void uploadPendingTextures(bool immediate);
   void updateSceneInfo(const CameraPtr& camera);
@@ -300,6 +309,7 @@ private:
   std::vector<std::string> m_loadedMeshNames;  // By index, also if removed
   std::unordered_map<std::string, TextureID> m_textureMap;
   std::unordered_map<std::string, std::string> m_meshSourcePaths;
+  std::vector<std::string> m_meshSourceNames;  // In loading order
   std::unordered_map<std::string, std::string> m_textureSourcePaths;
   std::unordered_map<std::string, core::Image> m_textureImageMap;
   std::unordered_map<std::filesystem::path, TextureID> m_fileToTextureMap;

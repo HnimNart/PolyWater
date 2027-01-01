@@ -43,14 +43,14 @@ scene::SceneDefinition currentSceneDefinition(
   const auto textureNames = namesById(resources.textureMap());
   const auto meshNames = namesById(resources.meshMap());
 
-  for (const auto& [name, path] : resources.meshSourcePaths())
+  for (const std::string& name : resources.meshSourceNames())
   {
     const auto existing = std::find_if(
         data.meshPaths.begin(), data.meshPaths.end(),
         [&name](const scene::DataMesh& mesh) { return mesh.name == name; });
     if (existing == data.meshPaths.end())
     {
-      data.addMesh(name, path);
+      data.addMesh(name, resources.meshSourcePaths().at(name));
     }
   }
   for (const auto& [name, path] : resources.textureSourcePaths())
@@ -216,6 +216,15 @@ json makeJson(const scene::SceneDefinition& data)
   for (const auto& mesh : data.meshPaths)
   {
     assets["meshes"][mesh.name] = mesh.path;
+  }
+  // JSON objects are sorted by key
+  if (!std::ranges::is_sorted(data.meshPaths, {}, &scene::DataMesh::name))
+  {
+    assets["meshOrder"] = json::array();
+    for (const auto& mesh : data.meshPaths)
+    {
+      assets["meshOrder"].push_back(mesh.name);
+    }
   }
   assets["textures"] = json::object();
   for (const auto& texture : data.texturePaths)

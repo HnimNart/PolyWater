@@ -38,6 +38,17 @@ tinygltf::Model loadModel(const std::filesystem::path& filename);
 std::vector<std::filesystem::path>
 getBufferFiles(const tinygltf::Model& model,
                const std::filesystem::path& filename);
+
+struct GltfPrimitive
+{
+  size_t meshIndex = 0;  // In model.meshes
+  const tinygltf::Primitive* primitive = nullptr;
+};
+// Returns the primitives that can be drawn, by mesh. Each of them becomes a
+// mesh of the scene. Leaves out points, lines, strips, fans and compressed
+// data.
+std::vector<GltfPrimitive> getTrianglePrimitives(const tinygltf::Model& model);
+
 shaderio::MeshPrimitive extractGltfMesh(const tinygltf::Model& model,
                                         uint meshIdx);
 std::pair<glm::vec3, glm::vec3>

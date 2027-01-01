@@ -21,7 +21,7 @@ using TempMesh = scene::MeshBuildInput;
 // "PWMC". Files from before the header existed start with a value below 16.
 constexpr uint32_t kMeshCacheMagic = 0x434D5750;
 // Increase this when the file layout or the mesh processing changes.
-constexpr uint32_t kMeshCacheVersion = 2;
+constexpr uint32_t kMeshCacheVersion = 3;
 
 // The source stamps, vertex data, indices, meshlets, meshlet vertices and
 // meshlet triangles follow the header in this order, without padding.

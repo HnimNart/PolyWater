@@ -265,6 +265,42 @@ scene::getBufferFiles(const tinygltf::Model& model,
 }
 
 /**********************************************************/
+std::vector<scene::GltfPrimitive>
+scene::getTrianglePrimitives(const tinygltf::Model& model)
+/**********************************************************/
+{
+  const auto elementCount = [&model](int accessor) -> size_t
+  {
+    const bool hasData =
+        accessor >= 0 && model.accessors[accessor].bufferView >= 0;
+    return hasData ? model.accessors[accessor].count : 0;
+  };
+
+  std::vector<GltfPrimitive> result;
+  for (size_t i = 0; i < model.meshes.size(); ++i)
+  {
+    for (const auto& primitive : model.meshes[i].primitives)
+    {
+      const auto position = primitive.attributes.find("POSITION");
+      if (primitive.mode != TINYGLTF_MODE_TRIANGLES ||
+          position == primitive.attributes.end())
+      {
+        continue;
+      }
+      const size_t vertexCount = elementCount(position->second);
+      const size_t indexCount = primitive.indices >= 0
+                                    ? elementCount(primitive.indices)
+                                    : vertexCount;
+      if (vertexCount > 0 && indexCount > 0 && indexCount % 3 == 0)
+      {
+        result.push_back({i, &primitive});
+      }
+    }
+  }
+  return result;
+}
+
+/**********************************************************/
 shaderio::MeshPrimitive scene::extractGltfMesh(const tinygltf::Model& model,
                                                uint meshIdx)
 /**********************************************************/
