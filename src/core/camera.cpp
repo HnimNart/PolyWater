@@ -228,6 +228,22 @@ void CameraManipulator::dolly(glm::vec2 displacement,
   if (largerDisplacement >= 1.0f)
     return;
 
+  // Move toward the pivot, which stays at the same place on the screen. The
+  // interest moves to the same depth as the pivot.
+  if (m_mode == Examine && m_pivot)
+  {
+    const glm::vec3 viewDirection = directionVec / length;
+    const glm::vec3 eyeToPivot = *m_pivot - m_current.eye;
+    const float depth = glm::dot(eyeToPivot, viewDirection);
+    if (depth > 0.000001f)
+    {
+      m_current.eye += eyeToPivot * largerDisplacement;
+      m_current.ctr =
+          m_current.eye + viewDirection * depth * (1.f - largerDisplacement);
+      return;
+    }
+  }
+
   directionVec *= largerDisplacement;
 
   // Not going up
@@ -332,7 +348,7 @@ void CameraManipulator::motion(const glm::vec2& screenDisplacement,
       float(screenDisplacement.x - m_mouse[0]) / float(m_windowSize.x),
       float(screenDisplacement.y - m_mouse[1]) / float(m_windowSize.y),
   };
-  if (m_invertMouse)
+  if (m_invertMouse && (action == Orbit || action == LookAround))
   {
     displacement *= -1.f;
   }
@@ -340,8 +356,8 @@ void CameraManipulator::motion(const glm::vec2& screenDisplacement,
   switch (action)
   {
     case Orbit:
-      if (m_orbitPivot)
-        orbitAround(*m_orbitPivot, displacement);
+      if (m_pivot)
+        orbitAround(*m_pivot, displacement);
       else
         orbit(displacement, false);
       break;
@@ -437,7 +453,7 @@ CameraManipulator::mouseMove(glm::vec2 screenDisplacement, const Inputs& inputs)
   else if (inputs.mmb)
     curAction = Pan;
   else if (inputs.rmb)
-    curAction = Dolly;
+    curAction = LookAround;
 
   if (curAction != NoAction)
     motion(screenDisplacement, curAction);
@@ -453,17 +469,16 @@ CameraManipulator::mouseMove(glm::vec2 screenDisplacement, const Inputs& inputs)
 void CameraManipulator::wheel(float value, const Inputs& inputs)
 /**********************************************************/
 {
-  float deltaX = (value * fabsf(value)) / static_cast<float>(m_windowSize.x);
-
   if (inputs.shift)
   {
-    setFov(m_current.fov + value);
+    setFov(m_current.fov - 3.f * value);
   }
   else
   {
     // Dolly in or out. CTRL key keeps center fixed, which has for side effect
     // to adjust the speed for fly/walk mode
-    dolly(glm::vec2(deltaX), inputs.ctrl);
+    // Each notch covers 10% of the distance, and the same notch back undoes it
+    dolly({1.f - std::pow(0.9f, value), 0.f}, inputs.ctrl);
     updateLookatMatrix();
   }
 }
@@ -541,7 +556,7 @@ const std::string& CameraManipulator::getHelp()
   static std::string helpText = "LMB: rotate around the target\n"
                                 "LMB click: Select object or light\n"
                                 "Esc: Deselect\n"
-                                "RMB: Dolly in/out\n"
+                                "RMB: Look around\n"
                                 "MMB: Pan along view plane\n"
                                 "LMB + Shift: Dolly in/out\n"
                                 "LMB + Ctrl: Pan\n"

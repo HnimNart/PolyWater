@@ -39,8 +39,8 @@ namespace core
   It allow to simply do
   - Orbit        (LMB)
   - Pan          (LMB + CTRL  | MMB)
-  - Dolly        (LMB + SHIFT | RMB)
-  - Look Around  (LMB + ALT   | LMB + CTRL + SHIFT)
+  - Dolly        (LMB + SHIFT)
+  - Look Around  (RMB | LMB + ALT | LMB + CTRL + SHIFT)
 
   In a various ways:
   - examiner(orbit around object)
@@ -192,7 +192,7 @@ public:
     return m_speed;
   }
 
-  // Reverse the camera movement when dragging with the mouse
+  // Reverse the mouse when orbiting and looking around
   void setInvertMouse(bool invert)
   {
     m_invertMouse = invert;
@@ -212,11 +212,11 @@ public:
     return m_mouse;
   }
 
-  // World position to orbit around. Without one, the camera orbits around the
-  // center of interest.
-  void setOrbitPivot(const std::optional<glm::vec3>& pivot)
+  // World position to orbit around and to zoom to. Without one, the camera uses
+  // the center of interest.
+  void setPivot(const std::optional<glm::vec3>& pivot)
   {
-    m_orbitPivot = pivot;
+    m_pivot = pivot;
   }
 
   // Main function which is called to apply a camera motion.
@@ -226,7 +226,8 @@ public:
   // This is called when moving with keys (ex. WASD)
   void keyMotion(glm::vec2 delta, Actions action);
 
-  // To call when the mouse wheel change
+  // To call when the mouse wheel change, with the number of notches. Positive
+  // values move forward.
   void wheel(float value, const Inputs& inputs);
 
   // Retrieve the screen dimension
@@ -337,7 +338,7 @@ protected:
   float m_speed = 3.f;
   glm::vec2 m_mouse = glm::vec2(0.f, 0.f);
   bool m_invertMouse = true;
-  std::optional<glm::vec3> m_orbitPivot;
+  std::optional<glm::vec3> m_pivot;
 
   Modes m_mode = Examine;
 };

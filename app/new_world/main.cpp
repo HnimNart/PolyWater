@@ -93,8 +93,8 @@ int main(int argc, char** argv)
   application.addElement(windowMenu);
   application.addElement(logger);
   application.addElement(renderElement);
-  application.addElement(elemCamera);
   application.addElement(selectionPicker);
+  application.addElement(elemCamera);
 
   // =========================================================================
   // Connect Elements & Set up Callbacks (Wiring)

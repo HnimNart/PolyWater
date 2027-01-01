@@ -39,12 +39,9 @@ void app::ElementCamera::updateCamera(
   if (!app::isWindowHovered(viewportWindow))
     return;
 
-  const ImVec2 mousePos = ImGui::GetMousePos();
-
   // The mouse is moving an object, not the camera
   if (app::TransformGizmo::isDragging())
   {
-    cameraManip->setMousePosition({mousePos.x, mousePos.y});
     return;
   }
 
@@ -117,28 +114,22 @@ void app::ElementCamera::updateCamera(
     }
   }
 
-  if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) ||
-      ImGui::IsMouseClicked(ImGuiMouseButton_Middle) ||
-      ImGui::IsMouseClicked(ImGuiMouseButton_Right))
-  {
-    cameraManip->setMousePosition({mousePos.x, mousePos.y});
-  }
-
   if (inputs.lmb || ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 1.0F) ||
       ImGui::IsMouseDragging(ImGuiMouseButton_Right, 1.0F))
   {
+    // Only use the movement of this frame, so that the camera does not jump
+    // when the drag starts or comes back to the viewport
+    const ImVec2 mousePos = ImGui::GetMousePos();
+    const ImVec2 mouseDelta = ImGui::GetIO().MouseDelta;
+    cameraManip->setMousePosition(
+        {mousePos.x - mouseDelta.x, mousePos.y - mouseDelta.y});
     cameraManip->mouseMove({mousePos.x, mousePos.y}, inputs);
-  }
-  else if (ImGui::IsMouseDown(ImGuiMouseButton_Left))
-  {
-    // Follow the mouse, so that the camera does not jump when the drag starts
-    cameraManip->setMousePosition({mousePos.x, mousePos.y});
   }
 
   // Mouse Wheel
   if (ImGui::GetIO().MouseWheel != 0.0F)
   {
-    cameraManip->wheel(ImGui::GetIO().MouseWheel * -3.f, inputs);
+    cameraManip->wheel(ImGui::GetIO().MouseWheel, inputs);
   }
 }
 /**********************************************************/

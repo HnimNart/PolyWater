@@ -374,15 +374,19 @@ static bool QuickActionsBar(std::shared_ptr<core::CameraManipulator> cameraM,
                              ImGuiWindowFlags_AlwaysAutoResize))
   {
     ImGui::Text("Camera Controls:");
-    ImGui::BulletText("Left Mouse: Orbit/Pan/Dolly (depends on mode)");
+    ImGui::BulletText("Left Mouse: Orbit (Examine) or look around (Fly, Walk)");
     ImGui::BulletText("Right Mouse: Look around");
-    ImGui::BulletText("Middle Mouse: Pan");
-    ImGui::BulletText("Mouse Wheel: Zoom (change FOV)");
+    ImGui::BulletText("Alt + Left Mouse: Look around (Examine) or orbit");
+    ImGui::BulletText("Middle Mouse or Ctrl + Left Mouse: Pan");
+    ImGui::BulletText("Shift + Left Mouse: Move in/out");
+    ImGui::BulletText("Mouse Wheel: Move in/out");
+    ImGui::BulletText("Shift + Mouse Wheel: Change FOV");
     ImGui::BulletText("WASD: Move camera");
-    ImGui::BulletText("Q/E: Roll camera");
+    ImGui::BulletText("Arrows: Move camera left/right/up/down");
+    ImGui::BulletText("Shift/Ctrl + keys: Move faster/slower");
     ImGui::Spacing();
     ImGui::Text("Navigation Modes:");
-    ImGui::BulletText("Examine: Orbit around center point");
+    ImGui::BulletText("Examine: Orbit around the point under the mouse");
     ImGui::BulletText("Fly: Free movement in 3D space");
     ImGui::BulletText("Walk: Movement constrained to horizontal plane");
 
@@ -657,7 +661,8 @@ OtherSettingsSection(std::shared_ptr<core::CameraManipulator> cameraM,
 
       bool invertMouse = cameraM->getInvertMouse();
       changed |= PE::Checkbox("Invert mouse", &invertMouse,
-                              "Reverse the camera movement when dragging");
+                              "Reverse the mouse when orbiting and "
+                              "looking around");
       cameraM->setInvertMouse(invertMouse);
 
       PE::end();

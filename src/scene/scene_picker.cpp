@@ -162,8 +162,6 @@ std::optional<RayHit> InstanceAccelerator::intersect(const glm::vec3& origin,
                                                      float tmax) const
 /**********************************************************/
 {
-  SCOPED_TIMER_FUNC();
-
   if (!m_scene || m_tlas.nodes.empty())
   {
     return std::nullopt;

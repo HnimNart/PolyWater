@@ -46,10 +46,13 @@ void app::SelectionPickerElement::onUIRender()
   {
     m_clickPending = !m_blocked && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt &&
                      app::isWindowHovered(ImGui::FindWindowByName("Viewport"));
+  }
 
-    // A drag from here orbits around what is under the mouse
+  // The camera orbits around and zooms to what is under the mouse
+  if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || io.MouseWheel != 0.0F)
+  {
     const ImVec2 mousePos = ImGui::GetMousePos();
-    m_camera->setOrbitPivot(pickPosition(glm::vec2(mousePos.x, mousePos.y)));
+    m_camera->setPivot(pickPosition(glm::vec2(mousePos.x, mousePos.y)));
   }
 
   if (!m_clickPending || !ImGui::IsMouseReleased(ImGuiMouseButton_Left))
