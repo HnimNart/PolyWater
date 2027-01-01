@@ -54,7 +54,7 @@ RasterTargets rasterTargets(const VulkanRenderContext& ctx)
     if (kTargets[i] == RenderOutput::Linear)
     {
       // The sky pass has already drawn the background
-      if (light.useSky)
+      if (light.useSky || light.useEnv)
         attachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
       attachment.clearValue.color = {light.backgroundColor.x,
                                      light.backgroundColor.y,

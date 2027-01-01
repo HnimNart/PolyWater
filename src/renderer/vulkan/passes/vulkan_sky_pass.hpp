@@ -1,5 +1,7 @@
 #pragma once
 
+#include <nvvk/descriptors.hpp>
+
 #include "backend/vulkan/core/vulkan_context_manager.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 
@@ -10,10 +12,12 @@
 namespace vkb
 {
 
+// Draws the background: the sky or the environment map
 class VulkanSkyPass final : public IRenderPass
 {
 public:
-  explicit VulkanSkyPass(VulkanContextManager* context);
+  VulkanSkyPass(VulkanContextManager* context,
+                const nvvk::DescriptorPack& descPack);
   void init() override;
   void setup(PassBuilder& builder) override;
   void deinit() override;
@@ -26,6 +30,7 @@ public:
 private:
   VulkanContextManager* m_core = nullptr;
   VkDevice m_device = VK_NULL_HANDLE;
+  const nvvk::DescriptorPack& m_descPack;
 
   // Combined Vulkan Resources
   VkDescriptorSetLayout m_descriptorSetLayout = VK_NULL_HANDLE;

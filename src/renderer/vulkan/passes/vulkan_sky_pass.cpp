@@ -16,7 +16,9 @@ namespace vkb
 {
 
 /**********************************************************/
-VulkanSkyPass::VulkanSkyPass(VulkanContextManager* context) : m_core(context)
+VulkanSkyPass::VulkanSkyPass(VulkanContextManager* context,
+                             const nvvk::DescriptorPack& descPack) :
+    m_core(context), m_descPack(descPack)
 /**********************************************************/
 {
 }
@@ -48,13 +50,17 @@ void VulkanSkyPass::init()
   auto pushConstantRanges = std::to_array<VkPushConstantRange>({
       {.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT,
        .offset = 0,
-       .size = sizeof(shaderio::SkySimpleParameters) + sizeof(glm::mat4)},
+       .size = sizeof(shaderio::PushConstant)},
   });
+
+  // Set 0: scene textures, set 1: output image
+  const VkDescriptorSetLayout layouts[] = {m_descPack.getLayout(),
+                                           m_descriptorSetLayout};
 
   const VkPipelineLayoutCreateInfo pipeLayoutInfo{
       .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-      .setLayoutCount = 1,
-      .pSetLayouts = &m_descriptorSetLayout,
+      .setLayoutCount = uint32_t(std::size(layouts)),
+      .pSetLayouts = layouts,
       .pushConstantRangeCount = uint32_t(pushConstantRanges.size()),
       .pPushConstantRanges = pushConstantRanges.data(),
   };
@@ -72,8 +78,8 @@ void VulkanSkyPass::init()
       .codeSize = sky_simple_slang_spirv.size_bytes(),
       .pCode = sky_simple_slang_spirv.data(),
       .pName = "main",
-      .setLayoutCount = 1,
-      .pSetLayouts = &m_descriptorSetLayout,
+      .setLayoutCount = uint32_t(std::size(layouts)),
+      .pSetLayouts = layouts,
       .pushConstantRangeCount = uint32_t(pushConstantRanges.size()),
       .pPushConstantRanges = pushConstantRanges.data(),
       .pSpecializationInfo = specialization.getSpecializationInfo(),
@@ -94,9 +100,9 @@ void VulkanSkyPass::execute(IRenderContext& ctx)
 /**********************************************************/
 {
   const auto& vkCtx = VulkanRenderContext::get(ctx);
-  const auto& sceneInfo = vkCtx.sceneResources->sceneInfo;
+  const shaderio::Light& light = vkCtx.sceneResources->sceneInfo.light;
 
-  if (!sceneInfo.light.useSky)
+  if (!light.useSky && !light.useEnv)
     return;
 
 #ifdef PROFILE_APP
@@ -114,18 +120,13 @@ void VulkanSkyPass::execute(IRenderContext& ctx)
   const VkShaderStageFlagBits stages[] = {VK_SHADER_STAGE_COMPUTE_BIT};
   vkCmdBindShadersEXT(vkCtx.cmdBuffer, 1, stages, &m_shader);
 
-  // Calculate View-Projection Inverse (Camera directions)
-  glm::mat4 viewNoTrans = sceneInfo.viewMatrix;
-  viewNoTrans[3] = {0.0f, 0.0f, 0.0f, 1.0f};
-  glm::mat4 invMvp = glm::inverse(sceneInfo.projMatrix * viewNoTrans);
+  vkCmdPushConstants(vkCtx.cmdBuffer, m_pipelineLayout,
+                     VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                     sizeof(shaderio::PushConstant), &vkCtx.pushValues);
 
-  // Push Constants
-  vkCmdPushConstants(
-      vkCtx.cmdBuffer, m_pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT, 0,
-      sizeof(shaderio::SkySimpleParameters), &sceneInfo.light.skySimpleParam);
-  vkCmdPushConstants(
-      vkCtx.cmdBuffer, m_pipelineLayout, VK_SHADER_STAGE_COMPUTE_BIT,
-      sizeof(shaderio::SkySimpleParameters), sizeof(glm::mat4), &invMvp);
+  vkCmdBindDescriptorSets(vkCtx.cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
+                          m_pipelineLayout, 0, 1, m_descPack.getSetPtr(), 0,
+                          nullptr);
 
   // Update Push Descriptor
   VkDescriptorImageInfo ioInfo =
@@ -138,7 +139,7 @@ void VulkanSkyPass::execute(IRenderContext& ctx)
       .pImageInfo = &ioInfo,
   };
   vkCmdPushDescriptorSetKHR(vkCtx.cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
-                            m_pipelineLayout, 0, 1, &write);
+                            m_pipelineLayout, 1, 1, &write);
 
   const VkExtent2D groups =
       nvvk::getGroupCounts(size, m_core->getWorkgroupSizes().compute);

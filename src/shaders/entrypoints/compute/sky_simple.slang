@@ -19,18 +19,12 @@
 
 [[vk::constant_id(0)]] const uint kWorkgroupSize = 16;
 
+#include "include/light/envmap.h.slang"
 #include "include/light/simple_sky.h.slang"
+#include "shared/bindings.h"
+#include "shared/structs.h"
 
-struct PushConstants
-{
-  SkySimpleParameters skyParams;
-  float4x4 transformMatrix;
-};
-
-// clang-format off
-[[vk::push_constant]]                       ConstantBuffer<PushConstants>   pushConst;
-[[vk::binding(SkyBindings::eSkyOutImage)]]  RWTexture2D<float4>             outImage;
-// clang-format on
+[[vk::binding(SkyBindings::eSkyOutImage, 1)]] RWTexture2D<float4> outImage;
 
 /**********************************************************/
 [shader("compute")]
@@ -46,11 +40,21 @@ void main(uint3 globalThreadID: SV_DispatchThreadID)
 
     float2 screenPos = (float2(globalThreadID.xy) + 0.5F) / float2(imageSize) * 2.0 - 1.0;
 
-    float4 transformed = mul(float4(screenPos, 1.0F, 1.0F), pushConst.transformMatrix);
-    float3 rayDir = normalize(transformed.xyz);
+    SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
+    float4 target = mul(float4(screenPos, 1.0F, 1.0F), sceneInfo->projInvMatrix);
+    float3 rayDir = normalize(mul(float4(target.xyz, 0.0F), sceneInfo->viewInvMatrix).xyz);
 
-    SimpleSkySampler sky = SimpleSkySampler(pushConst.skyParams);
-    float3 skyColor = sky.eval(float3(0.0f), rayDir).color;
+    float3 skyColor;
+    if (sceneInfo->light.useEnv == 1)
+    {
+        EnvmapSampler env = EnvmapSampler(sceneInfo->light.envmapLight, textures);
+        skyColor = env.eval(float3(0.0f), rayDir).color;
+    }
+    else
+    {
+        SimpleSkySampler sky = SimpleSkySampler(sceneInfo->light.skySimpleParam);
+        skyColor = sky.eval(float3(0.0f), rayDir).color;
+    }
 
     outImage[int2(globalThreadID.xy)] = float4(skyColor, 1);
 }

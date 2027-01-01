@@ -50,7 +50,8 @@ VulkanPipelineManager::VulkanPipelineManager()
 #endif
         auto& descriptorPack = settings.assetManager->getDesriptorPack();
 
-        graph->addPass(std::make_unique<VulkanSkyPass>(settings.context));
+        graph->addPass(
+            std::make_unique<VulkanSkyPass>(settings.context, descriptorPack));
         graph->addPass(std::make_unique<VulkanDepthPrepass>(
             settings.context, settings.assetManager));
         graph->addPass(std::make_unique<VulkanRasterPass>(
@@ -85,7 +86,8 @@ VulkanPipelineManager::VulkanPipelineManager()
 #else
         auto graph = std::make_unique<RenderGraph>("Meshlet");
 #endif
-        graph->addPass(std::make_unique<VulkanSkyPass>(settings.context));
+        graph->addPass(std::make_unique<VulkanSkyPass>(
+            settings.context, settings.assetManager->getDesriptorPack()));
         auto meshlets = std::make_shared<VulkanMeshletDrawer>(
             settings.context, settings.assetManager, settings.hiZTexture,
             settings.accel);
