@@ -2,16 +2,18 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
+#include <vector>
 
 #include <glm/ext/quaternion_transform.hpp>
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "core/camera.hpp"
 #include "core/image.hpp"
 #include "light_gizmo.hpp"
 #include "property_editor.hpp"
-#include "backend/interfaces/device_assets_interface.hpp"
 #include "shaders/shared/structs.h"
 
 namespace
@@ -96,39 +98,37 @@ void LightEditor::renderGizmos(std::span<const shaderio::PunctualLight> lights,
 }
 
 /**********************************************************/
-scene::LightChangedBitMask
-LightEditor::render(scene::SceneResourcesManager& resources,
-                    const std::shared_ptr<IDeviceAssets>& deviceResources)
+void LightEditor::render(scene::SceneResourcesManager& resources,
+                         const std::shared_ptr<IDeviceAssets>& deviceResources)
 /**********************************************************/
 {
-  shaderio::SceneInfo& sceneInfo = resources.sceneInfo();
+  shaderio::Light environment = resources.sceneInfo().light;
   namespace PE = app;
 
-  // Initialize as None (0)
-  uint32_t mask = scene::LightChangedBitMask::NoneChanged;
+  bool environmentChanged = false;
 
   // Environment Type Selection (Radio Buttons)
   if (PE::begin("EnvTypeTable"))
   {
-    if (PE::RadioButton("Physical Sky", sceneInfo.light.useSky))
+    if (PE::RadioButton("Physical Sky", environment.useSky))
     {
-      sceneInfo.light.useSky = true;
-      sceneInfo.light.useEnv = false;
-      mask |= scene::LightChangedBitMask::EnvmapChanged;
+      environment.useSky = true;
+      environment.useEnv = false;
+      environmentChanged = true;
     }
-    if (sceneInfo.light.envmapLight.totalSum > 0 &&
-        PE::RadioButton("HDR Environment", sceneInfo.light.useEnv))
+    if (environment.envmapLight.totalSum > 0 &&
+        PE::RadioButton("HDR Environment", environment.useEnv))
     {
-      sceneInfo.light.useEnv = true;
-      sceneInfo.light.useSky = false;
-      mask |= scene::LightChangedBitMask::EnvmapChanged;
+      environment.useEnv = true;
+      environment.useSky = false;
+      environmentChanged = true;
     }
-    bool useSolid = !sceneInfo.light.useSky && !sceneInfo.light.useEnv;
+    bool useSolid = !environment.useSky && !environment.useEnv;
     if (PE::RadioButton("Solid Color", useSolid))
     {
-      sceneInfo.light.useSky = false;
-      sceneInfo.light.useEnv = false;
-      mask |= scene::LightChangedBitMask::EnvmapChanged;
+      environment.useSky = false;
+      environment.useEnv = false;
+      environmentChanged = true;
     }
     PE::end();
   }
@@ -136,16 +136,16 @@ LightEditor::render(scene::SceneResourcesManager& resources,
   ImGui::Separator();
 
   // Specific Settings based on selection
-  if (sceneInfo.light.useSky)
+  if (environment.useSky)
   {
-    if (m_skyEditor.renderSimpleParameters(sceneInfo.light.skySimpleParam))
+    if (m_skyEditor.renderSimpleParameters(environment.skySimpleParam))
     {
-      mask |= scene::LightChangedBitMask::EnvmapChanged;
+      environmentChanged = true;
     }
   }
-  else if (sceneInfo.light.useEnv)
+  else if (environment.useEnv)
   {
-    auto& env = sceneInfo.light.envmapLight;
+    auto& env = environment.envmapLight;
     if (PE::begin("EnvParamsTable"))
     {
       const core::Image& envmapImage = resources.getEnvmap();
@@ -177,7 +177,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       // --- PARAMETERS ---
       if (PE::DragFloat("Intensity", &env.scale, 0.1f, 0.0f, 10.0f))
       {
-        mask |= scene::LightChangedBitMask::EnvmapChanged;
+        environmentChanged = true;
       }
 
       if (PE::DragFloat("Rotation (Azimuth)", &env.rotationAzimuthDegree, 1.0f,
@@ -186,7 +186,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
         env.rotation = glm::rotate(glm::mat4(1.0f),
                                    glm::radians(env.rotationAzimuthDegree),
                                    glm::vec3(0, 1, 0));
-        mask |= scene::LightChangedBitMask::EnvmapChanged;
+        environmentChanged = true;
       }
 
       // --- TECHNICAL INFO ---
@@ -202,7 +202,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       // --- ACTIONS ---
       if (PE::Button("Reload Map", ImVec2(-1, 0)))
       {
-        mask |= scene::LightChangedBitMask::EnvmapChanged;
+        environmentChanged = true;
       }
 
       PE::entry(
@@ -233,10 +233,10 @@ LightEditor::render(scene::SceneResourcesManager& resources,
         else
         {
           env.totalSum = 0;
-          sceneInfo.light.useEnv = false;
-          sceneInfo.light.useSky = true;
+          environment.useEnv = false;
+          environment.useSky = true;
         }
-        mask |= scene::LightChangedBitMask::EnvmapChanged;
+        environmentChanged = true;
       }
     }
   }
@@ -245,16 +245,21 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     if (PE::begin("SolidColorTable"))
     {
       if (PE::ColorEdit3("Background Color",
-                         (float*) &sceneInfo.light.backgroundColor))
+                         (float*) &environment.backgroundColor))
       {
-        mask |= scene::LightChangedBitMask::EnvmapChanged;
+        environmentChanged = true;
       }
       PE::end();
     }
   }
 
+  if (environmentChanged)
+  {
+    resources.setEnvironment(environment);
+  }
+
   // Punctual Lights Section
-  auto& lights = resources.getPunctualLights();
+  std::vector<shaderio::PunctualLight> lights = resources.getPunctualLights();
   char punctualHeader[64];
   std::snprintf(punctualHeader, sizeof(punctualHeader),
                 "Punctual Lights (%d/%d)##PunctualLights",
@@ -262,6 +267,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
   if (ImGui::TreeNodeEx(punctualHeader, ImGuiTreeNodeFlags_DefaultOpen))
   {
+    bool lightsChanged = false;
     ImGui::Checkbox("Show Light Gizmos (Ctrl+L)###ShowLightGizmos",
                     &m_showGizmos);
 
@@ -274,16 +280,13 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       newLight.color = glm::vec3(1.0f);
       newLight.intensity = 10.0f;
       newLight.coneAngle = glm::radians(45.0f);
-      mask |= scene::LightChangedBitMask::PunctualLightChanged;
+      lightsChanged = true;
     }
 
     if (lights.size() < MAX_LIGHTS)
       ImGui::SameLine();
 
-    if (ImGui::Button("Reload Lights"))
-    {
-      mask |= scene::LightChangedBitMask::All;
-    }
+    const bool reload = ImGui::Button("Reload Lights");
 
     int removeIndex = -1;
 
@@ -318,7 +321,7 @@ LightEditor::render(scene::SceneResourcesManager& resources,
         {
           if (lightFields(light, m_directions[i]))
           {
-            mask |= scene::LightChangedBitMask::PunctualLightChanged;
+            lightsChanged = true;
           }
           PE::end();
         }
@@ -331,28 +334,36 @@ LightEditor::render(scene::SceneResourcesManager& resources,
     if (removeIndex >= 0)
     {
       lights.erase(lights.begin() + removeIndex);
-      mask |= scene::LightChangedBitMask::PunctualLightChanged;
+      lightsChanged = true;
+    }
+    if (lightsChanged)
+    {
+      resources.setPunctualLights(std::move(lights));
+    }
+    if (reload)
+    {
+      resources.reloadLights();
     }
 
     ImGui::TreePop();
   }
 
   // Area Lights Section
+  const shaderio::AreaLight& areaLight = resources.sceneInfo().light.areaLight;
   char areaHeader[64];
   std::snprintf(areaHeader, sizeof(areaHeader),
-                "Area Lights (%u tris)##AreaLights",
-                sceneInfo.light.areaLight.nTriangles);
+                "Area Lights (%u tris)##AreaLights", areaLight.nTriangles);
   if (ImGui::TreeNodeEx(areaHeader))
   {
     if (PE::begin("AreaLightSummaryTable"))
     {
-      PE::Text("Triangles", "%u", sceneInfo.light.areaLight.nTriangles);
-      PE::Text("Total Power", "%.2f", sceneInfo.light.areaLight.totalSum);
+      PE::Text("Triangles", "%u", areaLight.nTriangles);
+      PE::Text("Total Power", "%.2f", areaLight.totalSum);
       PE::end();
     }
 
-    auto& instances = resources.getInstances();
-    auto& materials = resources.getMaterials();
+    const auto& instances = resources.getInstances();
+    const auto& materials = resources.getMaterials();
     for (const auto& [instName, instId] : resources.instanceMap())
     {
       if (instId >= instances.size())
@@ -368,12 +379,11 @@ LightEditor::render(scene::SceneResourcesManager& resources,
       {
         if (PE::begin("AreaLightInstTable"))
         {
-          auto& mat = materials[inst.materialIndex];
+          shaderio::Material mat = materials[inst.materialIndex];
           if (PE::DragFloat3("Emission", glm::value_ptr(mat.emission), 0.1f,
                              0.0f, 1000.0f))
           {
-            resources.onMaterialChange();
-            mask |= scene::LightChangedBitMask::AreaLightChanged;
+            resources.setMaterial(inst.materialIndex, mat);
           }
           PE::end();
         }
@@ -384,8 +394,6 @@ LightEditor::render(scene::SceneResourcesManager& resources,
 
     ImGui::TreePop();
   }
-
-  return static_cast<scene::LightChangedBitMask>(mask);
 }
 
 }  // namespace app

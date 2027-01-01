@@ -40,7 +40,7 @@ void SceneManager::onPreRender()
 }
 
 /**********************************************************/
-Scene* SceneManager::getScenePtr()
+const Scene* SceneManager::getScenePtr() const
 /**********************************************************/
 {
   return &gltfResources();
@@ -69,8 +69,7 @@ void SceneManager::buildSceneFromDefinition(
 
   if (data.instancesComplete)
   {
-    m_scene_resources.replaceInstances(
-        0, m_scene_resources.getInstances().size(), {});
+    m_scene_resources.clearInstances();
   }
   auto meshNames = m_scene_resources.meshMap();
   for (const std::string& name : data.removedMeshes)
@@ -138,8 +137,7 @@ void SceneManager::buildSceneFromDefinition(
   sceneInfo.light.skySimpleParam = data.sky;
   sceneInfo.light.backgroundColor = data.backgroundColor;
 
-  auto& lights = m_scene_resources.getPunctualLights();
-  lights.clear();
+  std::vector<shaderio::PunctualLight> lights;
   for (const auto& l : data.lights)
   {
     if (lights.size() >= MAX_LIGHTS)
@@ -168,19 +166,12 @@ void SceneManager::buildSceneFromDefinition(
     sceneInfo.light.useEnv = true;
     sceneInfo.light.useSky = false;
   }
-  m_scene_resources.setSceneInfo(sceneInfo);
+  m_scene_resources.setSceneInfo(sceneInfo, std::move(lights));
 
   // Setup Camera
   m_camera->setLookat(data.camera.eye, data.camera.center, data.camera.up);
   m_camera->setClipPlanes(data.camera.clip);
   m_camera->setClean();
-}
-
-/**********************************************************/
-Scene& SceneManager::gltfResources()
-/**********************************************************/
-{
-  return m_scene_resources.data();
 }
 
 /**********************************************************/
@@ -205,7 +196,7 @@ const SceneResourcesManager& SceneManager::sceneResourceManager() const
 }
 
 /**********************************************************/
-shaderio::SceneInfo& SceneManager::sceneInfo()
+const shaderio::SceneInfo& SceneManager::sceneInfo() const
 /**********************************************************/
 {
   return m_scene_resources.sceneInfo();

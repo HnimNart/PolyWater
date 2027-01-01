@@ -8,10 +8,10 @@
 #include <string>
 #include <unordered_map>
 
+#include "backend/interfaces/device_assets_interface.hpp"
 #include "core/camera.hpp"
 #include "light_resource_manager.hpp"
 #include "models/optimizer.hpp"
-#include "backend/interfaces/device_assets_interface.hpp"
 #include "scene.hpp"
 #include "scene_resource_types.hpp"
 
@@ -41,14 +41,30 @@ public:
   void finalizeSceneResources();
 
   // --- Scene Composition ---
-  // Call onInstanceChange() or onMaterialChange() afterwards to upload them.
-  // finalizeSceneResources() does it too, and is needed for new meshes.
+  // For loading. Nothing is uploaded before finalizeSceneResources().
   InstanceID addInstance(shaderio::Instance&& instance, std::string name = "");
   MaterialID addMaterial(shaderio::Material&& material, std::string name = "");
-  void setSceneInfo(shaderio::SceneInfo sceneInfo);
+  void clearInstances();
+  void setSceneInfo(shaderio::SceneInfo sceneInfo,
+                    std::vector<shaderio::PunctualLight> punctualLights);
 
   // --- Editing ---
-  // These already call the on...Change() that they need.
+  // These count as a change and queue the upload that they need. To edit a
+  // value, change a copy of it and pass that to the setter.
+  void setInstance(InstanceID id, shaderio::Instance instance);  // Also updates
+                                                                 // the matrices
+  MaterialID createMaterial(shaderio::Material&& material);
+  void setMaterial(MaterialID id, const shaderio::Material& material);
+  void setPunctualLights(std::vector<shaderio::PunctualLight> lights);
+  void setPunctualLight(size_t index, const shaderio::PunctualLight& light);
+  void removePunctualLight(size_t index);  // Moves the indices behind it
+  // Takes the sky, environment map and background color, but not the punctual
+  // and area lights
+  void setEnvironment(const shaderio::Light& light);
+  void reloadLights();
+  // Like addTexture() and addEnvmap(), but for a scene that is already loaded
+  TextureID loadTexture(const std::string& name, const std::string& filename);
+  void loadEnvmap(const std::filesystem::path& filename);
   // Uses the material and shader type that the mesh already has elsewhere.
   InstanceID createInstance(MeshID mesh);
   void removeInstance(InstanceID id);  // Moves the indices behind it
@@ -66,7 +82,6 @@ public:
   void setTextureNames(std::unordered_map<std::string, TextureID> names);
   [[nodiscard]] std::vector<std::string> removedMeshNames() const;
 
-  // Call onInstanceChange() afterwards
   void replaceInstances(size_t first, size_t count,
                         const std::vector<InstanceEntry>& entries);
   [[nodiscard]] InstanceEntry instanceEntry(InstanceID id) const;
@@ -74,10 +89,6 @@ public:
   // --- Runtime Updates ---
   void update(const CameraPtr& camera);
 
-  void onMaterialChange();
-  void onLightChange(LightChangedBitMask mask);
-  void onTextureChange();
-  void onInstanceChange();
   void installLightmapMeshes(std::vector<LightmapMeshUpload> meshes);
   void installLightmapTextures(std::vector<LightmapTextureUpload> textures);
   const shaderio::MeshPrimitive& lightmapSourceMesh(MeshID index) const;
@@ -132,41 +143,7 @@ public:
     return m_lightmapRevision;
   }
 
-  // --- Data Accessors (Mutable) ---
-  /**********************************************************/
-  Scene& data()
-  /**********************************************************/
-  {
-    return m_scene_resources;
-  }
-  /**********************************************************/
-  shaderio::SceneInfo& sceneInfo()
-  /**********************************************************/
-  {
-    return m_scene_resources.sceneInfo;
-  }
-
-  /**********************************************************/
-  std::vector<shaderio::Instance>& getInstances()
-  /**********************************************************/
-  {
-    return m_scene_resources.instances;
-  }
-  /**********************************************************/
-  std::vector<shaderio::Material>& getMaterials()
-  /**********************************************************/
-  {
-    return m_scene_resources.materials;
-  }
-  // Call onLightChange() after a change to upload it
-  /**********************************************************/
-  std::vector<shaderio::PunctualLight>& getPunctualLights()
-  /**********************************************************/
-  {
-    return m_scene_resources.punctualLights;
-  }
-
-  // --- Data Accessors (Const) ---
+  // --- Data Accessors ---
   /**********************************************************/
   const Scene& data() const
   /**********************************************************/
@@ -254,12 +231,23 @@ public:
   }
 
   // --- Safe Resource Fetching ---
-  shaderio::Material* getMaterialFromName(const std::string& name);
+  const shaderio::Material* getMaterialFromName(const std::string& name) const;
   MeshID getMeshIDFromName(const std::string& name) const;
   TextureID getTextureIDFromName(const std::string& name) const;
   const shaderio::MeshPrimitive& getMeshFromIdx(uint32_t index) const;
 
 private:
+  // The tests build scenes without files. Defined there.
+  friend struct SceneResourcesTestAccess;
+
+  // Call after a change to upload it
+  void onMaterialChange();
+  void onLightChange(LightChangedBitMask mask);
+  void onTextureChange();
+  void onInstanceChange();
+  void spliceInstances(size_t first, size_t count,
+                       const std::vector<InstanceEntry>& entries);
+
   // Internal Loading Helpers
   std::vector<MeshID> loadGltf(const std::string& name,
                                const std::string& filename);

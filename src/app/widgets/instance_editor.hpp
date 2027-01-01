@@ -27,7 +27,7 @@ class InstanceEditor
 {
 public:
   // Clicking an instance selects it, like a click in the viewport.
-  bool render(scene::SceneResourcesManager& resources,
+  void render(scene::SceneResourcesManager& resources,
               const std::map<MaterialType, MaterialEntry>& shaderRegistry,
               SelectionEditor& selection);
 

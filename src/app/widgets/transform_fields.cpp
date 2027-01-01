@@ -33,15 +33,6 @@ glm::vec3 transformPivot(const shaderio::BoundingBox& bbox)
 }
 
 /**********************************************************/
-void updateMatrices(shaderio::Instance& instance)
-/**********************************************************/
-{
-  instance.transform = core::composeTransform(
-      instance.translation, instance.rotation, instance.scale);
-  instance.normalMatrix = core::computeNormalMatrix(instance.transform);
-}
-
-/**********************************************************/
 bool transformFields(shaderio::Instance& instance,
                      const shaderio::BoundingBox& bbox, CachedField& rotation)
 /**********************************************************/
@@ -81,10 +72,6 @@ bool transformFields(shaderio::Instance& instance,
     instance.translation = core::translationForPivot(
         worldPivot, instance.rotation, instance.scale, pivot);
     changed = true;
-  }
-  if (changed)
-  {
-    updateMatrices(instance);
   }
   return changed;
 }

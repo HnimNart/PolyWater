@@ -27,9 +27,6 @@ struct CachedField
 // the bounds, because meshes are often authored far from their origin.
 [[nodiscard]] glm::vec3 transformPivot(const shaderio::BoundingBox& bbox);
 
-// Recomputes the matrices from the position, rotation and scale.
-void updateMatrices(shaderio::Instance& instance);
-
 /**
  * @brief Position, rotation and scale rows. Call inside a property table.
  * Rotation and scale work around the pivot, so they also change the position.

@@ -104,19 +104,19 @@ void SelectionEditor::renderHandles(scene::SceneResourcesManager& resources,
                                 .viewportSize = viewportSize};
   m_view->proj[1][1] *= -1.0f;  // Undo the Vulkan flip
 
-  if (auto* instance = selectedInstance(resources))
+  if (auto instance = selectedInstance(resources))
   {
     const auto& bbox = resources.getMeshFromIdx(instance->meshIndex).bbox;
     if (m_gizmo.render(*instance, bbox, *m_view))
     {
-      resources.onInstanceChange();
+      resources.setInstance(m_selection.index, *instance);
     }
   }
-  else if (auto* light = selectedLight(resources))
+  else if (auto light = selectedLight(resources))
   {
     if (m_gizmo.render(*light, *m_view))
     {
-      resources.onLightChange(scene::LightChangedBitMask::PunctualLightChanged);
+      resources.setPunctualLight(m_selection.index, *light);
     }
   }
 }
@@ -127,8 +127,8 @@ void SelectionEditor::renderWindow(
     const std::map<MaterialType, MaterialEntry>& shaderRegistry)
 /**********************************************************/
 {
-  auto* instance = selectedInstance(resources);
-  auto* light = selectedLight(resources);
+  auto instance = selectedInstance(resources);
+  auto light = selectedLight(resources);
   if (!m_view || (!instance && !light))
   {
     return;
@@ -152,7 +152,6 @@ void SelectionEditor::renderWindow(
 
   bool open = true;
   bool changed = false;
-  bool materialChanged = false;
   bool remove = m_deletePressed;
   std::optional<MeshID> removedMesh;
   if (ImGui::Begin("Selection", &open, kFlags))
@@ -169,7 +168,7 @@ void SelectionEditor::renderWindow(
     {
       ImGui::Text("Light %u", m_selection.index);
     }
-    m_gizmo.renderTools(light);
+    m_gizmo.renderTools(light ? &*light : nullptr);
     remove |= deleteButton(instance ? "Delete Instance" : "Delete Light");
     if (instance)
     {
@@ -207,16 +206,12 @@ void SelectionEditor::renderWindow(
     }
     if (instance)
     {
-      materialChanged = renderMaterial(resources, *instance, beginTable);
+      renderMaterial(resources, *instance, beginTable);
     }
     ImGui::TextDisabled("Esc to deselect, Del to delete");
   }
   ImGui::End();
 
-  if (materialChanged)
-  {
-    resources.onMaterialChange();
-  }
   if (removedMesh)
   {
     resources.removeMesh(*removedMesh);
@@ -225,18 +220,17 @@ void SelectionEditor::renderWindow(
   {
     resources.removeInstance(m_selection.index);
   }
+  else if (remove)
+  {
+    resources.removePunctualLight(m_selection.index);
+  }
   else if (changed && instance)
   {
-    resources.onInstanceChange();
+    resources.setInstance(m_selection.index, *instance);
   }
-  else if (changed || remove)
+  else if (changed)
   {
-    if (remove)
-    {
-      auto& lights = resources.getPunctualLights();
-      lights.erase(lights.begin() + m_selection.index);
-    }
-    resources.onLightChange(scene::LightChangedBitMask::PunctualLightChanged);
+    resources.setPunctualLight(m_selection.index, *light);
   }
   if (!open || remove || removedMesh)
   {
@@ -245,7 +239,7 @@ void SelectionEditor::renderWindow(
 }
 
 /**********************************************************/
-bool SelectionEditor::renderMaterial(
+void SelectionEditor::renderMaterial(
     scene::SceneResourcesManager& resources, const shaderio::Instance& instance,
     const std::function<bool(const char*)>& beginTable)
 /**********************************************************/
@@ -253,7 +247,7 @@ bool SelectionEditor::renderMaterial(
   const MaterialID id = instance.materialIndex;
   if (id >= resources.getMaterials().size())
   {
-    return false;
+    return;
   }
   const std::string* name = findName(resources.materialMap(), id);
   // The part after ### keeps it open if the name changes
@@ -261,7 +255,7 @@ bool SelectionEditor::renderMaterial(
       fmt::format("Material: {}###Material", name ? *name : std::to_string(id));
   if (!ImGui::CollapsingHeader(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
   {
-    return false;
+    return;
   }
 
   const auto users = std::ranges::count(resources.getInstances(), id,
@@ -270,41 +264,43 @@ bool SelectionEditor::renderMaterial(
   {
     ImGui::TextDisabled("Shared by %td instances", users);
   }
-  bool changed = false;
   if (beginTable("MaterialFields"))
   {
-    changed = materialFields(resources.getMaterials()[id], resources);
+    shaderio::Material material = resources.getMaterials()[id];
+    if (materialFields(material, resources))
+    {
+      resources.setMaterial(id, material);
+    }
     app::end();
   }
-  return changed;
 }
 
 /**********************************************************/
-shaderio::Instance*
-SelectionEditor::selectedInstance(scene::SceneResourcesManager& resources)
+std::optional<shaderio::Instance> SelectionEditor::selectedInstance(
+    const scene::SceneResourcesManager& resources) const
 /**********************************************************/
 {
-  auto& instances = resources.getInstances();
+  const auto& instances = resources.getInstances();
   if (m_selection.type != Selection::Type::eInstance ||
       m_selection.index >= instances.size())
   {
-    return nullptr;
+    return std::nullopt;
   }
-  return &instances[m_selection.index];
+  return instances[m_selection.index];
 }
 
 /**********************************************************/
-shaderio::PunctualLight*
-SelectionEditor::selectedLight(scene::SceneResourcesManager& resources)
+std::optional<shaderio::PunctualLight> SelectionEditor::selectedLight(
+    const scene::SceneResourcesManager& resources) const
 /**********************************************************/
 {
-  auto& lights = resources.getPunctualLights();
+  const auto& lights = resources.getPunctualLights();
   if (m_selection.type != Selection::Type::ePunctualLight ||
       m_selection.index >= lights.size())
   {
-    return nullptr;
+    return std::nullopt;
   }
-  return &lights[m_selection.index];
+  return lights[m_selection.index];
 }
 
 /**********************************************************/

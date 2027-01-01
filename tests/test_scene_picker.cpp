@@ -9,6 +9,7 @@
 #include "scene/resources/scene.hpp"
 #include "scene/resources/scene_resources.hpp"
 #include "scene/scene_picker.hpp"
+#include "scene_resources_test_access.hpp"
 
 namespace
 {
@@ -194,11 +195,12 @@ TEST(InstanceAccelerator, syncFollowsInstalledLightmapMeshes)
   scene::SceneResourcesManager resources;
   resources.init(std::make_shared<NullDeviceAssets>());
   scene::OptimizedPayload original = makeTriangleRow(columns);
-  resources.data().meshes = original.primitives;
-  resources.data().meshData = {original.rawBuffer};
+  auto& scene = scene::SceneResourcesTestAccess::data(resources);
+  scene.meshes = original.primitives;
+  scene.meshData = {original.rawBuffer};
   shaderio::Instance instance{};
   instance.transform = glm::mat4(1.0f);
-  resources.data().instances = {instance};
+  scene.instances = {instance};
   resources.finalizeSceneResources();
 
   scene::InstanceAccelerator accel;
@@ -234,9 +236,8 @@ TEST(InstanceAccelerator, syncFollowsInstalledLightmapMeshes)
   // Lightmap bakes use this revision to notice scene edits
   EXPECT_EQ(resources.contentRevision(), contentRevision);
 
-  resources.data().instances[0].transform =
-      glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 10.0f, 0.0f));
-  resources.onInstanceChange();
+  instance.translation = glm::vec3(0.0f, 10.0f, 0.0f);
+  resources.setInstance(0, instance);
   accel.sync(resources);
   EXPECT_FALSE(hitColumn(accel, kRowLength - 1));
 }

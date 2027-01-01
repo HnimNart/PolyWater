@@ -2,6 +2,7 @@
 
 #include "scene/resources/scene_resources.hpp"
 #include "scene/scene_stats.hpp"
+#include "scene_resources_test_access.hpp"
 
 namespace
 {
@@ -38,7 +39,7 @@ TEST(SceneStats, countsInstancedAndUniqueGeometry)
 /**********************************************************/
 {
   scene::SceneResourcesManager resources;
-  auto& scene = resources.data();
+  auto& scene = scene::SceneResourcesTestAccess::data(resources);
   scene.meshes = {makeMesh(12, 24, 1), makeMesh(100, 60, 3), makeMesh(7, 9, 1)};
   scene.instances = {makeInstance(0, glm::vec3(0.0f), 1.0f),
                      makeInstance(0, glm::vec3(0.0f), 1.0f),
@@ -61,7 +62,7 @@ TEST(SceneStats, boundsFollowInstanceTransforms)
 /**********************************************************/
 {
   scene::SceneResourcesManager resources;
-  auto& scene = resources.data();
+  auto& scene = scene::SceneResourcesTestAccess::data(resources);
   scene.meshes = {makeMesh(12, 24, 1)};
   scene.instances = {makeInstance(0, glm::vec3(10.0f, 0.0f, 0.0f), 2.0f),
                      makeInstance(0, glm::vec3(0.0f, -5.0f, 0.0f), 1.0f)};
@@ -76,7 +77,8 @@ TEST(SceneStats, countsLightsByType)
 /**********************************************************/
 {
   scene::SceneResourcesManager resources;
-  auto& lights = resources.getPunctualLights();
+  auto& lights =
+      scene::SceneResourcesTestAccess::data(resources).punctualLights;
   lights.resize(4);
   lights[0].type = shaderio::LightType::ePoint;
   lights[1].type = shaderio::LightType::eSpot;
@@ -94,7 +96,8 @@ TEST(SceneStats, handlesEmptySceneAndMissingMeshes)
 /**********************************************************/
 {
   scene::SceneResourcesManager resources;
-  resources.data().instances = {makeInstance(5, glm::vec3(0.0f), 1.0f)};
+  scene::SceneResourcesTestAccess::data(resources).instances = {
+      makeInstance(5, glm::vec3(0.0f), 1.0f)};
 
   const auto stats = scene::computeSceneStats(resources);
   EXPECT_EQ(stats.instances, 1u);

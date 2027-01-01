@@ -28,8 +28,8 @@ bool lightFields(shaderio::PunctualLight& light, CachedField& direction);
 class LightEditor
 {
 public:
-  scene::LightChangedBitMask render(scene::SceneResourcesManager&             resources,
-                             const std::shared_ptr<IDeviceAssets>& deviceResources);
+  void render(scene::SceneResourcesManager& resources,
+              const std::shared_ptr<IDeviceAssets>& deviceResources);
 
   // Draws the light markers, if enabled. Ctrl+L toggles them. Call inside the
   // viewport window.

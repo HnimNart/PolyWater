@@ -65,13 +65,12 @@ bool materialFields(shaderio::Material& mat,
 }
 
 /**********************************************************/
-bool MaterialEditor::render(scene::SceneResourcesManager& resources)
+void MaterialEditor::render(scene::SceneResourcesManager& resources)
 /**********************************************************/
 {
   namespace PE = app;
-  auto& materials = resources.getMaterials();
+  const auto& materials = resources.getMaterials();
   const auto& materialMap = resources.materialMap();
-  bool changed = false;
 
   if (ImGui::CollapsingHeader("Materials", ImGuiTreeNodeFlags_DefaultOpen))
   {
@@ -91,8 +90,7 @@ bool MaterialEditor::render(scene::SceneResourcesManager& resources)
       newMat.asymmetry = glm::vec3(0.0f);
       newMat.baseColorTextureIndex = -1;
 
-      resources.addMaterial(std::move(newMat));
-      changed = true;
+      resources.createMaterial(std::move(newMat));
     }
     ImGui::Separator();
 
@@ -109,16 +107,18 @@ bool MaterialEditor::render(scene::SceneResourcesManager& resources)
 
       if (ImGui::TreeNode(label.c_str()))
       {
-        auto& mat = materials[id];
+        shaderio::Material mat = materials[id];
         PE::begin();
 
-        changed |= materialFields(mat, resources);
+        if (materialFields(mat, resources))
+        {
+          resources.setMaterial(id, mat);
+        }
         PE::end();
         ImGui::TreePop();
       }
     }
   }
-  return changed;
 }
 
 }  // namespace app

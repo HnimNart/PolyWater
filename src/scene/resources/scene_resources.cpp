@@ -434,12 +434,11 @@ InstanceID SceneResourcesManager::createInstance(MeshID mesh)
 {
   if (m_scene_resources.materials.empty())
   {
-    addMaterial({.baseColorFactor = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f),
-                 .ior = glm::vec3(1.5f),
-                 .metallicFactor = 0.0f,
-                 .roughnessFactor = 0.5f,
-                 .baseColorTextureIndex = -1});
-    onMaterialChange();
+    createMaterial({.baseColorFactor = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f),
+                    .ior = glm::vec3(1.5f),
+                    .metallicFactor = 0.0f,
+                    .roughnessFactor = 0.5f,
+                    .baseColorTextureIndex = -1});
   }
 
   shaderio::Instance instance{};
@@ -464,11 +463,120 @@ InstanceID SceneResourcesManager::createInstance(MeshID mesh)
 }
 
 /**********************************************************/
+void SceneResourcesManager::clearInstances()
+/**********************************************************/
+{
+  spliceInstances(0, m_scene_resources.instances.size(), {});
+}
+
+/**********************************************************/
+void SceneResourcesManager::setInstance(InstanceID id,
+                                        shaderio::Instance instance)
+/**********************************************************/
+{
+  assert(id < m_scene_resources.instances.size());
+  instance.transform = core::composeTransform(
+      instance.translation, instance.rotation, instance.scale);
+  instance.normalMatrix = core::computeNormalMatrix(instance.transform);
+  m_scene_resources.instances[id] = instance;
+  onInstanceChange();
+}
+
+/**********************************************************/
+MaterialID SceneResourcesManager::createMaterial(shaderio::Material&& material)
+/**********************************************************/
+{
+  const MaterialID id = addMaterial(std::move(material));
+  onMaterialChange();
+  return id;
+}
+
+/**********************************************************/
+void SceneResourcesManager::setMaterial(MaterialID id,
+                                        const shaderio::Material& material)
+/**********************************************************/
+{
+  assert(id < m_scene_resources.materials.size());
+  m_scene_resources.materials[id] = material;
+  onMaterialChange();
+}
+
+/**********************************************************/
+void SceneResourcesManager::setPunctualLights(
+    std::vector<shaderio::PunctualLight> lights)
+/**********************************************************/
+{
+  assert(lights.size() <= MAX_LIGHTS);
+  m_scene_resources.punctualLights = std::move(lights);
+  onLightChange(LightChangedBitMask::PunctualLightChanged);
+}
+
+/**********************************************************/
+void SceneResourcesManager::setPunctualLight(
+    size_t index, const shaderio::PunctualLight& light)
+/**********************************************************/
+{
+  assert(index < m_scene_resources.punctualLights.size());
+  m_scene_resources.punctualLights[index] = light;
+  onLightChange(LightChangedBitMask::PunctualLightChanged);
+}
+
+/**********************************************************/
+void SceneResourcesManager::removePunctualLight(size_t index)
+/**********************************************************/
+{
+  auto& lights = m_scene_resources.punctualLights;
+  assert(index < lights.size());
+  lights.erase(lights.begin() + index);
+  onLightChange(LightChangedBitMask::PunctualLightChanged);
+}
+
+/**********************************************************/
+void SceneResourcesManager::setEnvironment(const shaderio::Light& light)
+/**********************************************************/
+{
+  shaderio::Light& stored = m_scene_resources.sceneInfo.light;
+  stored.useSky = light.useSky;
+  stored.useEnv = light.useEnv;
+  stored.backgroundColor = light.backgroundColor;
+  stored.skySimpleParam = light.skySimpleParam;
+  stored.envmapLight = light.envmapLight;
+  onLightChange(LightChangedBitMask::EnvmapChanged);
+}
+
+/**********************************************************/
+void SceneResourcesManager::reloadLights()
+/**********************************************************/
+{
+  onLightChange(LightChangedBitMask::All);
+}
+
+/**********************************************************/
+TextureID SceneResourcesManager::loadTexture(const std::string& name,
+                                             const std::string& filename)
+/**********************************************************/
+{
+  const TextureID id = addTexture(name, filename);
+  if (id != -1)
+  {
+    onTextureChange();
+  }
+  return id;
+}
+
+/**********************************************************/
+void SceneResourcesManager::loadEnvmap(const std::filesystem::path& filename)
+/**********************************************************/
+{
+  addEnvmap(filename);
+  onLightChange(LightChangedBitMask::EnvmapChanged);
+}
+
+/**********************************************************/
 void SceneResourcesManager::removeInstance(InstanceID id)
 /**********************************************************/
 {
   replaceInstances(id, 1, {});
-  onInstanceChange();
 }
 
 /**********************************************************/
@@ -483,10 +591,9 @@ void SceneResourcesManager::removeMesh(MeshID id)
       kept.push_back(instanceEntry(i));
     }
   }
-  replaceInstances(0, m_scene_resources.instances.size(), kept);
   std::erase_if(m_meshMap,
                 [id](const auto& item) { return item.second == id; });
-  onInstanceChange();
+  replaceInstances(0, m_scene_resources.instances.size(), kept);
 }
 
 /**********************************************************/
@@ -571,6 +678,15 @@ InstanceEntry SceneResourcesManager::instanceEntry(InstanceID id) const
 
 /**********************************************************/
 void SceneResourcesManager::replaceInstances(
+    size_t first, size_t count, const std::vector<InstanceEntry>& entries)
+/**********************************************************/
+{
+  spliceInstances(first, count, entries);
+  onInstanceChange();
+}
+
+/**********************************************************/
+void SceneResourcesManager::spliceInstances(
     size_t first, size_t count, const std::vector<InstanceEntry>& entries)
 /**********************************************************/
 {
@@ -884,16 +1000,19 @@ const std::filesystem::path& SceneResourcesManager::envmapSourcePath() const
 }
 
 /**********************************************************/
-void SceneResourcesManager::setSceneInfo(shaderio::SceneInfo sceneInfo)
+void SceneResourcesManager::setSceneInfo(
+    shaderio::SceneInfo sceneInfo,
+    std::vector<shaderio::PunctualLight> punctualLights)
 /**********************************************************/
 {
   m_lightResources->prepareSceneInfo(sceneInfo);
   m_scene_resources.sceneInfo = sceneInfo;
+  m_scene_resources.punctualLights = std::move(punctualLights);
 }
 
 /**********************************************************/
-shaderio::Material*
-SceneResourcesManager::getMaterialFromName(const std::string& name)
+const shaderio::Material*
+SceneResourcesManager::getMaterialFromName(const std::string& name) const
 /**********************************************************/
 {
   auto it = m_materialMap.find(name);

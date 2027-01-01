@@ -53,7 +53,7 @@ public:
 
 public:
   uint64_t frameNumber{0};  // Timeline value for synchronization
-  scene::Scene* sceneResources = nullptr;
+  const scene::Scene* sceneResources = nullptr;
   shaderio::PushConstant pushValues;
   ShadowDenoiseSettings shadowDenoise;
   DenoiseFrame denoiseFrame;

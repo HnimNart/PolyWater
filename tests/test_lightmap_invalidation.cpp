@@ -8,11 +8,13 @@
 #include <random>
 #include <thread>
 
+#include "core/math.hpp"
 #include "core/path_utils.hpp"
 #include "scene/lightmap/lightmap_cache.hpp"
 #include "scene/lightmap_controller.hpp"
 #include "scene/lightmap_fingerprint.hpp"
 #include "scene/resources/scene_resources.hpp"
+#include "scene_resources_test_access.hpp"
 
 namespace
 {
@@ -94,6 +96,22 @@ public:
   bool failNextUploadEnd = false;
 };
 
+// An image file with one pixel
+struct TemporaryTexture
+{
+  std::filesystem::path path =
+      std::filesystem::temp_directory_path() /
+      ("polywater-texture-" + std::to_string(std::random_device{}()) + ".ppm");
+
+  /**********************************************************/
+  TemporaryTexture()
+  /**********************************************************/
+  {
+    std::ofstream(path, std::ios::binary) << "P6 1 1 255\nabc";
+  }
+  ~TemporaryTexture() { std::filesystem::remove(path); }
+};
+
 }  // namespace
 
 /**********************************************************/
@@ -109,15 +127,16 @@ TEST(LightmapInvalidation, SkyPowerUpdatesWithSceneAndSkyChanges)
   sky.skyColor = sky.horizonColor = sky.groundColor = glm::vec3(1.0f);
   sky.glowIntensity = 0.0f;
   sky.brightness = 2.0f;
-  resources.setSceneInfo(info);
+  resources.setSceneInfo(info, {});
   constexpr float pi = std::numbers::pi_v<float>;
   EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 8.0f * pi, 1e-5f);
 
-  resources.sceneInfo().light.skySimpleParam.brightness = 0.5f;
-  resources.onLightChange(scene::EnvmapChanged);
+  sky.brightness = 0.5f;
+  resources.setEnvironment(info.light);
   EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 2.0f * pi, 1e-5f);
 
-  resources.sceneInfo().light.skySimpleParam.brightness = 1.0f;
+  scene::SceneResourcesTestAccess::data(resources)
+      .sceneInfo.light.skySimpleParam.brightness = 1.0f;
   resources.finalizeSceneResources();
   EXPECT_NEAR(resources.sceneInfo().light.totalSkyPower, 4.0f * pi, 1e-5f);
 }
@@ -126,28 +145,33 @@ TEST(LightmapInvalidation, SkyPowerUpdatesWithSceneAndSkyChanges)
 TEST(LightmapInvalidation, SceneEditsPreserveLightmapAssignments)
 /**********************************************************/
 {
+  const TemporaryTexture texture;
   for (int change = 0; change < 5; ++change)
   {
     auto device = std::make_shared<TestDeviceAssets>();
     scene::SceneResourcesManager resources;
     resources.init(device);
-    resources.data().instances.resize(2);
-    resources.data().instances[0].lightmapTextureIndex = 12;
-    resources.data().instances[1].lightmapTextureIndex = 13;
+    scene::SceneResourcesTestAccess::data(resources).instances.resize(2);
+    scene::SceneResourcesTestAccess::data(resources)
+        .instances[0]
+        .lightmapTextureIndex = 12;
+    scene::SceneResourcesTestAccess::data(resources)
+        .instances[1]
+        .lightmapTextureIndex = 13;
 
     switch (change)
     {
       case 0:
-        resources.onTextureChange();
+        resources.loadTexture("texture", texture.path.string());
         break;
       case 1:
-        resources.onLightChange(scene::NoneChanged);
+        resources.setPunctualLights({});
         break;
       case 2:
-        resources.onMaterialChange();
+        resources.createMaterial({});
         break;
       case 3:
-        resources.onInstanceChange();
+        resources.setInstance(0, resources.getInstances()[0]);
         break;
       case 4:
         resources.finalizeSceneResources();
@@ -177,15 +201,13 @@ TEST(LightmapInvalidation, OnlyTheEnvironmentMapWaitsForItsUpload)
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  auto& lights = resources.getPunctualLights();
   const auto& punctual = resources.sceneInfo().light.punctual;
-  lights.push_back({.intensity = 1.0f,
-                    .type = shaderio::LightType::ePoint,
-                    .color = glm::vec3(1.0f)});
   const auto revision = resources.contentRevision();
 
   // Uploaded with the next frame, but it still has to count as a change
-  resources.onLightChange(scene::PunctualLightChanged);
+  resources.setPunctualLights({{.intensity = 1.0f,
+                                .type = shaderio::LightType::ePoint,
+                                .color = glm::vec3(1.0f)}});
   EXPECT_EQ(device->begins, 0u);
   EXPECT_EQ(device->ends, 0u);
   EXPECT_TRUE(resources.dirty());
@@ -196,16 +218,15 @@ TEST(LightmapInvalidation, OnlyTheEnvironmentMapWaitsForItsUpload)
 
   // Other changes keep the buffer
   const auto buffer = punctual.lightBufferIndex;
-  resources.onLightChange(scene::AreaLightChanged);
+  resources.createMaterial({});  // Uploads the area lights
   EXPECT_EQ(device->begins, 0u);
-  resources.onLightChange(scene::EnvmapChanged);
+  resources.setEnvironment(resources.sceneInfo().light);
   EXPECT_EQ(device->begins, 1u);
   EXPECT_EQ(device->ends, 1u);
   EXPECT_TRUE(device->destroyedBuffers.empty());
 
   // Without lights there is no buffer
-  lights.clear();
-  resources.onLightChange(scene::PunctualLightChanged);
+  resources.removePunctualLight(0);
   EXPECT_EQ(device->destroyedBuffers, std::vector{buffer});
   EXPECT_EQ(punctual.numLights, 0);
   EXPECT_EQ(punctual.lights.address, 0u);
@@ -219,11 +240,11 @@ TEST(LightmapInvalidation, InstallsPerInstanceTexturesAndReplacesResources)
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  resources.data().meshData.push_back({1});
-  resources.data().meshes.resize(1);
-  resources.data().instances.resize(2);
-  resources.data().instances[0].meshIndex = 0;
-  resources.data().instances[1].meshIndex = 0;
+  scene::SceneResourcesTestAccess::data(resources).meshData.push_back({1});
+  scene::SceneResourcesTestAccess::data(resources).meshes.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).instances.resize(2);
+  scene::SceneResourcesTestAccess::data(resources).instances[0].meshIndex = 0;
+  scene::SceneResourcesTestAccess::data(resources).instances[1].meshIndex = 0;
   const auto fingerprint = scene::lightmapFingerprint(resources);
 
   auto install = [&](uint8_t data = 4)
@@ -278,8 +299,8 @@ TEST(LightmapInvalidation, RebuildsOnlyWhenGeometryMayHaveChanged)
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  resources.data().meshes.resize(1);
-  resources.data().instances.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).meshes.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).instances.resize(1);
   scene::LightmapMeshUpload mesh{};
   mesh.payload.rawBuffer.resize(61);
   mesh.payload.rawBuffer[48] = 0;
@@ -291,8 +312,9 @@ TEST(LightmapInvalidation, RebuildsOnlyWhenGeometryMayHaveChanged)
   primitive.triMesh.positions = {0, 3, 16};
   primitive.triMesh.indices = {48, 3, 4};
   primitive.triMesh.lightmapUvs.count = 1;
-  resources.data().meshData.push_back(mesh.payload.rawBuffer);
-  resources.data().meshes[0] = primitive;
+  scene::SceneResourcesTestAccess::data(resources).meshData.push_back(
+      mesh.payload.rawBuffer);
+  scene::SceneResourcesTestAccess::data(resources).meshes[0] = primitive;
 
   core::Image image{};
   image.width = image.height = 1;
@@ -343,25 +365,27 @@ TEST(LightmapInvalidation, RebuildsOnlyWhenGeometryMayHaveChanged)
 
 TEST(LightmapInvalidation, OnlyInstanceChangesRequireAccelerationUpdate)
 {
+  const TemporaryTexture texture;
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
   auto camera = std::make_shared<core::CameraManipulator>();
 
-  resources.onLightChange(scene::NoneChanged);
+  resources.addInstance(shaderio::Instance{});
+  resources.setPunctualLights({});
   EXPECT_TRUE(resources.dirty());
   EXPECT_FALSE(resources.requireAccelerationUpdate());
   resources.update(camera);
 
-  resources.onMaterialChange();
+  resources.createMaterial({});
   EXPECT_FALSE(resources.requireAccelerationUpdate());
   resources.update(camera);
 
-  resources.onTextureChange();
+  resources.loadTexture("texture", texture.path.string());
   EXPECT_FALSE(resources.requireAccelerationUpdate());
   resources.update(camera);
 
-  resources.onInstanceChange();
+  resources.setInstance(0, resources.getInstances()[0]);
   EXPECT_TRUE(resources.requireAccelerationUpdate());
   resources.update(camera);
   EXPECT_FALSE(resources.requireAccelerationUpdate());
@@ -376,16 +400,14 @@ TEST(LightmapInvalidation, AddingToLoadedSceneNeedsNoRebuildOrWait)
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  resources.data().meshes.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).meshes.resize(1);
   resources.finalizeSceneResources();
   resources.update(std::make_shared<core::CameraManipulator>());
   const unsigned begins = device->begins;
 
-  resources.addMaterial(shaderio::Material{});
-  resources.onMaterialChange();
+  resources.createMaterial(shaderio::Material{});
   EXPECT_FALSE(resources.requireAccelerationUpdate());
-  resources.addInstance(shaderio::Instance{});
-  resources.onInstanceChange();
+  resources.createInstance(0);
 
   EXPECT_TRUE(resources.requireAccelerationUpdate());
   EXPECT_FALSE(resources.requireRebuild());
@@ -395,13 +417,158 @@ TEST(LightmapInvalidation, AddingToLoadedSceneNeedsNoRebuildOrWait)
 }
 
 /**********************************************************/
+TEST(SceneResources, SetInstanceStoresItWithItsMatrices)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.addInstance(shaderio::Instance{});
+  resources.addInstance(shaderio::Instance{});
+  const auto revision = resources.contentRevision();
+  EXPECT_FALSE(resources.dirty());
+
+  shaderio::Instance instance = resources.getInstances()[1];
+  instance.translation = glm::vec3(1.0f, 2.0f, 3.0f);
+  instance.scale = glm::vec3(2.0f);
+  instance.lightmapTextureIndex = 5;
+  resources.setInstance(1, instance);
+
+  const auto& stored = resources.getInstances()[1];
+  EXPECT_EQ(stored.translation, instance.translation);
+  EXPECT_EQ(stored.lightmapTextureIndex, 5u);
+  EXPECT_EQ(stored.transform,
+            core::composeTransform(instance.translation, instance.rotation,
+                                   instance.scale));
+  EXPECT_EQ(stored.normalMatrix, core::computeNormalMatrix(stored.transform));
+  EXPECT_EQ(resources.getInstances()[0].translation, glm::vec3(0.0f));
+
+  EXPECT_EQ(resources.contentRevision(), revision + 1);
+  EXPECT_TRUE(resources.dirty());
+  EXPECT_TRUE(resources.requireAccelerationUpdate());
+  EXPECT_FALSE(resources.requireRebuild());
+  EXPECT_EQ(device->instanceUpdates, 1u);
+  ASSERT_EQ(device->uploadedInstances.size(), 2u);
+  EXPECT_EQ(device->uploadedInstances[1].transform, stored.transform);
+  EXPECT_EQ(device->begins, 0u);
+}
+
+/**********************************************************/
+TEST(SceneResources, MaterialEditsQueueTheMaterials)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  auto revision = resources.contentRevision();
+
+  const MaterialID id = resources.createMaterial({.roughnessFactor = 0.25f});
+  EXPECT_EQ(resources.contentRevision(), ++revision);
+  ASSERT_EQ(device->uploadedMaterials.size(), 1u);
+
+  shaderio::Material material = resources.getMaterials()[id];
+  material.roughnessFactor = 0.75f;
+  resources.setMaterial(id, material);
+  EXPECT_EQ(resources.getMaterials()[id].roughnessFactor, 0.75f);
+  EXPECT_EQ(device->uploadedMaterials[0].roughnessFactor, 0.75f);
+  EXPECT_EQ(resources.contentRevision(), ++revision);
+  EXPECT_TRUE(resources.dirty());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  EXPECT_EQ(device->instanceUpdates, 0u);
+  EXPECT_EQ(device->begins, 0u);
+}
+
+/**********************************************************/
+TEST(SceneResources, PunctualLightEditsUploadTheLights)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  auto revision = resources.contentRevision();
+  const auto& punctual = resources.sceneInfo().light.punctual;
+
+  resources.setPunctualLights({{.intensity = 1.0f}, {.intensity = 2.0f}});
+  EXPECT_EQ(resources.contentRevision(), ++revision);
+  EXPECT_EQ(punctual.numLights, 2);
+
+  resources.setPunctualLight(1, {.intensity = 3.0f});
+  EXPECT_EQ(resources.contentRevision(), ++revision);
+  EXPECT_EQ(resources.getPunctualLights()[0].intensity, 1.0f);
+  EXPECT_EQ(resources.getPunctualLights()[1].intensity, 3.0f);
+
+  resources.removePunctualLight(0);
+  EXPECT_EQ(resources.contentRevision(), ++revision);
+  ASSERT_EQ(resources.getPunctualLights().size(), 1u);
+  EXPECT_EQ(resources.getPunctualLights()[0].intensity, 3.0f);
+  EXPECT_EQ(punctual.numLights, 1);
+  EXPECT_TRUE(resources.dirty());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  EXPECT_EQ(device->begins, 0u);
+}
+
+/**********************************************************/
+TEST(SceneResources, SetEnvironmentLeavesTheOtherLightsAlone)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  shaderio::Light environment = resources.sceneInfo().light;
+  resources.setPunctualLights({{.intensity = 1.0f}});
+  const auto revision = resources.contentRevision();
+
+  environment.useSky = true;
+  environment.backgroundColor = glm::vec3(0.1f, 0.2f, 0.3f);
+  environment.skySimpleParam.brightness = 0.5f;
+  environment.envmapLight.scale = 2.0f;
+  resources.setEnvironment(environment);  // Copied before the light was added
+
+  const shaderio::Light& stored = resources.sceneInfo().light;
+  EXPECT_TRUE(stored.useSky);
+  EXPECT_EQ(stored.backgroundColor, environment.backgroundColor);
+  EXPECT_EQ(stored.skySimpleParam.brightness, 0.5f);
+  EXPECT_EQ(stored.envmapLight.scale, 2.0f);
+  EXPECT_EQ(stored.punctual.numLights, 1);
+  EXPECT_EQ(resources.contentRevision(), revision + 1);
+  EXPECT_TRUE(resources.dirty());
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  EXPECT_EQ(device->begins, 1u);
+  EXPECT_EQ(device->ends, 1u);
+}
+
+/**********************************************************/
+TEST(SceneResources, LoadingUploadsNothingBeforeItIsFinalized)
+/**********************************************************/
+{
+  auto device = std::make_shared<TestDeviceAssets>();
+  scene::SceneResourcesManager resources;
+  resources.init(device);
+  resources.addInstance(shaderio::Instance{});
+  resources.clearInstances();
+  resources.addMaterial(shaderio::Material{});
+  resources.addInstance(shaderio::Instance{});
+  resources.setSceneInfo(resources.sceneInfo(), {{.intensity = 1.0f}});
+
+  EXPECT_FALSE(resources.dirty());
+  EXPECT_EQ(device->instanceUpdates, 0u);
+  EXPECT_EQ(device->nextBuffer, 0u);
+  EXPECT_EQ(resources.sceneInfo().light.punctual.numLights, 0);
+
+  resources.finalizeSceneResources();
+  EXPECT_EQ(device->instanceUpdates, 1u);
+  EXPECT_EQ(device->uploadedInstances.size(), 1u);
+  EXPECT_EQ(resources.sceneInfo().light.punctual.numLights, 1);
+}
+
+/**********************************************************/
 TEST(LightmapInvalidation, PendingSceneRebuildSurvivesLightmapInstall)
 /**********************************************************/
 {
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  resources.data().meshes.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).meshes.resize(1);
   resources.addInstance(shaderio::Instance{});
   resources.finalizeSceneResources();
   scene::LightmapMeshUpload mesh{};
@@ -425,11 +592,13 @@ TEST(LightmapInvalidation, RestoresOriginalInstancesWhenTextureUploadFails)
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  resources.data().meshData.push_back({1});
-  resources.data().meshes.resize(1);
-  resources.data().instances.resize(1);
-  resources.data().instances[0].meshIndex = 0;
-  resources.data().instances[0].lightmapTextureIndex = 42;
+  scene::SceneResourcesTestAccess::data(resources).meshData.push_back({1});
+  scene::SceneResourcesTestAccess::data(resources).meshes.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).instances.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).instances[0].meshIndex = 0;
+  scene::SceneResourcesTestAccess::data(resources)
+      .instances[0]
+      .lightmapTextureIndex = 42;
   scene::LightmapMeshUpload mesh{};
   mesh.payload.rawBuffer = {4};
   mesh.payload.primitives.resize(1);
@@ -460,8 +629,8 @@ TEST(LightmapInvalidation, DoesNotRepeatFailedUploadCompletion)
   auto device = std::make_shared<TestDeviceAssets>();
   scene::SceneResourcesManager resources;
   resources.init(device);
-  resources.data().meshes.resize(1);
-  resources.data().instances.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).meshes.resize(1);
+  scene::SceneResourcesTestAccess::data(resources).instances.resize(1);
   scene::LightmapMeshUpload mesh{};
   mesh.payload.rawBuffer = {4};
   mesh.payload.primitives.resize(1);
@@ -690,7 +859,7 @@ TEST(LightmapController, GeneratesBakesAndRestoresAcrossScenes)
   EXPECT_GT(legacyResources->data().instances[0].lightmapTextureIndex, 0u);
 
   const auto bakedTexture = resources->data().instances[0].lightmapTextureIndex;
-  resources->onLightChange(scene::NoneChanged);
+  resources->setPunctualLights(resources->getPunctualLights());
   EXPECT_TRUE(controller.bakeStale());
   controller.update();
   EXPECT_EQ(resources->data().instances[0].lightmapTextureIndex, bakedTexture);

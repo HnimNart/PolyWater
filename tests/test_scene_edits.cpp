@@ -63,7 +63,7 @@ protected:
     m_scene.init(std::make_shared<NullDeviceAssets>());
     addInstance();
     addInstance();
-    lights() = {makeLight(10.0f), makeLight(20.0f)};
+    m_scene.setPunctualLights({makeLight(10.0f), makeLight(20.0f)});
     m_instances = scene::trackInstances(m_history, m_scene,
                                         [this] { ++m_instanceCountChanges; });
     scene::trackMaterials(m_history, m_scene);
@@ -82,16 +82,28 @@ protected:
     m_scene.addInstance(std::move(instance));
   }
 
-  std::vector<shaderio::PunctualLight>& lights()
+  const std::vector<shaderio::PunctualLight>& lights()
   {
     return m_scene.getPunctualLights();
   }
 
   /**********************************************************/
-  void endInstanceEdit()
+  void moveInstance(InstanceID id, float x)
   /**********************************************************/
   {
-    m_scene.onInstanceChange();
+    shaderio::Instance instance = m_scene.getInstances()[id];
+    instance.translation.x = x;
+    m_scene.setInstance(id, instance);
+    m_history.update(0);
+  }
+
+  /**********************************************************/
+  void setIntensity(size_t index, float intensity)
+  /**********************************************************/
+  {
+    shaderio::PunctualLight light = lights()[index];
+    light.intensity = intensity;
+    m_scene.setPunctualLight(index, light);
     m_history.update(0);
   }
 
@@ -110,17 +122,19 @@ protected:
 // -----------------------------------------------------------------------
 TEST_F(SceneEdits, restoresAllInstanceValuesAndTheMatrices)
 {
-  auto& instance = m_scene.getInstances()[1];
+  const auto& instance = m_scene.getInstances()[1];
   const shaderio::Instance before = instance;
-  instance.translation = glm::vec3(1.0f, 2.0f, 3.0f);
-  instance.rotation = glm::vec4(0.0f, 1.0f, 0.0f, 0.0f);
-  instance.scale = glm::vec3(2.0f);
-  instance.materialIndex = 4;
-  instance.meshIndex = 5;
-  instance.hit_group = MaterialType::eMirror;
-  const glm::mat4 moved = core::composeTransform(
-      instance.translation, instance.rotation, instance.scale);
-  endInstanceEdit();
+  shaderio::Instance edited = before;
+  edited.translation = glm::vec3(1.0f, 2.0f, 3.0f);
+  edited.rotation = glm::vec4(0.0f, 1.0f, 0.0f, 0.0f);
+  edited.scale = glm::vec3(2.0f);
+  edited.materialIndex = 4;
+  edited.meshIndex = 5;
+  edited.hit_group = MaterialType::eMirror;
+  const glm::mat4 moved =
+      core::composeTransform(edited.translation, edited.rotation, edited.scale);
+  m_scene.setInstance(1, edited);
+  m_history.update(0);
 
   const uint64_t revision = m_scene.contentRevision();
   m_history.undo();
@@ -140,10 +154,11 @@ TEST_F(SceneEdits, restoresAllInstanceValuesAndTheMatrices)
 
 TEST_F(SceneEdits, leavesTheLightmapOfAnInstanceAlone)
 {
-  auto& instance = m_scene.getInstances()[0];
-  instance.translation.x = 1.0f;
-  endInstanceEdit();
-  instance.lightmapTextureIndex = 7;  // Baked after the edit
+  const auto& instance = m_scene.getInstances()[0];
+  moveInstance(0, 1.0f);
+  shaderio::Instance baked = instance;
+  baked.lightmapTextureIndex = 7;  // Baked after the edit
+  m_scene.setInstance(0, baked);
   m_history.update(0);
 
   m_history.undo();
@@ -154,8 +169,7 @@ TEST_F(SceneEdits, leavesTheLightmapOfAnInstanceAlone)
 
 TEST_F(SceneEdits, undoesAddingAnInstance)
 {
-  m_scene.getInstances()[0].translation.x = 1.0f;
-  endInstanceEdit();
+  moveInstance(0, 1.0f);
   m_scene.createInstance(0);
   m_history.update(0);
 
@@ -176,11 +190,11 @@ TEST_F(SceneEdits, removingAnInstanceMovesTheNamesAndCanBeUndone)
     instance.translation.x = static_cast<float>(name[0]);
     m_scene.addInstance(std::move(instance), name);
   }
-  m_scene.onInstanceChange();
+  m_scene.setInstance(0, m_scene.getInstances()[0]);
   m_history.clear(m_instances);
 
   m_scene.removeInstance(1);
-  endInstanceEdit();
+  m_history.update(0);
   ASSERT_EQ(m_scene.getInstances().size(), 2u);
   EXPECT_EQ(m_scene.instanceMap().size(), 2u);
   EXPECT_EQ(m_scene.instanceMap().at("a"), 0u);
@@ -200,12 +214,11 @@ TEST_F(SceneEdits, removingAnInstanceMovesTheNamesAndCanBeUndone)
 
 TEST_F(SceneEdits, editsBeforeARemovalStayUndoable)
 {
-  m_scene.getInstances()[1].translation.x = 1.0f;
-  endInstanceEdit();
+  moveInstance(1, 1.0f);
   m_scene.removeInstance(0);
-  endInstanceEdit();
+  m_history.update(0);
   m_scene.removeInstance(0);  // The scene is empty now
-  endInstanceEdit();
+  m_history.update(0);
   EXPECT_TRUE(m_scene.getInstances().empty());
 
   m_history.undo();
@@ -227,13 +240,14 @@ TEST_F(SceneEdits, undoesTheRemovalOfAMeshAndItsInstancesTogether)
   // Mesh 0 is used by the two instances of the fixture
   m_scene.setMeshNames({{"first", 0}, {"second", 1}});
   m_history.update(0);
-  m_scene.getInstances()[1].meshIndex = 1;
-  m_scene.onInstanceChange();
+  shaderio::Instance instance = m_scene.getInstances()[1];
+  instance.meshIndex = 1;
+  m_scene.setInstance(1, instance);
   m_history.update(0);
   EXPECT_EQ(m_scene.countInstances(0), 1u);
 
   m_scene.removeMesh(0);
-  endInstanceEdit();
+  m_history.update(0);
   ASSERT_EQ(m_scene.getInstances().size(), 1u);
   EXPECT_EQ(m_scene.getInstances()[0].meshIndex, 1u);
   EXPECT_FALSE(m_scene.meshMap().contains("first"));
@@ -248,8 +262,10 @@ TEST_F(SceneEdits, undoesTheRemovalOfAMeshAndItsInstancesTogether)
 
 TEST_F(SceneEdits, aRestoredInstanceDropsTheLightmapOfAnOlderBake)
 {
-  m_scene.getInstances()[0].lightmapTextureIndex = 7;
-  endInstanceEdit();
+  shaderio::Instance instance = m_scene.getInstances()[0];
+  instance.lightmapTextureIndex = 7;
+  m_scene.setInstance(0, instance);
+  m_history.update(0);
   const scene::InstanceEntry entry = m_scene.instanceEntry(0);
 
   m_scene.replaceInstances(0, 1, {entry});
@@ -268,13 +284,13 @@ TEST_F(SceneEdits, restoresAMaterial)
   shaderio::Material material{};
   material.roughnessFactor = 0.25f;
   material.baseColorTextureIndex = -1;
-  const MaterialID id = m_scene.addMaterial(std::move(material), "gold");
-  m_scene.onMaterialChange();
+  const MaterialID id = m_scene.createMaterial(std::move(material));
   m_history.update(0);
   EXPECT_FALSE(m_history.canUndo());
 
-  m_scene.getMaterials()[id].roughnessFactor = 0.75f;
-  m_scene.onMaterialChange();
+  shaderio::Material edited = m_scene.getMaterials()[id];
+  edited.roughnessFactor = 0.75f;
+  m_scene.setMaterial(id, edited);
   m_history.update(0);
 
   m_history.undo();
@@ -288,8 +304,7 @@ TEST_F(SceneEdits, undoesTheRemovalOfATextureInItsMaterials)
   const TextureID texture = m_scene.addTexture("wood", "wood.png");
   shaderio::Material material{};
   material.baseColorTextureIndex = static_cast<int>(texture);
-  const MaterialID id = m_scene.addMaterial(std::move(material), "table");
-  m_scene.onMaterialChange();
+  const MaterialID id = m_scene.createMaterial(std::move(material));
   m_history.update(0);
   EXPECT_EQ(m_scene.countMaterials(texture), 1u);
 
@@ -315,7 +330,7 @@ TEST_F(SceneEdits, undoesTheRemovalOfATextureInItsMaterials)
 // -----------------------------------------------------------------------
 TEST_F(SceneEdits, restoresARemovedLight)
 {
-  lights().erase(lights().begin());
+  m_scene.removePunctualLight(0);
   m_history.update(0);
   EXPECT_EQ(m_countChanges, 0);
 
@@ -333,8 +348,7 @@ TEST_F(SceneEdits, restoresARemovedLight)
 
 TEST_F(SceneEdits, editingALightDoesNotReportANewCount)
 {
-  lights()[1].intensity = 5.0f;
-  m_history.update(0);
+  setIntensity(1, 5.0f);
   m_history.undo();
   EXPECT_EQ(lights()[1].intensity, 20.0f);
   EXPECT_EQ(m_countChanges, 0);
@@ -345,9 +359,8 @@ TEST_F(SceneEdits, editingALightDoesNotReportANewCount)
 // -----------------------------------------------------------------------
 TEST_F(SceneEdits, clearForgetsTheOldScene)
 {
-  m_scene.getInstances()[1].translation.x = 1.0f;
-  lights()[0].intensity = 5.0f;
-  endInstanceEdit();
+  moveInstance(1, 1.0f);
+  setIntensity(0, 5.0f);
 
   m_scene.clear();
   addInstance();

@@ -34,8 +34,7 @@ public:
   // Scene / Resources
   // --------------------------------------------------
   void onPreRender();
-  Scene* getScenePtr();
-  Scene& gltfResources();
+  const Scene* getScenePtr() const;
   const Scene& gltfResources() const;
   SceneResourcesManager& sceneResourceManager();
   const SceneResourcesManager& sceneResourceManager() const;
@@ -45,7 +44,7 @@ public:
   // --------------------------------------------------
   // Rendering parameters
   // --------------------------------------------------
-  shaderio::SceneInfo& sceneInfo();
+  const shaderio::SceneInfo& sceneInfo() const;
 
   // --------------------------------------------------
   // Camera

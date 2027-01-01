@@ -58,7 +58,7 @@ bool instanceFields(shaderio::Instance& instance,
 }
 
 /**********************************************************/
-bool InstanceEditor::render(
+void InstanceEditor::render(
     scene::SceneResourcesManager& resources,
     const std::map<MaterialType, MaterialEntry>& shaderRegistry,
     SelectionEditor& selection)
@@ -67,7 +67,7 @@ bool InstanceEditor::render(
   namespace PE = app;
   if (!ImGui::CollapsingHeader("Instances", ImGuiTreeNodeFlags_DefaultOpen))
   {
-    return false;
+    return;
   }
 
   m_filter.render("Search instances...");
@@ -89,7 +89,6 @@ bool InstanceEditor::render(
   }
   ImGui::Separator();
 
-  bool changed = false;
   std::optional<InstanceID> removed;
   for (const auto& [name, id] : resources.instanceMap())
   {
@@ -111,8 +110,11 @@ bool InstanceEditor::render(
     if (open)
     {
       PE::begin();
-      changed |= instanceFields(resources.getInstances()[id], resources,
-                                shaderRegistry, m_rotations[id]);
+      shaderio::Instance instance = resources.getInstances()[id];
+      if (instanceFields(instance, resources, shaderRegistry, m_rotations[id]))
+      {
+        resources.setInstance(id, instance);
+      }
       PE::end();
       if (deleteButton("Delete Instance"))
       {
@@ -125,7 +127,6 @@ bool InstanceEditor::render(
   {
     resources.removeInstance(*removed);
   }
-  return changed;
 }
 
 }  // namespace app

@@ -452,33 +452,23 @@ void VulkanRendererElement::onUIRender()
       // --- LIGHTS ---
       if (ImGui::BeginTabItem("Lights"))
       {
-        if (auto mask = m_lightEditor.render(resourceManager,
-                                             m_renderer->deviceResources()))
-        {
-          resourceManager.onLightChange(mask);
-        }
+        m_lightEditor.render(resourceManager, m_renderer->deviceResources());
         ImGui::EndTabItem();
       }
 
       // --- MATERIALS ---
       if (ImGui::BeginTabItem("Materials"))
       {
-        if (m_materialEditor.render(resourceManager))
-        {
-          resourceManager.onMaterialChange();
-        }
+        m_materialEditor.render(resourceManager);
         ImGui::EndTabItem();
       }
 
       // --- INSTANCES ---
       if (ImGui::BeginTabItem("Instances"))
       {
-        if (m_instanceEditor.render(resourceManager,
-                                    renderer->getShaderManager().getRegistry(),
-                                    m_selectionEditor))
-        {
-          resourceManager.onInstanceChange();
-        }
+        m_instanceEditor.render(resourceManager,
+                                renderer->getShaderManager().getRegistry(),
+                                m_selectionEditor);
         ImGui::EndTabItem();
       }
 
@@ -603,8 +593,7 @@ void VulkanRendererElement::processPendingResources()
   // Environment/Lighting Map
   if (!m_envFileToLoad.empty())
   {
-    resourceMgr.addEnvmap(m_envFileToLoad);
-    resourceMgr.onLightChange(scene::LightChangedBitMask::EnvmapChanged);
+    resourceMgr.loadEnvmap(m_envFileToLoad);
     m_envFileToLoad.clear();
   }
 
@@ -639,7 +628,7 @@ void VulkanRendererElement::processPendingTexture(
 
   // Resource Management
   std::string name = core::getLowercasedStem(filename);
-  TextureID textureId = resourceMgr.addTexture(name, filename);
+  TextureID textureId = resourceMgr.loadTexture(name, filename);
 
   if (textureId == -1)
   {
@@ -652,22 +641,21 @@ void VulkanRendererElement::processPendingTexture(
   LOGI("Texture Registered: [ID: %d] [Name: %s] [Path: %s]\n", textureId,
        name.c_str(), filename.c_str());
 
-  resourceMgr.onTextureChange();
-
   // Material Assignment (if an instance ID was provided)
   if (instanceId != -1)
   {
-    auto& instances = resourceMgr.getInstances();
+    const auto& instances = resourceMgr.getInstances();
 
     if (instanceId < (int) instances.size())
     {
       MaterialID materialId = instances[instanceId].materialIndex;
-      auto& materials = resourceMgr.getMaterials();
+      const auto& materials = resourceMgr.getMaterials();
 
       if (materialId < materials.size())
       {
-        materials[materialId].baseColorTextureIndex = textureId;
-        resourceMgr.onMaterialChange();
+        shaderio::Material material = materials[materialId];
+        material.baseColorTextureIndex = textureId;
+        resourceMgr.setMaterial(materialId, material);
 
         LOGI("Material Assignment: Instance %d (Material %d) updated with "
              "Texture %d\n",

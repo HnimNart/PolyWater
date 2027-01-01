@@ -99,10 +99,10 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   instance.hit_group = MaterialType::eMirror;
   resources.addInstance(std::move(instance), "object");
 
-  auto& info = resources.sceneInfo();
+  shaderio::SceneInfo info = resources.sceneInfo();
   info.light.backgroundColor = {0.2f, 0.3f, 0.4f};
   info.light.useSky = true;
-  auto& light = resources.getPunctualLights().emplace_back();
+  shaderio::PunctualLight light{};
   light.type = shaderio::LightType::eSpot;
   light.position = {2.0f, 3.0f, 4.0f};
   light.color = {1.0f, 1.0f, 1.0f};
@@ -124,6 +124,7 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
          .sunIntensity = 2.0f,
          .lightRadiance = {11.0f, 12.0f, 13.0f},
          .brightness = 0.6f};
+  resources.setSceneInfo(info, {light});
 
   core::CameraManipulator camera;
   camera.setLookat({5.0f, 6.0f, 7.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});

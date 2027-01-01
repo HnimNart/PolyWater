@@ -172,7 +172,6 @@ bool TransformGizmo::render(shaderio::Instance& instance,
 
   instance.translation = core::translationForPivot(
       worldPivot, instance.rotation, instance.scale, pivot);
-  updateMatrices(instance);
   return true;
 }
 

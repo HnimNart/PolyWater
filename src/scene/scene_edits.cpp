@@ -6,8 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "core/math.hpp"
-
 namespace
 {
 
@@ -89,16 +87,14 @@ core::EditHistory::SourceId trackInstances(core::EditHistory& history,
   const auto write = [&resources](size_t index, const InstanceEdit& edit)
   {
     const shaderio::Instance& stored = edit.entry.instance;
-    shaderio::Instance& instance = resources.getInstances()[index];
+    shaderio::Instance instance = resources.getInstances()[index];
     instance.translation = stored.translation;
     instance.rotation = stored.rotation;
     instance.scale = stored.scale;
     instance.materialIndex = stored.materialIndex;
     instance.meshIndex = stored.meshIndex;
     instance.hit_group = stored.hit_group;
-    instance.transform = core::composeTransform(
-        instance.translation, instance.rotation, instance.scale);
-    instance.normalMatrix = core::computeNormalMatrix(instance.transform);
+    resources.setInstance(static_cast<InstanceID>(index), instance);
   };
   const auto splice =
       [&resources, onCountChanged = std::move(onCountChanged)](
@@ -120,7 +116,7 @@ core::EditHistory::SourceId trackInstances(core::EditHistory& history,
       {.size = [&resources] { return resources.getInstances().size(); },
        .read = read,
        .write = write,
-       .onApplied = [&resources] { resources.onInstanceChange(); },
+       .onApplied = {},
        .revision =
            [&resources]
        {
@@ -139,9 +135,12 @@ core::EditHistory::SourceId trackMaterials(core::EditHistory& history,
       {.size = [&resources] { return resources.getMaterials().size(); },
        .read = [&resources](size_t index)
        { return MaterialEdit{resources.getMaterials()[index]}; },
-       .write = [&resources](size_t index, const MaterialEdit& edit)
-       { resources.getMaterials()[index] = edit.material; },
-       .onApplied = [&resources] { resources.onMaterialChange(); },
+       .write =
+           [&resources](size_t index, const MaterialEdit& edit)
+       {
+         resources.setMaterial(static_cast<MaterialID>(index), edit.material);
+       },
+       .onApplied = {},
        .revision = [&resources] { return resources.contentRevision(); }});
 }
 
@@ -181,10 +180,9 @@ trackPunctualLights(core::EditHistory& history,
   const auto apply = [&resources, onCountChanged = std::move(onCountChanged)](
                          const LightsEdit& edit)
   {
-    auto& lights = resources.getPunctualLights();
-    const bool countChanged = lights.size() != edit.lights.size();
-    lights = edit.lights;
-    resources.onLightChange(LightChangedBitMask::PunctualLightChanged);
+    const bool countChanged =
+        resources.getPunctualLights().size() != edit.lights.size();
+    resources.setPunctualLights(edit.lights);
     if (countChanged && onCountChanged)
     {
       onCountChanged();

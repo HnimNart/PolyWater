@@ -16,7 +16,7 @@ bool materialFields(shaderio::Material& mat,
 class MaterialEditor
 {
 public:
-  bool render(scene::SceneResourcesManager& resources);
+  void render(scene::SceneResourcesManager& resources);
 
 private:
   NameFilter m_filter;

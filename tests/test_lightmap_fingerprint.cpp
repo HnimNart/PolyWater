@@ -2,6 +2,7 @@
 
 #include "scene/lightmap_fingerprint.hpp"
 #include "scene/resources/scene_resources.hpp"
+#include "scene_resources_test_access.hpp"
 
 /**********************************************************/
 TEST(LightmapFingerprint, TracksSceneInputsButNotCameraOrRuntimeLightmap)
@@ -9,7 +10,7 @@ TEST(LightmapFingerprint, TracksSceneInputsButNotCameraOrRuntimeLightmap)
 {
   scene::SceneResourcesManager resources;
   resources.init(nullptr);
-  auto& scene = resources.data();
+  auto& scene = scene::SceneResourcesTestAccess::data(resources);
   scene.meshData.push_back({1, 2, 3});
   scene.meshes.resize(1);
   scene.meshes[0].rawBufferIndex = 0;
@@ -38,7 +39,7 @@ TEST(LightmapFingerprint, UvsTrackGeometryAndReceiversButNotLighting)
 {
   scene::SceneResourcesManager resources;
   resources.init(nullptr);
-  auto& scene = resources.data();
+  auto& scene = scene::SceneResourcesTestAccess::data(resources);
   scene.meshData.push_back({1, 2, 3});
   scene.meshes.resize(1);
   scene.meshes[0].rawBufferIndex = 0;
@@ -68,7 +69,7 @@ TEST(LightmapFingerprint, TracksWhichBufferAMeshUses)
 {
   scene::SceneResourcesManager resources;
   resources.init(nullptr);
-  auto& scene = resources.data();
+  auto& scene = scene::SceneResourcesTestAccess::data(resources);
   scene.meshData = {{1, 2, 3}, {4, 5, 6}};
   scene.meshes.resize(3);
   scene.meshes[0].rawBufferIndex = 0;

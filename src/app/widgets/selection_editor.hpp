@@ -48,13 +48,13 @@ public:
   [[nodiscard]] bool isGizmoHovered() const { return m_gizmo.isHovered(); }
 
 private:
-  // Selected object, or nullptr if there is none of that type
-  shaderio::Instance* selectedInstance(scene::SceneResourcesManager& resources);
-  shaderio::PunctualLight*
-  selectedLight(scene::SceneResourcesManager& resources);
+  // Copy of the selected object, or nothing if there is none of that type
+  [[nodiscard]] std::optional<shaderio::Instance>
+  selectedInstance(const scene::SceneResourcesManager& resources) const;
+  [[nodiscard]] std::optional<shaderio::PunctualLight>
+  selectedLight(const scene::SceneResourcesManager& resources) const;
   void handleKeys();
-  // Returns true if the material changed
-  bool renderMaterial(scene::SceneResourcesManager& resources,
+  void renderMaterial(scene::SceneResourcesManager& resources,
                       const shaderio::Instance& instance,
                       const std::function<bool(const char*)>& beginTable);
 
