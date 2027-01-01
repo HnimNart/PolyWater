@@ -17,14 +17,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#define WORKGROUP_SIZE 16
+[[vk::constant_id(0)]] const uint kWorkgroupSize = 16;
 
 #include "include/light/simple_sky.h.slang"
 
 struct PushConstants
 {
-    SkySimpleParameters skyParams;
-    float4x4 transformMatrix;
+  SkySimpleParameters skyParams;
+  float4x4 transformMatrix;
 };
 
 // clang-format off
@@ -34,7 +34,7 @@ struct PushConstants
 
 /**********************************************************/
 [shader("compute")]
-[numthreads(WORKGROUP_SIZE, WORKGROUP_SIZE, 1)]
+[numthreads(kWorkgroupSize, kWorkgroupSize, 1)]
 void main(uint3 globalThreadID: SV_DispatchThreadID)
 /**********************************************************/
 {

@@ -3,7 +3,9 @@
 #include <algorithm>
 
 #include <nvvk/check_error.hpp>
+#include <nvvk/compute_pipeline.hpp>
 #include <nvvk/debug_util.hpp>
+#include <nvvk/specialization.hpp>
 
 #include "_autogen/mip_reduction.slang.h"
 #include "backend/vulkan/compiler/vulkan_slang_compiler.hpp"
@@ -106,6 +108,9 @@ void VulkanMipReductionPass::compileShaders()
                                 sizeof(ReductionPushConstants)};
   VkDescriptorSetLayout layout = m_mipDescPack.getLayout();
 
+  nvvk::Specialization specialization;
+  specialization.add(0, int32_t(m_contextManager->getWorkgroupSizes().compute));
+
   VkShaderCreateInfoEXT shaderInfo{VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT};
   shaderInfo.stage = VK_SHADER_STAGE_COMPUTE_BIT;
   shaderInfo.codeType = VK_SHADER_CODE_TYPE_SPIRV_EXT;
@@ -116,6 +121,7 @@ void VulkanMipReductionPass::compileShaders()
   shaderInfo.pPushConstantRanges = &pushRange;
   shaderInfo.setLayoutCount = 1;
   shaderInfo.pSetLayouts = &layout;
+  shaderInfo.pSpecializationInfo = specialization.getSpecializationInfo();
 
   NVVK_CHECK(vkCreateShadersEXT(m_contextManager->getDevice(), 1, &shaderInfo,
                                 nullptr, &m_computeShader));
@@ -249,7 +255,9 @@ void VulkanMipReductionPass::dispatchReduction(VkCommandBuffer cmd,
 
   vkCmdPushDescriptorSetKHR(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
                             m_pipelineLayout, 0, write.size(), write.data());
-  vkCmdDispatch(cmd, (w + 15) / 16, (h + 15) / 16, 1);
+  const VkExtent2D groups = nvvk::getGroupCounts(
+      VkExtent2D{w, h}, m_contextManager->getWorkgroupSizes().compute);
+  vkCmdDispatch(cmd, groups.width, groups.height, 1);
 }
 
 /**********************************************************/

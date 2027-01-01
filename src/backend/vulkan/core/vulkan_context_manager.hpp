@@ -16,6 +16,14 @@
 namespace vkb
 {
 
+// Shader workgroup sizes that suit the GPU, for specialization constants
+struct WorkgroupSizes
+{
+  uint32_t compute = 16;  // Width and height
+  uint32_t task = 32;
+  uint32_t mesh = 64;
+};
+
 class VulkanContextManager
 {
 public:
@@ -37,6 +45,7 @@ public:
   {
     return m_vkContext.hasExtensionEnabled(name);
   }
+  const WorkgroupSizes& getWorkgroupSizes() const { return m_workgroupSizes; }
   VkDescriptorPool getDescriptorPool() const { return m_descriptorPool; }
   VkCommandPool getTransientCmdPool() const { return m_transientCmdPool; }
 
@@ -51,6 +60,7 @@ public:
 private:
   void setupAllocator();
   nvvk::Context m_vkContext;
+  WorkgroupSizes m_workgroupSizes;
   VkDescriptorPool m_descriptorPool = VK_NULL_HANDLE;
   VkCommandPool m_transientCmdPool = VK_NULL_HANDLE;
 
@@ -59,6 +69,7 @@ private:
 
   static constexpr uint32_t m_maxTexturePool = MAX_SCENE_TEXTURES;
 
+  void setupWorkgroupSizes();
   void setupDescriptorPool();
   void setupTransientCommandPool();
 };

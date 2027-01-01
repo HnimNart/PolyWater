@@ -41,10 +41,14 @@ struct PSoutSplit
   float4 skyLight : SV_Target5;
 };
 
-#define TASK_WORKGROUP_SIZE 32
-
+// Slang cannot specialize task and mesh workgroup sizes for Metal
+#ifdef TARGET_METAL
+#define WORKGROUP_SIZE_CONSTANT static const uint
+#else
+#define WORKGROUP_SIZE_CONSTANT [[vk::constant_id(0)]] const uint
+#endif
 
 struct MeshTaskPayload {
-    uint meshletIndices[TASK_WORKGROUP_SIZE];
-    uint instanceIndices[TASK_WORKGROUP_SIZE]; 
+    uint meshletIndices[MAX_TASK_WORKGROUP_SIZE];
+    uint instanceIndices[MAX_TASK_WORKGROUP_SIZE]; 
 };

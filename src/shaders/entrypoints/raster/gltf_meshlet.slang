@@ -9,12 +9,14 @@
 #include "shared/slang_types.h"
 #include "shared/structs.h"
 
+WORKGROUP_SIZE_CONSTANT kWorkgroupSize = 64;
+
 /**********************************************************/
 float3x3 safe_transpose(float3x3 m)
-/**********************************************************/
-{
+    /**********************************************************/
+    {
 
-    // clang-format off
+        // clang-format off
     __target_switch
      {case metal :
           // Manual transpose to bypass Metal Mesh Shader restrictions
@@ -28,7 +30,7 @@ float3x3 safe_transpose(float3x3 m)
   }
 
   /**********************************************************/
-  [shader("mesh")][numthreads(64, 1, 1)]
+  [shader("mesh")][numthreads(kWorkgroupSize, 1, 1)]
                   [outputtopology("triangle")] void
                   meshMain(in payload MeshTaskPayload taskPayload, uint threadId
                            : SV_GroupIndex, uint groupId
@@ -52,11 +54,11 @@ float3x3 safe_transpose(float3x3 m)
 
     SetMeshOutputCounts(meshlet.vertexCount, meshlet.triangleCount);
 
-    if (threadId < meshlet.vertexCount)
+    for (uint v = threadId; v < meshlet.vertexCount; v += kWorkgroupSize)
     {
       uint globalVertexIndex =
           getMeshletVertex(meshIo.buffer, meshIo.meshlet.meshletVertices,
-                           meshlet.vertexOffset + threadId);
+                           meshlet.vertexOffset + v);
 
       float3 posMesh = getAttribute<float3>(
           meshIo.buffer, meshIo.triMesh.positions, globalVertexIndex);
@@ -78,11 +80,11 @@ float3x3 safe_transpose(float3x3 m)
       output.lightmapTexCoord = getAttribute<float2>(
           meshIo.buffer, meshIo.triMesh.lightmapUvs, globalVertexIndex);
 
-      outVertices[threadId] = output;
+      outVertices[v] = output;
     }
 
     uint totalTriangles = meshlet.triangleCount;
-    for (uint i = threadId; i < totalTriangles; i += 64)
+    for (uint i = threadId; i < totalTriangles; i += kWorkgroupSize)
     {
       uint indexOffset = meshlet.triangleOffset + (i * 3);
 

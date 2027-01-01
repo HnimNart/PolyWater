@@ -1,5 +1,7 @@
 #include "gltf_shared.h.slang"
 
+WORKGROUP_SIZE_CONSTANT kWorkgroupSize = 32;
+
 groupshared MeshTaskPayload sharedPayload;
 groupshared uint groupSurvivorCount;
 groupshared uint groupVisibleStart;
@@ -121,13 +123,13 @@ uint compactSurvivors(uint threadId, bool accept, GlobalMeshletRef ref,
 // Culls all meshlets of the scene, and lists the visible ones
 /**********************************************************/
 [shader("task")]
-[numthreads(TASK_WORKGROUP_SIZE, 1, 1)]
+[numthreads(kWorkgroupSize, 1, 1)]
 void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
 /**********************************************************/
 {
   SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
   SceneResources* sceneResources = pushConst.resourcesAddress.get();
-  uint globalThreadId = (groupId * TASK_WORKGROUP_SIZE) + threadId;
+  uint globalThreadId = (groupId * kWorkgroupSize) + threadId;
 
   bool accept = false;
   GlobalMeshletRef ref = {};
@@ -148,8 +150,8 @@ void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
     uint first;
     InterlockedAdd(visible->count, numSurviving, first);
     InterlockedMax(visible->taskGroupsX,
-                   (first + numSurviving + TASK_WORKGROUP_SIZE - 1) /
-                       TASK_WORKGROUP_SIZE);
+                   (first + numSurviving + kWorkgroupSize - 1) /
+                       kWorkgroupSize);
     groupVisibleStart = first;
   }
   GroupMemoryBarrierWithGroupSync();
@@ -165,12 +167,12 @@ void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
 // test, and what has left the view since is dropped here.
 /**********************************************************/
 [shader("task")]
-[numthreads(TASK_WORKGROUP_SIZE, 1, 1)]
+[numthreads(kWorkgroupSize, 1, 1)]
 void taskVisibleMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
 /**********************************************************/
 {
   SceneResources* sceneResources = pushConst.resourcesAddress.get();
-  uint globalThreadId = (groupId * TASK_WORKGROUP_SIZE) + threadId;
+  uint globalThreadId = (groupId * kWorkgroupSize) + threadId;
 
   bool accept = false;
   GlobalMeshletRef ref = {};

@@ -4,7 +4,9 @@
 
 #include <backend/vulkan/core/vulkan_render_context.hpp>
 #include <nvvk/check_error.hpp>
+#include <nvvk/compute_pipeline.hpp>
 #include <nvvk/debug_util.hpp>
+#include <nvvk/specialization.hpp>
 
 // Shader bytecode
 #include "_autogen/sky_simple.slang.h"
@@ -60,6 +62,8 @@ void VulkanSkyPass::init()
                                     &m_pipelineLayout));
 
   const std::span<const uint32_t> sky_simple_slang_spirv(sky_simple_slang);
+  nvvk::Specialization specialization;
+  specialization.add(0, int32_t(m_core->getWorkgroupSizes().compute));
   // 3. Shader Object (using VK_EXT_shader_object)
   VkShaderCreateInfoEXT shaderInfo{
       .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT,
@@ -72,6 +76,7 @@ void VulkanSkyPass::init()
       .pSetLayouts = &m_descriptorSetLayout,
       .pushConstantRangeCount = uint32_t(pushConstantRanges.size()),
       .pPushConstantRanges = pushConstantRanges.data(),
+      .pSpecializationInfo = specialization.getSpecializationInfo(),
   };
   vkCreateShadersEXT(m_device, 1U, &shaderInfo, nullptr, &m_shader);
 }
@@ -135,8 +140,9 @@ void VulkanSkyPass::execute(IRenderContext& ctx)
   vkCmdPushDescriptorSetKHR(vkCtx.cmdBuffer, VK_PIPELINE_BIND_POINT_COMPUTE,
                             m_pipelineLayout, 0, 1, &write);
 
-  vkCmdDispatch(vkCtx.cmdBuffer, (size.width + 15) / 16,
-                (size.height + 15) / 16, 1);
+  const VkExtent2D groups =
+      nvvk::getGroupCounts(size, m_core->getWorkgroupSizes().compute);
+  vkCmdDispatch(vkCtx.cmdBuffer, groups.width, groups.height, 1);
 
 #ifdef PROFILE_APP
   if (_profActive)

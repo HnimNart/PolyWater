@@ -3,9 +3,12 @@
 #define REDUCE_OP_MIN 1
 #define REDUCE_OP_AVG 2
 
-struct PushData {
-    int isFirstPass;
-    int reductionOp;
+[[vk::constant_id(0)]] const uint kWorkgroupSize = 16;
+
+struct PushData
+{
+  int isFirstPass;
+  int reductionOp;
 };
 
 [[vk::push_constant]]
@@ -32,7 +35,7 @@ float reduce(float a, float b, int op)
 
 /**********************************************************/
 [shader("compute")]
-[numthreads(16, 16, 1)]
+[numthreads(kWorkgroupSize, kWorkgroupSize, 1)]
 void computeMain(uint3 threadId : SV_DispatchThreadID) 
 /**********************************************************/
 {

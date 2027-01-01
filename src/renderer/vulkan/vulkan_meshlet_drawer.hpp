@@ -54,12 +54,13 @@ public:
 
   /**
    * @brief Creates a fragment shader that works with drawAll(). The caller
-   * destroys it.
+   * destroys it. Only task and mesh shaders have a workgroup size.
    */
   [[nodiscard]] VkShaderEXT createShader(const VkShaderModuleCreateInfo& code,
                                          VkShaderStageFlagBits stage,
                                          VkShaderStageFlags nextStage,
-                                         const char* entryPoint) const;
+                                         const char* entryPoint,
+                                         uint32_t workgroupSize = 0) const;
 
 private:
   [[nodiscard]] std::array<VkDescriptorSetLayout, 2>

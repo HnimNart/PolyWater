@@ -2,9 +2,11 @@
 
 #include <nvvk/barriers.hpp>
 #include <nvvk/check_error.hpp>
+#include <nvvk/compute_pipeline.hpp>
 #include <nvvk/debug_util.hpp>
 #include <nvvk/gbuffers.hpp>
 #include <nvvk/graphics_pipeline.hpp>
+#include <nvvk/specialization.hpp>
 
 #include "_autogen/gltf_meshlet.slang.h"
 #include "_autogen/gltf_task.slang.h"
@@ -95,7 +97,8 @@ void VulkanMeshletDrawer::drawAll(const VulkanRenderContext& ctx,
     return;
   }
   bindState(ctx, m_taskShader, fragmentShader);
-  const uint32_t taskGroupCount = (sceneData.meshletRefCount + 31) / 32;
+  const uint32_t taskGroupCount = nvvk::getGroupCounts(
+      sceneData.meshletRefCount, m_context->getWorkgroupSizes().task);
   vkCmdDrawMeshTasksEXT(ctx.cmdBuffer, taskGroupCount, 1, 1);
 }
 
@@ -242,10 +245,16 @@ void VulkanMeshletDrawer::bindState(const VulkanRenderContext& ctx,
 /**********************************************************/
 VkShaderEXT VulkanMeshletDrawer::createShader(
     const VkShaderModuleCreateInfo& code, VkShaderStageFlagBits stage,
-    VkShaderStageFlags nextStage, const char* entryPoint) const
+    VkShaderStageFlags nextStage, const char* entryPoint,
+    uint32_t workgroupSize) const
 /**********************************************************/
 {
   const auto layouts = descriptorSetLayouts();
+  nvvk::Specialization specialization;
+  if (workgroupSize > 0)
+  {
+    specialization.add(0, int32_t(workgroupSize));
+  }
   const VkShaderCreateInfoEXT shaderInfo{
       .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT,
       .stage = stage,
@@ -258,6 +267,7 @@ VkShaderEXT VulkanMeshletDrawer::createShader(
       .pSetLayouts = layouts.data(),
       .pushConstantRangeCount = 1,
       .pPushConstantRanges = &kPushConstants,
+      .pSpecializationInfo = specialization.getSpecializationInfo(),
   };
   VkShaderEXT shader = VK_NULL_HANDLE;
   NVVK_CHECK(vkCreateShadersEXT(m_context->getDevice(), 1U, &shaderInfo,
@@ -299,15 +309,18 @@ void VulkanMeshletDrawer::createShaders()
   const VkShaderModuleCreateInfo taskCode =
       VulkanSlangCompiler::instance().compile("gltf_task.slang",
                                               gltf_task_slang);
-  m_taskShader = createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
-                              VK_SHADER_STAGE_MESH_BIT_EXT, "taskMain");
+  const WorkgroupSizes& sizes = m_context->getWorkgroupSizes();
+  m_taskShader =
+      createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
+                   VK_SHADER_STAGE_MESH_BIT_EXT, "taskMain", sizes.task);
   m_visibleTaskShader =
       createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
-                   VK_SHADER_STAGE_MESH_BIT_EXT, "taskVisibleMain");
-  m_meshShader = createShader(VulkanSlangCompiler::instance().compile(
-                                  "gltf_meshlet.slang", gltf_meshlet_slang),
-                              VK_SHADER_STAGE_MESH_BIT_EXT,
-                              VK_SHADER_STAGE_FRAGMENT_BIT, "meshMain");
+                   VK_SHADER_STAGE_MESH_BIT_EXT, "taskVisibleMain", sizes.task);
+  m_meshShader =
+      createShader(VulkanSlangCompiler::instance().compile("gltf_meshlet.slang",
+                                                           gltf_meshlet_slang),
+                   VK_SHADER_STAGE_MESH_BIT_EXT, VK_SHADER_STAGE_FRAGMENT_BIT,
+                   "meshMain", sizes.mesh);
 }
 
 }  // namespace vkb

@@ -2,6 +2,8 @@
 
 #include <vulkan/vk_enum_string_helper.h>
 
+#include <algorithm>
+
 #include <nvvk/check_error.hpp>
 #include <nvvk/commands.hpp>
 #include <nvvk/debug_util.hpp>
@@ -138,11 +140,65 @@ bool VulkanContextManager::init(const app::ApplicationCreateInfo& appInfo)
   }
 
   // Setup pools and allocators
+  setupWorkgroupSizes();
+  LOGI("Workgroup sizes: compute %ux%u, task %u, mesh %u\n",
+       m_workgroupSizes.compute, m_workgroupSizes.compute,
+       m_workgroupSizes.task, m_workgroupSizes.mesh);
   setupTransientCommandPool();
   setupDescriptorPool();
   setupAllocator();
 
   return true;
+}
+
+/**********************************************************/
+void VulkanContextManager::setupWorkgroupSizes()
+/**********************************************************/
+{
+  const bool hasMeshShaders =
+      hasExtensionEnabled(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+  VkPhysicalDeviceMeshShaderPropertiesEXT mesh{
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_EXT};
+  VkPhysicalDeviceVulkan13Properties vulkan13{
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES};
+  vulkan13.pNext = hasMeshShaders ? &mesh : nullptr;
+  VkPhysicalDeviceSubgroupProperties subgroup{
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+  subgroup.pNext = &vulkan13;
+  VkPhysicalDeviceProperties2 properties{
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+  properties.pNext = &subgroup;
+  vkGetPhysicalDeviceProperties2(getPhysicalDevice(), &properties);
+
+  // Vulkan has no preferred size for compute shaders. Take the smallest square
+  // of at least 8x8 that fills whole subgroups.
+  const VkPhysicalDeviceLimits& limits = properties.properties.limits;
+  uint32_t size = 8;
+  while (size * size < subgroup.subgroupSize)
+  {
+    size *= 2;
+  }
+  while (size > limits.maxComputeWorkGroupSize[0] ||
+         size > limits.maxComputeWorkGroupSize[1] ||
+         size * size > limits.maxComputeWorkGroupInvocations)
+  {
+    size /= 2;
+  }
+  m_workgroupSizes.compute = size;
+
+  if (!hasMeshShaders)
+  {
+    return;
+  }
+  // The task shader counts with wave operations, so that a group has to fit in
+  // one subgroup
+  m_workgroupSizes.task =
+      std::min({mesh.maxPreferredTaskWorkGroupInvocations,
+                mesh.maxTaskWorkGroupInvocations, mesh.maxTaskWorkGroupSize[0],
+                vulkan13.minSubgroupSize, uint32_t(MAX_TASK_WORKGROUP_SIZE)});
+  m_workgroupSizes.mesh = std::min({mesh.maxPreferredMeshWorkGroupInvocations,
+                                    mesh.maxMeshWorkGroupInvocations,
+                                    mesh.maxMeshWorkGroupSize[0]});
 }
 
 /**********************************************************/

@@ -25,8 +25,6 @@
 
 NAMESPACE_SHADERIO_BEGIN()
 
-#define TONEMAP_WORKGROUP_SIZE 16
-
 
 enum ToneMapMethod
 {
@@ -82,6 +80,8 @@ struct TonemapperData
 
 
 #define EXPOSURE_HISTOGRAM_SIZE 256
+// Fixed: each thread of a group handles one bin, so 16 * 16 must be 256
+#define HISTOGRAM_WORKGROUP_SIZE 16
 
 // Converts a color from linear RGB to sRGB.
 /**********************************************************/

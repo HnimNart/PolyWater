@@ -17,58 +17,61 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-
-#include "shared/tonemapper_io.h.slang"
 #include "include/core/functions.h.slang"
+#include "shared/tonemapper_io.h.slang"
 
 layout(push_constant) ConstantBuffer<TonemapperData> tm;
 
 layout(binding = TonemapBinding::eImageInput) Texture2D<float4> InColorBuffer;
 layout(binding = TonemapBinding::eImageOutput) RWTexture2D<float4> outImage;
-layout(binding = TonemapBinding::eHistogramInputOutput) RWStructuredBuffer<uint> InOutHistogram;
-layout(binding = TonemapBinding::eLuminanceInputOutput) RWStructuredBuffer<float> OutLuminance;
+layout(binding = TonemapBinding::eHistogramInputOutput)
+    RWStructuredBuffer<uint> InOutHistogram;
+layout(binding = TonemapBinding::eLuminanceInputOutput)
+    RWStructuredBuffer<float> OutLuminance;
+
+[[vk::constant_id(0)]] const uint kWorkgroupSize = 16;
 
 groupshared float g_localFloatData[EXPOSURE_HISTOGRAM_SIZE];
-groupshared uint  g_localUintData[EXPOSURE_HISTOGRAM_SIZE];
+groupshared uint g_localUintData[EXPOSURE_HISTOGRAM_SIZE];
 
 //////////////////////////////////////////////////////////////////////////////
 // Tonemapping
 /////////////////////////////////////////////////////////////////////////////
 
 /**********************************************************/
-[shader("compute")]
-[numthreads(TONEMAP_WORKGROUP_SIZE, TONEMAP_WORKGROUP_SIZE, 1)]
-void Tonemap(uint2 globalThreadID: SV_DispatchThreadID)
+[shader("compute")][numthreads(kWorkgroupSize, kWorkgroupSize, 1)] void
+Tonemap(uint2 globalThreadID : SV_DispatchThreadID)
 /**********************************************************/
 {
   uint2 imageSize;
   outImage.GetDimensions(imageSize.x, imageSize.y);
 
-  if(any(globalThreadID >= imageSize))
+  if (any(globalThreadID >= imageSize))
     return;
 
   float4 color = InColorBuffer[int2(globalThreadID.xy)];
 
-  if(tm.isActive == 1)
+  if (tm.isActive == 1)
   {
-    if(tm.autoExposure == 1)
+    if (tm.autoExposure == 1)
     {
-      const float middleGrey         = 0.18f;
-      float       exposureMultiplier = middleGrey / max(0.001f, OutLuminance[0]);
+      const float middleGrey = 0.18f;
+      float exposureMultiplier = middleGrey / max(0.001f, OutLuminance[0]);
       color.xyz *= exposureMultiplier;
     }
 
-    color.xyz = applyTonemap(tm, color.xyz, float2(globalThreadID.xy), float2(imageSize));
+    color.xyz = applyTonemap(tm, color.xyz, float2(globalThreadID.xy),
+                             float2(imageSize));
   }
 
   outImage[int2(globalThreadID.xy)] = color;
 }
 
-// Shows signed normals as colors, by mapping [-1, 1] to [0, 1]
-/**********************************************************/
-[shader("compute")]
-[numthreads(TONEMAP_WORKGROUP_SIZE, TONEMAP_WORKGROUP_SIZE, 1)]
-void ShowNormals(uint2 globalThreadID: SV_DispatchThreadID)
+    // Shows signed normals as colors, by mapping [-1, 1] to [0, 1]
+    /**********************************************************/
+    [shader("compute")]
+    [numthreads(kWorkgroupSize, kWorkgroupSize, 1)] void ShowNormals(
+        uint2 globalThreadID : SV_DispatchThreadID)
 /**********************************************************/
 {
   uint2 imageSize;
@@ -120,7 +123,7 @@ float centerMeteringWeight(float2 screenUV, float aspect)
 
 /**********************************************************/
 [shader("compute")]
-[numthreads(TONEMAP_WORKGROUP_SIZE, TONEMAP_WORKGROUP_SIZE, 1)]
+[numthreads(HISTOGRAM_WORKGROUP_SIZE, HISTOGRAM_WORKGROUP_SIZE, 1)]
 void Histogram(uint2 threadId: SV_DispatchThreadID, uint linearIndex: SV_GroupIndex)
 /**********************************************************/
 {

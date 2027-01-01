@@ -2,6 +2,7 @@
 
 #include <nvvk/compute_pipeline.hpp>
 #include <nvvk/debug_util.hpp>
+#include <nvvk/specialization.hpp>
 
 #include "_autogen/tonemapper.slang.h"
 #include "backend/vulkan/core/vulkan_render_context.hpp"
@@ -169,7 +170,11 @@ VkResult VulkanToneMapPass::init(nvvk::ResourceAllocator* alloc,
       uint32_t(spirv.size_bytes());  // All shaders are in the same spirv
   shaderInfo.pCode = spirv.data();
 
+  nvvk::Specialization specialization;
+  specialization.add(0, int32_t(m_core->getWorkgroupSizes().compute));
+
   // Tonemap Pipelines
+  compInfo.stage.pSpecializationInfo = specialization.getSpecializationInfo();
   compInfo.stage.pName = "Tonemap";
   NVVK_FAIL_RETURN(vkCreateComputePipelines(m_device, nullptr, 1, &compInfo,
                                             nullptr, &m_tonemapPipeline));
@@ -181,6 +186,7 @@ VkResult VulkanToneMapPass::init(nvvk::ResourceAllocator* alloc,
   NVVK_DBG_NAME(m_showNormalsPipeline);
 
   // Auto-Exposure Pipelines
+  compInfo.stage.pSpecializationInfo = nullptr;
   compInfo.stage.pName = "Histogram";
   NVVK_FAIL_RETURN(vkCreateComputePipelines(m_device, nullptr, 1, &compInfo,
                                             nullptr, &m_histogramPipeline));
@@ -277,8 +283,8 @@ void VulkanToneMapPass::runCompute(VkCommandBuffer cmd, const VkExtent2D& size,
   // Run tonemapper compute shader
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
                     showNormals ? m_showNormalsPipeline : m_tonemapPipeline);
-  VkExtent2D groupSize = nvvk::getGroupCounts(
-      size, VkExtent2D{TONEMAP_WORKGROUP_SIZE, TONEMAP_WORKGROUP_SIZE});
+  VkExtent2D groupSize =
+      nvvk::getGroupCounts(size, m_core->getWorkgroupSizes().compute);
   vkCmdDispatch(cmd, groupSize.width, groupSize.height, 1);
 }
 
@@ -291,7 +297,7 @@ void VulkanToneMapPass::runAutoExposureHistogram(
   NVVK_DBG_SCOPE(cmd);  // <-- Helps to debug in NSight
 
   vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_histogramPipeline);
-  VkExtent2D groupSize = nvvk::getGroupCounts(size, TONEMAP_WORKGROUP_SIZE);
+  VkExtent2D groupSize = nvvk::getGroupCounts(size, HISTOGRAM_WORKGROUP_SIZE);
   vkCmdDispatch(cmd, groupSize.width, groupSize.height, 1);
   nvvk::cmdBufferMemoryBarrier(
       cmd, {.buffer = m_histogramBuffer.buffer,

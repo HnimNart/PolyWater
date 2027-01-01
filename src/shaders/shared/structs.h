@@ -41,6 +41,7 @@
 
 #define MAX_LIGHTS 64
 #define MAX_SCENE_TEXTURES 4096
+#define MAX_TASK_WORKGROUP_SIZE 32  // Meshlets that fit in the task payload
 
 enum class MaterialType : uint16_t
 {
