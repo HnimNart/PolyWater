@@ -10,7 +10,9 @@ struct GraphFeatures
   bool depthPrepass = false;
   bool splitLighting = false;  // Keep shadows and sky light in own images
   bool lightmapPreview = false;
+  bool taa = false;          // Temporal anti-aliasing
   bool showNormals = false;  // Draw normals as colors instead of tone mapping
+  RenderOutput litImage = RenderOutput::Linear;  // Finished lighting, no TAA
   RenderOutput toneMapInput = RenderOutput::Linear;
   RenderOutput shownOutput = RenderOutput::ToneMapped;  // Sampled by the UI
 

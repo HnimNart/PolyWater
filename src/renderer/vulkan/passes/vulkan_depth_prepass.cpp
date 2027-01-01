@@ -99,8 +99,8 @@ void VulkanDepthPrepass::execute(IRenderContext& ctx)
                                  VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE,
                                  VK_NULL_HANDLE};
   vkCmdBindShadersEXT(cmd, 7, stages, shaders);
-  drawRasterScene(cmd, m_layout, *vkCtx.sceneResources, *m_assets,
-                  vkCtx.pushValues, true);
+  drawRasterScene(cmd, m_layout, *vkCtx.sceneResources,
+                  vkCtx.sceneInfo.viewProjMatrix, *m_assets, vkCtx.pushValues);
   vkCmdEndRendering(cmd);
 #ifdef PROFILE_APP
   if (m_gpuTimer)

@@ -14,6 +14,7 @@
 #include "renderer/vulkan/passes/vulkan_ray_trace_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_shadow_denoise_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_sky_pass.hpp"
+#include "renderer/vulkan/passes/vulkan_taa_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_tone_map_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_ui_pass.hpp"
 #include "renderer/vulkan/passes/vulkan_lightmap_bake_pass.hpp"
@@ -59,6 +60,7 @@ VulkanPipelineManager::VulkanPipelineManager()
             settings.accel));
         graph->addPass(
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
+        graph->addPass(std::make_unique<VulkanTaaPass>(settings.context));
         graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(
             settings.context, settings.assetManager, settings.lightmapPreview));
         graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context));
@@ -98,6 +100,7 @@ VulkanPipelineManager::VulkanPipelineManager()
             std::make_unique<VulkanMeshletPass>(settings.context, meshlets));
         graph->addPass(
             std::make_unique<VulkanShadowDenoisePass>(settings.context));
+        graph->addPass(std::make_unique<VulkanTaaPass>(settings.context));
         graph->addPass(std::make_unique<VulkanLightmapPreviewPass>(
             settings.context, settings.assetManager, settings.lightmapPreview));
         graph->addPass(std::make_unique<VulkanToneMapPass>(settings.context));

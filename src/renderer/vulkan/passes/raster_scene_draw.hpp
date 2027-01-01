@@ -12,13 +12,12 @@ namespace vkb
 /**********************************************************/
 inline uint32_t drawRasterScene(VkCommandBuffer cmd, VkPipelineLayout layout,
                                 const scene::Scene& scene,
+                                const glm::mat4& viewProjMatrix,
                                 const VulkanSceneAssetManager& assets,
-                                shaderio::PushConstant constants,
-                                bool positionOnly = false)
+                                shaderio::PushConstant constants)
 /**********************************************************/
 {
-  const auto frustum =
-      core::extractFrustumPlanes(scene.sceneInfo.viewProjMatrix);
+  const auto frustum = core::extractFrustumPlanes(viewProjMatrix);
   const VkPushConstantsInfo pushInfo{.sType =
                                          VK_STRUCTURE_TYPE_PUSH_CONSTANTS_INFO,
                                      .layout = layout,

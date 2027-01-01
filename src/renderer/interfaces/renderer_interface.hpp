@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "backend/interfaces/render_context_interface.hpp"
+#include "renderer/graph_features.hpp"
 #include "renderer/image_denoiser.hpp"
 #include "renderer/pipeline_traits.hpp"
 #include "renderer/shader_manager.hpp"
@@ -56,6 +57,7 @@ public:
   virtual IToneMapper& postProcessor() noexcept = 0;
   shaderio::RenderParams& renderParams() { return m_renderParams; }
   shaderio::RasterParams& rasterParams() { return m_rasterParams; }
+  RasterSettings& rasterSettings() { return m_rasterSettings; }
   ShadowDenoiseSettings& shadowDenoise() { return m_shadowDenoise; }
   // What the pipeline of the current render mode can do
   const PipelineTraits& pipelineTraits() const { return m_pipelineTraits; }
@@ -95,6 +97,7 @@ public:
 protected:
   shaderio::RenderParams m_renderParams;
   shaderio::RasterParams m_rasterParams;
+  RasterSettings m_rasterSettings;
   ShadowDenoiseSettings m_shadowDenoise;
   PipelineTraits m_pipelineTraits;
   ShaderManager m_shaderManager;

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "renderer/camera_jitter.hpp"
 #include "renderer/graph_features.hpp"
 #include "renderer/interfaces/render_graph_interface.hpp"
 #include "renderer/interfaces/renderer_interface.hpp"
@@ -228,13 +229,14 @@ constexpr PipelineTraits kPathTracing{.accumulates = true,
 
 /**********************************************************/
 GraphFeatures featuresOf(const PipelineTraits& traits, bool shadowDenoise,
-                         bool denoiseImage, RenderOutput shownOutput)
+                         bool denoiseImage, RenderOutput shownOutput,
+                         bool taa = false, bool texelGrid = false)
 /**********************************************************/
 {
-  const shaderio::RasterParams rasterParams;
+  const RasterSettings raster{.lightmapTexelGrid = texelGrid, .taa = taa};
   const ShadowDenoiseSettings settings{.enabled = shadowDenoise};
   return makeGraphFeatures(traits,
-                           {.rasterParams = rasterParams,
+                           {.raster = raster,
                             .shadowDenoise = settings,
                             .denoiseImage = denoiseImage},
                            shownOutput);
@@ -311,4 +313,44 @@ TEST(GraphFeatures, showsOnlyOutputsThatThePipelineProduces)
             RenderOutput::Linear);
   EXPECT_EQ(shown(kPathTracing, true, RenderOutput::Denoised),
             RenderOutput::Denoised);
+}
+
+TEST(GraphFeatures, usesTaaOnlyForTheFinalImageOfRasterPipelines)
+{
+  const GraphFeatures features =
+      featuresOf(kRaster, true, false, RenderOutput::ToneMapped, true);
+  EXPECT_TRUE(features.taa);
+  EXPECT_TRUE(features.splitLighting);
+  EXPECT_EQ(features.litImage, RenderOutput::Denoised);
+  EXPECT_EQ(features.toneMapInput, RenderOutput::Antialiased);
+
+  EXPECT_FALSE(
+      featuresOf(kPathTracing, false, false, RenderOutput::ToneMapped, true)
+          .taa);
+  // The lines of the texel grid would shimmer
+  EXPECT_FALSE(
+      featuresOf(kRaster, true, false, RenderOutput::ToneMapped, true, true)
+          .taa);
+  // These images would shake with the jitter
+  for (const RenderOutput shown :
+       {RenderOutput::Linear, RenderOutput::Denoised, RenderOutput::Normal,
+        RenderOutput::DepthBuffer, RenderOutput::SkyLight})
+    EXPECT_FALSE(featuresOf(kRaster, false, false, shown, true).taa);
+}
+
+TEST(CameraJitter, staysWithinThePixel)
+{
+  const glm::vec2 size(1637.0f, 907.0f);
+  for (uint64_t frame = 0; frame < 16; ++frame)
+  {
+    EXPECT_EQ(computeCameraJitter(false, frame, size), glm::vec2(0.0f));
+
+    // A pixel is 2 / size wide
+    const glm::vec2 pixels =
+        computeCameraJitter(true, frame, size) * size / 2.0f;
+    EXPECT_LT(std::abs(pixels.x), 0.5f);
+    EXPECT_LT(std::abs(pixels.y), 0.5f);
+    EXPECT_NE(computeCameraJitter(true, frame, size),
+              computeCameraJitter(true, frame + 1, size));
+  }
 }

@@ -10,6 +10,7 @@
 #include "nvvk/gbuffers.hpp"
 #include "nvvk/helpers.hpp"
 #include "passes/vulkan_tone_map_pass.hpp"
+#include "renderer/camera_jitter.hpp"
 #include "renderer/graph_features.hpp"
 #include "renderer/interfaces/denoise_pass_interface.hpp"
 #include "renderer/interfaces/tone_mapper_interface.hpp"
@@ -229,7 +230,7 @@ GraphFeatures VulkanRenderer::featuresFor(RenderOutput shownOutput) const
 /**********************************************************/
 {
   return makeGraphFeatures(m_pipelineTraits,
-                           {.rasterParams = m_rasterParams,
+                           {.raster = m_rasterSettings,
                             .shadowDenoise = m_shadowDenoise,
                             .denoiseImage = m_denoise},
                            shownOutput);
@@ -264,9 +265,9 @@ void VulkanRenderer::updateResources(VulkanRenderContext& ctx)
   m_resources->releaseFinishedUploads();
   m_accel->releaseFinished();
   recordSceneUpdates(ctx.cmdBuffer, ctx.frameNumber);
+
   ctx.pushValues.sceneInfoAddress = {
-      .address =
-          m_resources->update(ctx.cmdBuffer, ctx.sceneResources->sceneInfo)};
+      .address = m_resources->update(ctx.cmdBuffer, ctx.sceneInfo)};
   ctx.pushValues.resourcesAddress = {.address =
                                          m_resources->getSceneResources()};
 }
@@ -287,6 +288,12 @@ void VulkanRenderer::render(IRenderContext& ctx)
   vkCtx.denoiseFrame = {.frameIndex = m_frameIndex,
                         .maxFrames = static_cast<uint32_t>(m_maxFrames),
                         .interval = static_cast<uint32_t>(m_denoiseInterval)};
+  const VkExtent2D size = m_gBuffers->getSize();
+  vkCtx.cameraJitter = computeCameraJitter(m_features.taa, vkCtx.frameNumber,
+                                           {size.width, size.height});
+  // The camera of the scene itself stays without jitter
+  vkCtx.sceneInfo =
+      withJitter(vkCtx.sceneResources->sceneInfo, vkCtx.cameraJitter);
 
   // Update GPU Resources (Uploads & Barriers)
   updateResources(vkCtx);
@@ -354,7 +361,9 @@ void VulkanRenderer::initGBuffers()
               VK_FORMAT_R16G16B16A16_SFLOAT,  // [7] ShadowRatio
               VK_FORMAT_R16G16B16A16_SFLOAT,  // [8] SkyLight
               VK_FORMAT_R16G16B16A16_SFLOAT,  // [9] ShadowRatioScratch
-              VK_FORMAT_R16G16B16A16_SFLOAT   // [10] SkyLightScratch
+              VK_FORMAT_R16G16B16A16_SFLOAT,  // [10] SkyLightScratch
+              VK_FORMAT_R16G16B16A16_SFLOAT,  // [11] Antialiased
+              VK_FORMAT_R16G16B16A16_SFLOAT   // [12] AntialiasedPreviousFrame
           },
       .depthFormat = nvvk::findDepthFormat(m_context->getPhysicalDevice()),
       .imageSampler = linearSampler,

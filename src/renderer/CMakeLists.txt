@@ -4,6 +4,8 @@ add_library(render_interfaces
     interfaces/render_graph_interface.cpp
     interfaces/tone_mapper_interface.hpp
 
+    camera_jitter.cpp
+    camera_jitter.hpp
     graph_features.cpp
     graph_features.hpp
     pipeline_traits.hpp

@@ -35,13 +35,14 @@ GraphFeatures makeGraphFeatures(const PipelineTraits& traits,
 /**********************************************************/
 {
   GraphFeatures features;
-  features.depthPrepass = settings.rasterParams.depthPrepassEnabled != 0;
-  features.lightmapPreview = settings.rasterParams.lightmapTexelGrid != 0;
+  features.depthPrepass = settings.raster.depthPrepass;
+  features.lightmapPreview = settings.raster.lightmapTexelGrid;
   features.splitLighting =
       traits.splitsLighting &&
       (settings.shadowDenoise.enabled || isSplitLightingOutput(shownOutput));
   if (features.splitLighting || (traits.denoisesImage && settings.denoiseImage))
-    features.toneMapInput = RenderOutput::Denoised;
+    features.litImage = RenderOutput::Denoised;
+  features.toneMapInput = features.litImage;
 
   // Without a denoiser the tone map input is already the final HDR image. The
   // UI draws to the swapchain, so it can't show that one.
@@ -53,5 +54,15 @@ GraphFeatures makeGraphFeatures(const PipelineTraits& traits,
   else if (isOutputAvailable(traits, shownOutput) &&
            shownOutput != RenderOutput::Swapchain)
     features.shownOutput = shownOutput;
+
+  // The images before TAA would shake if they were shown with its jitter.
+  // Path tracing averages many frames, which already removes jagged edges.
+  // The thin lines of the lightmap texel grid would shimmer with TAA.
+  features.taa = settings.raster.taa && traits.writesDepth &&
+                 !traits.accumulates && !features.showNormals &&
+                 !features.lightmapPreview &&
+                 features.shownOutput == RenderOutput::ToneMapped;
+  if (features.taa)
+    features.toneMapInput = RenderOutput::Antialiased;
   return features;
 }

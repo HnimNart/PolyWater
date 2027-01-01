@@ -34,10 +34,14 @@ bool hiZCullSphere(float3 localCenter, float localRadius, float4x4 transform,
   if (distance - radius <= sceneInfo->nearZ)
     return false;
 
+  // The last term is the shift of the image by the TAA jitter, zero without TAA.
+  // It is subtracted because the camera looks down -z.
   float2 ndcX = projectedSphereBounds(center.x, distance, radius) *
-                sceneInfo->projMatrix[0][0];
+                    sceneInfo->projMatrix[0][0] -
+                sceneInfo->projMatrix[2][0];
   float2 ndcY = projectedSphereBounds(center.y, distance, radius) *
-                sceneInfo->projMatrix[1][1];
+                    sceneInfo->projMatrix[1][1] -
+                sceneInfo->projMatrix[2][1];
   // The projection can flip an axis
   float2 ndcMin = float2(min(ndcX.x, ndcX.y), min(ndcY.x, ndcY.y));
   float2 ndcMax = float2(max(ndcX.x, ndcX.y), max(ndcY.x, ndcY.y));

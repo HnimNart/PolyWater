@@ -106,7 +106,7 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   depthAttachment.imageView = gBuffers->getDepthImageView();
   depthAttachment.imageLayout =
       VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-  if (rasterParams.depthPrepassEnabled)
+  if (vkCtx.features.depthPrepass)
     depthAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
   depthAttachment.clearValue = {.depthStencil =
                                     DEFAULT_VkClearDepthStencilValue};
@@ -189,7 +189,7 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   // Vertex input is pulled from buffers in the vertex shader.
   vkCmdSetVertexInputEXT(cmd, 0, nullptr, 0, nullptr);
 
-  if (rasterParams.depthPrepassEnabled)
+  if (vkCtx.features.depthPrepass)
   {
     vkCmdSetDepthWriteEnable(cmd, VK_FALSE);
     vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_EQUAL);
@@ -197,7 +197,8 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
 
   vkCmdBindShadersEXT(cmd, 7, stages, shaders);
   const uint32_t culledCount = drawRasterScene(
-      cmd, m_pipelineLayout, *sceneResources, *m_assetManager, constants);
+      cmd, m_pipelineLayout, *sceneResources, vkCtx.sceneInfo.viewProjMatrix,
+      *m_assetManager, constants);
   if (culledCount > 0)
   {
     LOGD("Rasterizer: Culled %u / %zu instances", culledCount,

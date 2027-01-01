@@ -4,16 +4,18 @@
 #include "backend/interfaces/graph_features.hpp"
 #include "pipeline_traits.hpp"
 
-// Forward declarations
-namespace shaderio
+// Settings of the raster pipelines that no shader needs
+struct RasterSettings
 {
-struct RasterParams;
-}
+  bool depthPrepass = true;
+  bool lightmapTexelGrid = false;
+  bool taa = true;
+};
 
 // The settings that can turn passes or images on or off
 struct GraphSettings
 {
-  const shaderio::RasterParams& rasterParams;
+  const RasterSettings& raster;
   const ShadowDenoiseSettings& shadowDenoise;
   bool denoiseImage = false;  // With OIDN
 };

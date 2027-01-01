@@ -27,6 +27,7 @@ VkImage VulkanRenderContext::getResourceImage(RenderOutput resource) const
     case RenderOutput::SkyLight:
     case RenderOutput::ShadowRatioScratch:
     case RenderOutput::SkyLightScratch:
+    case RenderOutput::Antialiased:
       return gBuffers->getColorImage(resource);
 
     case RenderOutput::DepthBuffer:

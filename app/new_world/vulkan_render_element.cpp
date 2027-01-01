@@ -296,7 +296,7 @@ void VulkanRendererElement::onPreRender()
   if (lightmapsChanged &&
       m_sceneManager.sceneResourceManager().requireRebuild())
     m_hasChanged |= m_renderer->update(m_sceneManager.sceneResourceManager());
-  int texelGrid = m_lightmapEditor.texelGridActive(*m_lightmaps) ? 1 : 0;
+  bool texelGrid = m_lightmapEditor.texelGridActive(*m_lightmaps);
   if (texelGrid)
   {
     try
@@ -307,12 +307,12 @@ void VulkanRendererElement::onPreRender()
     {
       LOGW("Lightmap texel preview failed: %s\n", e.what());
       m_lightmapEditor.failTexelGrid(e.what());
-      texelGrid = 0;
+      texelGrid = false;
     }
   }
-  if (m_renderer->rasterParams().lightmapTexelGrid != texelGrid)
+  if (m_renderer->rasterSettings().lightmapTexelGrid != texelGrid)
   {
-    m_renderer->rasterParams().lightmapTexelGrid = texelGrid;
+    m_renderer->rasterSettings().lightmapTexelGrid = texelGrid;
     m_hasChanged = true;
   }
   if (m_hasChanged)

@@ -112,6 +112,17 @@ TEST(ShaderCompilerTest, CompilesShadowDenoiseShaders)
   EXPECT_NE(code.find("fragmentMainSplit\0"sv), std::string_view::npos);
 }
 
+TEST(ShaderCompilerTest, CompilesTaaShader)
+{
+  detail::VulkanSlangCompiler compiler;
+  compiler.addSearchPaths(core::getShaderDirs());
+  compiler.defaultTarget();
+  compiler.defaultOptions();
+  const auto source = core::findFile("taa.slang", core::getShaderDirs());
+  ASSERT_FALSE(source.empty());
+  EXPECT_TRUE(compiler.compileFile(source));
+}
+
 TEST(ShaderCompilerTest, CompilesSkySamplers)
 {
   const auto dir =

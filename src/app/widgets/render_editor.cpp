@@ -205,12 +205,10 @@ bool RenderEditor::render(scene::SceneResourcesManager& resources,
                            "Note: Wide lines require hardware support.");
       }
 
-      bool depthPrepass = params.depthPrepassEnabled != 0;
-      if (PE::Checkbox("Depth Prepass", &depthPrepass))
-      {
-        params.depthPrepassEnabled = depthPrepass ? 1 : 0;
-        hasChanged = true;
-      }
+      RasterSettings& settings = renderer->rasterSettings();
+      hasChanged |= PE::Checkbox("Depth Prepass", &settings.depthPrepass);
+      hasChanged |= PE::Checkbox("TAA", &settings.taa,
+                                 "Smooths edges over several frames");
 
       hasChanged |= PE::SliderInt(
           "Shadow Grid Samples", &params.shadowSamples, 0, 8, "%d", 0,

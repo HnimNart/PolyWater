@@ -57,5 +57,7 @@ public:
   shaderio::PushConstant pushValues;
   ShadowDenoiseSettings shadowDenoise;
   DenoiseFrame denoiseFrame;
-  GraphFeatures features;  // What the graph was compiled for
+  glm::vec2 cameraJitter{0.0f};   // In normalized device coordinates
+  shaderio::SceneInfo sceneInfo;  // With the jitter, as the shaders see it
+  GraphFeatures features;         // What the graph was compiled for
 };

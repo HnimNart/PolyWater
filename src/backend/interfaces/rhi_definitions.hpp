@@ -45,13 +45,15 @@ enum RenderOutput : uint8_t
   SkyLight = 8,     // Environment light / albedo
   ShadowRatioScratch = 9,
   SkyLightScratch = 10,
-  DepthBuffer = 11,  // Depth (handled separately by GBuffer)
-  Swapchain = 12,    // Swapchain (handled by SwapchainManager)
-  BakePositions = 13,
-  BakeNormals = 14,
-  BakeGeometricNormals = 15,
-  BakeOutput = 16,
-  Count = 17,
+  Antialiased = 11,  // HDR after TAA
+  AntialiasedPreviousFrame = 12,
+  DepthBuffer = 13,  // Depth (handled separately by GBuffer)
+  Swapchain = 14,    // Swapchain (handled by SwapchainManager)
+  BakePositions = 15,
+  BakeNormals = 16,
+  BakeGeometricNormals = 17,
+  BakeOutput = 18,
+  Count = 19,
 };
 
 // A Generic Barrier "Instruction" calculated by the Graph

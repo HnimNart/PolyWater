@@ -37,7 +37,7 @@ void VulkanMeshletDepthPrepass::execute(IRenderContext& ctx)
   rendering.pDepthAttachment = &depth;
 
   vkCmdBeginRendering(vkCtx.cmdBuffer, &rendering);
-  if (vkCtx.pushValues.rasterParams.depthPrepassEnabled)
+  if (vkCtx.features.depthPrepass)
   {
     m_meshlets->drawPreviouslyVisible(vkCtx);
   }
