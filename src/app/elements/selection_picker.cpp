@@ -46,6 +46,10 @@ void app::SelectionPickerElement::onUIRender()
   {
     m_clickPending = !m_blocked && !io.KeyCtrl && !io.KeyShift && !io.KeyAlt &&
                      app::isWindowHovered(ImGui::FindWindowByName("Viewport"));
+
+    // A drag from here orbits around what is under the mouse
+    const ImVec2 mousePos = ImGui::GetMousePos();
+    m_camera->setOrbitPivot(pickPosition(glm::vec2(mousePos.x, mousePos.y)));
   }
 
   if (!m_clickPending || !ImGui::IsMouseReleased(ImGuiMouseButton_Left))
@@ -96,26 +100,8 @@ app::Selection app::SelectionPickerElement::pick(glm::vec2 mousePos)
 }
 
 /**********************************************************/
-std::optional<InstanceID>
-app::SelectionPickerElement::pickInstance(float mouseX, float mouseY,
-                                          float width, float height)
-/**********************************************************/
-{
-  // The scene may have changed since the last pick
-  m_accel.sync(m_sceneResources);
-
-  core::Ray ray = getRayFromMouse(mouseX, mouseY, width, height);
-  auto hit = m_accel.intersect(ray.origin, ray.direction);
-  if (!hit)
-  {
-    return std::nullopt;
-  }
-  return hit->instanceID;
-}
-
-/**********************************************************/
-std::optional<InstanceID>
-app::SelectionPickerElement::pickInstance(glm::vec2 mouseAbs)
+std::optional<scene::RayHit>
+app::SelectionPickerElement::intersect(glm::vec2 mouseAbs, core::Ray& ray)
 /**********************************************************/
 {
   ImGuiWindow* viewport = ImGui::FindWindowByName("Viewport");
@@ -130,7 +116,39 @@ app::SelectionPickerElement::pickInstance(glm::vec2 mouseAbs)
   float relX = mouseAbs.x - contentMin.x;
   float relY = mouseAbs.y - contentMin.y;
 
-  return pickInstance(relX, relY, contentSize.x, contentSize.y);
+  // The scene may have changed since the last pick
+  m_accel.sync(m_sceneResources);
+
+  ray = getRayFromMouse(relX, relY, contentSize.x, contentSize.y);
+  return m_accel.intersect(ray.origin, ray.direction);
+}
+
+/**********************************************************/
+std::optional<InstanceID>
+app::SelectionPickerElement::pickInstance(glm::vec2 mouseAbs)
+/**********************************************************/
+{
+  core::Ray ray;
+  const auto hit = intersect(mouseAbs, ray);
+  if (!hit)
+  {
+    return std::nullopt;
+  }
+  return hit->instanceID;
+}
+
+/**********************************************************/
+std::optional<glm::vec3>
+app::SelectionPickerElement::pickPosition(glm::vec2 mouseAbs)
+/**********************************************************/
+{
+  core::Ray ray;
+  const auto hit = intersect(mouseAbs, ray);
+  if (!hit)
+  {
+    return std::nullopt;
+  }
+  return ray.origin + ray.direction * hit->t;
 }
 
 /**********************************************************/

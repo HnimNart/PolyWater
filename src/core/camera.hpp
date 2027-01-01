@@ -24,6 +24,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include <glm/glm.hpp>
@@ -211,6 +212,13 @@ public:
     return m_mouse;
   }
 
+  // World position to orbit around. Without one, the camera orbits around the
+  // center of interest.
+  void setOrbitPivot(const std::optional<glm::vec3>& pivot)
+  {
+    m_orbitPivot = pivot;
+  }
+
   // Main function which is called to apply a camera motion.
   // It is preferable to
   void motion(const glm::vec2& screenDisplacement, Actions action = NoAction);
@@ -298,6 +306,8 @@ private:
   // Do orbiting: rotation around the center of interest. If invert, the
   // interest orbit around the camera position
   void orbit(glm::vec2 displacement, bool invert = false);
+  // Do orbiting: rotation of both the camera and the interest around a position
+  void orbitAround(const glm::vec3& pivot, glm::vec2 displacement);
   // Do dolly: movement toward the interest.
   void dolly(glm::vec2 displacement, bool keepCenterFixed = false);
 
@@ -327,6 +337,7 @@ protected:
   float m_speed = 3.f;
   glm::vec2 m_mouse = glm::vec2(0.f, 0.f);
   bool m_invertMouse = true;
+  std::optional<glm::vec3> m_orbitPivot;
 
   Modes m_mode = Examine;
 };

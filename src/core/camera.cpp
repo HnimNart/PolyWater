@@ -176,6 +176,35 @@ void CameraManipulator::orbit(glm::vec2 displacement, bool invert /*= false*/)
 }
 
 //--------------------------------------------------------------------------------------------------
+// Orbit the camera around the pivot. The interest turns with the camera, so the
+// pivot stays at the same place on the screen.
+//
+/**********************************************************/
+void CameraManipulator::orbitAround(const glm::vec3& pivot,
+                                    glm::vec2 displacement)
+/**********************************************************/
+{
+  // Full width will do a full turn
+  displacement *= glm::two_pi<float>();
+
+  const glm::vec3 up = glm::normalize(m_current.up);
+  const glm::vec3 centerToEye = glm::normalize(m_current.eye - m_current.ctr);
+  const glm::vec3 right = glm::normalize(glm::cross(up, centerToEye));
+
+  glm::mat3 rotation(glm::rotate(glm::mat4(1), -displacement.x, up));
+  const glm::mat3 pitch(glm::rotate(glm::mat4(1), -displacement.y, right));
+
+  // Don't go over the top or the bottom, where the view would flip
+  if (glm::dot(glm::cross(up, pitch * centerToEye), right) > 0.001f)
+  {
+    rotation = rotation * pitch;
+  }
+
+  m_current.eye = pivot + rotation * (m_current.eye - pivot);
+  m_current.ctr = pivot + rotation * (m_current.ctr - pivot);
+}
+
+//--------------------------------------------------------------------------------------------------
 // Move the camera toward the interest point, but don't cross it
 //
 /**********************************************************/
@@ -311,7 +340,10 @@ void CameraManipulator::motion(const glm::vec2& screenDisplacement,
   switch (action)
   {
     case Orbit:
-      orbit(displacement, false);
+      if (m_orbitPivot)
+        orbitAround(*m_orbitPivot, displacement);
+      else
+        orbit(displacement, false);
       break;
     case CameraManipulator::Dolly:
       dolly(displacement);

@@ -67,8 +67,8 @@ public:
 private:
   core::Ray getRayFromMouse(float mouseX, float mouseY, float width,
                             float height);
-  std::optional<InstanceID> pickInstance(float mouseX, float mouseY,
-                                         float width, float height);
+  std::optional<scene::RayHit> intersect(glm::vec2 mousePos, core::Ray& ray);
+  std::optional<glm::vec3> pickPosition(glm::vec2 mousePos);
   Selection pick(glm::vec2 mousePos);
 
   // References
