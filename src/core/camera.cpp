@@ -303,6 +303,10 @@ void CameraManipulator::motion(const glm::vec2& screenDisplacement,
       float(screenDisplacement.x - m_mouse[0]) / float(m_windowSize.x),
       float(screenDisplacement.y - m_mouse[1]) / float(m_windowSize.y),
   };
+  if (m_invertMouse)
+  {
+    displacement *= -1.f;
+  }
 
   switch (action)
   {

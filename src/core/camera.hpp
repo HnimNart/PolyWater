@@ -191,6 +191,16 @@ public:
     return m_speed;
   }
 
+  // Reverse the camera movement when dragging with the mouse
+  void setInvertMouse(bool invert)
+  {
+    m_invertMouse = invert;
+  }
+  [[nodiscard]] bool getInvertMouse() const noexcept
+  {
+    return m_invertMouse;
+  }
+
   // Mouse position
   void setMousePosition(const glm::vec2& pos)
   {
@@ -316,6 +326,7 @@ protected:
   // Other
   float m_speed = 3.f;
   glm::vec2 m_mouse = glm::vec2(0.f, 0.f);
+  bool m_invertMouse = true;
 
   Modes m_mode = Examine;
 };

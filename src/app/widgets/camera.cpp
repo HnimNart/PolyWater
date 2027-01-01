@@ -209,6 +209,9 @@ struct CameraPresetManager
         cameraM->setSpeed(fVal);
       if (getJsonValue(j, "anim_duration", fVal))
         cameraM->setAnimationDuration(fVal);
+      bool bVal;
+      if (getJsonValue(j, "invert_mouse", bVal))
+        cameraM->setInvertMouse(bVal);
 
       // All cameras
       std::vector<json> cc;
@@ -250,6 +253,7 @@ struct CameraPresetManager
       j["mode"] = cameraManip->getMode();
       j["speed"] = cameraManip->getSpeed();
       j["anim_duration"] = cameraManip->getAnimationDuration();
+      j["invert_mouse"] = cameraManip->getInvertMouse();
 
       // Save all extra cameras
       json cc = json::array();
@@ -650,6 +654,11 @@ OtherSettingsSection(std::shared_ptr<core::CameraManipulator> cameraM,
                                  ImGuiSliderFlags_None,
                                  "Transition duration of camera movement");
       cameraM->setAnimationDuration(duration);
+
+      bool invertMouse = cameraM->getInvertMouse();
+      changed |= PE::Checkbox("Invert mouse", &invertMouse,
+                              "Reverse the camera movement when dragging");
+      cameraM->setInvertMouse(invertMouse);
 
       PE::end();
     }
