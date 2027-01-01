@@ -16,7 +16,7 @@ namespace scene
 struct ObjMaterial
 {
   std::string name;                // Material name for debugging
-  shaderio::Material pbrData;      // The actual struct for the GPU
+  shaderio::Material pbrData{};    // The actual struct for the GPU
   std::string diffuseTexturePath;  // Filename for loading later
 };
 
