@@ -9,12 +9,19 @@
 namespace vkb
 {
 
+enum class RasterInstances
+{
+  eOpaque,
+  eCutout  // Have holes, so they need the fragment shader
+};
+
 /**********************************************************/
 inline uint32_t drawRasterScene(VkCommandBuffer cmd, VkPipelineLayout layout,
                                 const scene::Scene& scene,
                                 const glm::mat4& viewProjMatrix,
                                 const VulkanSceneAssetManager& assets,
-                                shaderio::PushConstant constants)
+                                shaderio::PushConstant constants,
+                                RasterInstances drawn)
 /**********************************************************/
 {
   const auto frustum = core::extractFrustumPlanes(viewProjMatrix);
@@ -29,6 +36,10 @@ inline uint32_t drawRasterScene(VkCommandBuffer cmd, VkPipelineLayout layout,
   for (size_t i = 0; i < scene.instances.size(); ++i)
   {
     const auto& instance = scene.instances[i];
+    if (scene.isCutout(instance) != (drawn == RasterInstances::eCutout))
+    {
+      continue;
+    }
     const auto& mesh = scene.meshes[instance.meshIndex];
     if (!core::isAABBInsideFrustum(frustum, mesh.bbox.min, mesh.bbox.max,
                                    instance.transform))

@@ -51,6 +51,10 @@ bool materialFields(shaderio::Material& mat,
   };
   changed |= nameCombo("Base Color Texture", texture ? *texture : "None",
                        mat.baseColorTextureIndex, textureItems);
+  changed |= PE::SliderFloat("Alpha Cutoff", &mat.alphaCutoff, 0.0f, 1.0f,
+                             "%.2f", ImGuiSliderFlags_None,
+                             "Cuts holes where the base color has less alpha "
+                             "than this. 0 turns it off.");
 
   changed |= PE::SliderFloat("Checker Squares", &mat.checkerScale, 0.0f, 64.0f,
                              "%.0f", ImGuiSliderFlags_None,

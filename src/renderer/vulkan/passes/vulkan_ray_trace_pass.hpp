@@ -36,6 +36,7 @@ struct RayTraceShaderNames
   std::string raygen;
   std::string miss = "Radiance Miss";
   std::string shadowMiss = "Shadow Miss";
+  std::string anyHit = "Cutout Any Hit";
 };
 
 class VulkanRayTracePass final : public IRenderPass

@@ -35,6 +35,7 @@ struct DataMaterial
   std::string textureId = "";  // name of texture
   glm::vec3 checkerColor{0.1f};
   float checkerScale{0.0f};  // Squares per UV unit, 0 is no checkerboard
+  float alphaCutoff{0.0f};   // Less alpha is a hole, 0 is no cutout
 };
 
 struct DataInstance

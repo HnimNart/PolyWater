@@ -377,7 +377,15 @@ TEST(LightmapInvalidation, OnlyInstanceChangesRequireAccelerationUpdate)
   EXPECT_FALSE(resources.requireAccelerationUpdate());
   resources.update(camera);
 
-  resources.createMaterial({});
+  const MaterialID material = resources.createMaterial({});
+  EXPECT_FALSE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+
+  // Except for turning cutout on or off
+  resources.setMaterial(material, {.alphaCutoff = 0.5f});
+  EXPECT_TRUE(resources.requireAccelerationUpdate());
+  resources.update(camera);
+  resources.setMaterial(material, {.alphaCutoff = 0.6f});
   EXPECT_FALSE(resources.requireAccelerationUpdate());
   resources.update(camera);
 

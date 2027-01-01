@@ -176,6 +176,8 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
 
   const VkShaderEXT fragmentShader =
       vkCtx.features.splitLighting ? m_splitFragmentShader : m_fragmentShader;
+  const VkShaderEXT cutoutShader =
+      vkCtx.features.splitLighting ? m_splitCutoutShader : m_cutoutShader;
   const VkShaderEXT shaders[] = {
       m_vertexShader,  // Maps to VERTEX
       VK_NULL_HANDLE,  // Maps to TESS_CONTROL (Disabled)
@@ -189,16 +191,30 @@ void VulkanRasterPass::execute(IRenderContext& ctx)
   // Vertex input is pulled from buffers in the vertex shader.
   vkCmdSetVertexInputEXT(cmd, 0, nullptr, 0, nullptr);
 
+  vkCmdBindShadersEXT(cmd, 7, stages, shaders);
+  const auto draw = [&](RasterInstances drawn)
+  {
+    const VkShaderStageFlagBits stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkCmdBindShadersEXT(cmd, 1, &stage,
+                        drawn == RasterInstances::eCutout ? &cutoutShader
+                                                          : &fragmentShader);
+    return drawRasterScene(cmd, m_pipelineLayout, *sceneResources,
+                           vkCtx.sceneInfo.viewProjMatrix, *m_assetManager,
+                           constants, drawn);
+  };
+  uint32_t culledCount = 0;
+  // Cutouts come first, so that what they cover is not shaded. The prepass left
+  // them out.
+  if (sceneResources->hasCutout())
+  {
+    culledCount += draw(RasterInstances::eCutout);
+  }
   if (vkCtx.features.depthPrepass)
   {
     vkCmdSetDepthWriteEnable(cmd, VK_FALSE);
     vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_EQUAL);
   }
-
-  vkCmdBindShadersEXT(cmd, 7, stages, shaders);
-  const uint32_t culledCount = drawRasterScene(
-      cmd, m_pipelineLayout, *sceneResources, vkCtx.sceneInfo.viewProjMatrix,
-      *m_assetManager, constants);
+  culledCount += draw(RasterInstances::eOpaque);
   if (culledCount > 0)
   {
     LOGD("Rasterizer: Culled %u / %zu instances", culledCount,
@@ -247,6 +263,9 @@ void VulkanRasterPass::clearShaders()
   vkDestroyShaderEXT(m_context_manager->getDevice(), m_vertexShader, nullptr);
   vkDestroyShaderEXT(m_context_manager->getDevice(), m_fragmentShader, nullptr);
   vkDestroyShaderEXT(m_context_manager->getDevice(), m_splitFragmentShader,
+                     nullptr);
+  vkDestroyShaderEXT(m_context_manager->getDevice(), m_cutoutShader, nullptr);
+  vkDestroyShaderEXT(m_context_manager->getDevice(), m_splitCutoutShader,
                      nullptr);
 }
 
@@ -305,6 +324,16 @@ void VulkanRasterPass::compileShaders()
   vkCreateShadersEXT(m_context_manager->getDevice(), 1U, &shaderInfo, nullptr,
                      &m_splitFragmentShader);
   NVVK_DBG_NAME(m_splitFragmentShader);
+
+  shaderInfo.pName = "fragmentCutout";
+  vkCreateShadersEXT(m_context_manager->getDevice(), 1U, &shaderInfo, nullptr,
+                     &m_cutoutShader);
+  NVVK_DBG_NAME(m_cutoutShader);
+
+  shaderInfo.pName = "fragmentCutoutSplit";
+  vkCreateShadersEXT(m_context_manager->getDevice(), 1U, &shaderInfo, nullptr,
+                     &m_splitCutoutShader);
+  NVVK_DBG_NAME(m_splitCutoutShader);
 }
 
 }  // namespace vkb

@@ -38,6 +38,19 @@ void ShaderManager::registerMiss(const std::string& prettyName,
 }
 
 /**********************************************************/
+void ShaderManager::registerAnyHit(const std::string& prettyName,
+                                   const std::string& baseName)
+/**********************************************************/
+{
+  assert(m_anyHits.find(prettyName) == m_anyHits.end() &&
+         "Any-hit shader name already registered!");
+  m_anyHits.emplace(prettyName, AnyHitEntry{.prettyName = prettyName,
+                                            .filename = baseName + ".slang",
+                                            .entryPoint = "rahit_" + baseName,
+                                            .spirv = {}});
+}
+
+/**********************************************************/
 void ShaderManager::registerMaterial(MaterialType type,
                                      const std::string& baseName,
                                      std::span<const uint32_t> spirv)
@@ -93,5 +106,15 @@ const MissEntry& ShaderManager::getMiss(const std::string& name) const
   auto it = m_misses.find(name);
   if (it == m_misses.end())
     throw std::out_of_range("Miss shader not registered: " + name);
+  return it->second;
+}
+
+/**********************************************************/
+const AnyHitEntry& ShaderManager::getAnyHit(const std::string& name) const
+/**********************************************************/
+{
+  auto it = m_anyHits.find(name);
+  if (it == m_anyHits.end())
+    throw std::out_of_range("Any-hit shader not registered: " + name);
   return it->second;
 }

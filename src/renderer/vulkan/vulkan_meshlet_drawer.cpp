@@ -17,6 +17,7 @@
 #include "renderer/vulkan/passes/raster_targets.hpp"
 #include "renderer/vulkan/vulkan_acceleration_structures.hpp"
 #include "renderer/vulkan/vulkan_scene_asset_manager.hpp"
+#include "scene/resources/scene.hpp"
 #include "shaders/shared/bindings.h"
 
 namespace vkb
@@ -64,6 +65,7 @@ VulkanMeshletDrawer::~VulkanMeshletDrawer()
 {
   const VkDevice device = m_context->getDevice();
   vkDestroyShaderEXT(device, m_taskShader, nullptr);
+  vkDestroyShaderEXT(device, m_cutoutTaskShader, nullptr);
   vkDestroyShaderEXT(device, m_visibleTaskShader, nullptr);
   vkDestroyShaderEXT(device, m_meshShader, nullptr);
   vkDestroyPipelineLayout(device, m_pipelineLayout, nullptr);
@@ -88,7 +90,8 @@ void VulkanMeshletDrawer::drawPreviouslyVisible(
 
 /**********************************************************/
 void VulkanMeshletDrawer::drawAll(const VulkanRenderContext& ctx,
-                                  VkShaderEXT fragmentShader) const
+                                  VkShaderEXT fragmentShader,
+                                  VkShaderEXT cutoutShader) const
 /**********************************************************/
 {
   const VulkanSceneGpuData& sceneData = m_assets->deviceResources();
@@ -96,9 +99,15 @@ void VulkanMeshletDrawer::drawAll(const VulkanRenderContext& ctx,
   {
     return;
   }
-  bindState(ctx, m_taskShader, fragmentShader);
   const uint32_t taskGroupCount = nvvk::getGroupCounts(
       sceneData.meshletRefCount, m_context->getWorkgroupSizes().task);
+  // Cutouts come first, so that what they cover is not shaded
+  if (ctx.sceneResources->hasCutout())
+  {
+    bindState(ctx, m_cutoutTaskShader, cutoutShader);
+    vkCmdDrawMeshTasksEXT(ctx.cmdBuffer, taskGroupCount, 1, 1);
+  }
+  bindState(ctx, m_taskShader, fragmentShader);
   vkCmdDrawMeshTasksEXT(ctx.cmdBuffer, taskGroupCount, 1, 1);
 }
 
@@ -313,6 +322,9 @@ void VulkanMeshletDrawer::createShaders()
   m_taskShader =
       createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
                    VK_SHADER_STAGE_MESH_BIT_EXT, "taskMain", sizes.task);
+  m_cutoutTaskShader =
+      createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
+                   VK_SHADER_STAGE_MESH_BIT_EXT, "taskCutoutMain", sizes.task);
   m_visibleTaskShader =
       createShader(taskCode, VK_SHADER_STAGE_TASK_BIT_EXT,
                    VK_SHADER_STAGE_MESH_BIT_EXT, "taskVisibleMain", sizes.task);

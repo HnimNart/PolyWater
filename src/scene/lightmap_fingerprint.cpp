@@ -197,6 +197,10 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
       f.vec(m.checkerColor);
       f.real(m.checkerScale);
     }
+    if (m.alphaCutoff > 0.0f)
+    {
+      f.real(m.alphaCutoff);
+    }
   }
   std::vector<std::string> textureNames;
   for (const auto& [name, image] : resources.textureImageMap())

@@ -142,16 +142,15 @@ void VulkanRayTracePass::createPipelineSBT()
                           nullptr);
 
   m_shaderCode.clear();
-  // Reserving space: Raygen + 2 Miss (Radiance & Shadow) + Registry size
-  m_shaderCode.reserve(m_shaderManager->getRegistry().size() + 3);
+  // Reserving space: Raygen + 2 Miss (Radiance & Shadow) + Any-hit + Registry
+  m_shaderCode.reserve(m_shaderManager->getRegistry().size() + 4);
 
   std::vector<VkPipelineShaderStageCreateInfo> stages;
   std::vector<VkRayTracingShaderGroupCreateInfoKHR> shader_groups;
 
   // --- RAYGEN STAGE (Index 0) ---
 
-  const RaygenEntry& raygen =
-      m_shaderManager->getRaygen(m_shaderNames.raygen);
+  const RaygenEntry& raygen = m_shaderManager->getRaygen(m_shaderNames.raygen);
   m_shaderCode.push_back(
       VulkanSlangCompiler::instance().compile(raygen.filename, raygen.spirv));
   stages.push_back(
@@ -209,6 +208,18 @@ void VulkanRayTracePass::createPipelineSBT()
        .intersectionShader = VK_SHADER_UNUSED_KHR});
 
   // --- 3. HIT GROUPS ---
+
+  // Shared by all materials. It only runs for cutout instances.
+  const AnyHitEntry& anyHit = m_shaderManager->getAnyHit(m_shaderNames.anyHit);
+  const uint32_t anyHitStageIndex = static_cast<uint32_t>(stages.size());
+  m_shaderCode.push_back(
+      VulkanSlangCompiler::instance().compile(anyHit.filename, anyHit.spirv));
+  stages.push_back(
+      {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+       .pNext = &m_shaderCode.back(),
+       .stage = VK_SHADER_STAGE_ANY_HIT_BIT_KHR,
+       .pName = anyHit.entryPoint.c_str()});
+
   for (auto& [type, entry] : m_shaderManager->getRegistry())
   {
     uint32_t currentStageIndex = static_cast<uint32_t>(stages.size());
@@ -230,7 +241,7 @@ void VulkanRayTracePass::createPipelineSBT()
          .type = VK_RAY_TRACING_SHADER_GROUP_TYPE_TRIANGLES_HIT_GROUP_KHR,
          .generalShader = VK_SHADER_UNUSED_KHR,
          .closestHitShader = currentStageIndex,
-         .anyHitShader = VK_SHADER_UNUSED_KHR,
+         .anyHitShader = anyHitStageIndex,
          .intersectionShader = VK_SHADER_UNUSED_KHR});
   }
 
@@ -261,9 +272,9 @@ void VulkanRayTracePass::createPipelineSBT()
   rtPipelineInfo.maxPipelineRayRecursionDepth = 1;
   rtPipelineInfo.layout = m_pipelineLayout;
 
-  NVVK_CHECK(vkCreateRayTracingPipelinesKHR(
-      m_context_manager->getDevice(), {}, {}, 1, &rtPipelineInfo, nullptr,
-      &m_pipeline));
+  NVVK_CHECK(vkCreateRayTracingPipelinesKHR(m_context_manager->getDevice(), {},
+                                            {}, 1, &rtPipelineInfo, nullptr,
+                                            &m_pipeline));
 
   createShaderBindingTable(rtPipelineInfo);
 }

@@ -44,7 +44,8 @@ struct MaterialEdit
                       material.asymmetry, material.emission,
                       material.metallicFactor, material.roughnessFactor,
                       material.sigma_t, material.baseColorTextureIndex,
-                      material.checkerColor, material.checkerScale);
+                      material.checkerColor, material.checkerScale,
+                      material.alphaCutoff);
     };
     return fields(material) == fields(other.material);
   }

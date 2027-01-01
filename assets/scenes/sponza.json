@@ -3690,6 +3690,7 @@
       "textureId": "sponza_texture_21"
     },
     {
+      "alphaCutoff": 0.5,
       "baseColor": [
         1.0,
         1.0,

@@ -23,7 +23,8 @@ float traceShadowQuery(float3 worldPos, float3 surfaceNormal, float3 L,
   RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
            RAY_FLAG_SKIP_CLOSEST_HIT_SHADER>
       q;
-  q.TraceRayInline(topLevelAS, 0, 0xFF, shadowRay);
+  // Only opaque surfaces casts shadows
+  q.TraceRayInline(topLevelAS, 0, RAY_MASK_OPAQUE, shadowRay);
   q.Proceed();
 
   return (q.CommittedStatus() == COMMITTED_NOTHING) ? 1.0f : 0.0f;

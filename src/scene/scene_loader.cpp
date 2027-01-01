@@ -131,6 +131,7 @@ void SceneLoader::parseMaterials(const json& j, SceneDefinition& scene)
     mat.emission =
         parseVec3(matJson.value("emission", json::array()), glm::vec4(0.0f));
     mat.ior = parseVec3(matJson.value("ior", json::array()), glm::vec3(1.5f));
+    mat.alphaCutoff = JSON_VAL(matJson, "alphaCutoff", 0.0f);
 
     if (matJson.contains("checker"))
     {

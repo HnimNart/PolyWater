@@ -497,7 +497,13 @@ void SceneResourcesManager::setMaterial(MaterialID id,
 /**********************************************************/
 {
   assert(id < m_scene_resources.materials.size());
-  m_scene_resources.materials[id] = material;
+  shaderio::Material& current = m_scene_resources.materials[id];
+  // The acceleration structures keep cutout instances apart
+  if ((current.alphaCutoff > 0.0f) != (material.alphaCutoff > 0.0f))
+  {
+    m_accelerationUpdate = true;
+  }
+  current = material;
   onMaterialChange();
 }
 

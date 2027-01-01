@@ -405,12 +405,9 @@ void VulkanSceneAssetManager::linkMeshToBuffer(MeshID meshId,
   // Validate the BufferID exists
   if (bufferIndex >= m_data.bDatas.size())
   {
-
-#ifdef DEBUG
-    LOGE("linkMeshToBuffer: Attempting to link Mesh %u to non-existent Buffer "
+    LOGD("linkMeshToBuffer: Attempting to link Mesh %u to non-existent Buffer "
          "%u. (Total buffers: %zu)",
          meshId, bufferIndex, m_data.bDatas.size());
-#endif
     return;
   }
 
@@ -422,11 +419,9 @@ void VulkanSceneAssetManager::linkMeshToBuffer(MeshID meshId,
   {
     if (it->second != bufferIndex)
     {
-#ifdef DEBUG
-      LOGW("linkMeshToBuffer: Mesh %u is already linked to Buffer %u. "
+      LOGD("linkMeshToBuffer: Mesh %u is already linked to Buffer %u. "
            "Re-mapping to Buffer %u.\n",
            meshId, it->second, bufferIndex);
-#endif
       it->second = bufferIndex;
     }
   }

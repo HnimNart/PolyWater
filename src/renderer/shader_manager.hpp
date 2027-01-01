@@ -33,6 +33,14 @@ struct MissEntry
   std::span<const uint32_t> spirv;
 };
 
+struct AnyHitEntry
+{
+  std::string prettyName;  // "cutout"
+  std::string filename;
+  std::string entryPoint;
+  std::span<const uint32_t> spirv;
+};
+
 class ShaderManager
 {
 public:
@@ -49,6 +57,8 @@ public:
                       const std::string& baseName);
   void registerMiss(const std::string& prettyName,
                     const std::string& baseName);
+  void registerAnyHit(const std::string& prettyName,
+                      const std::string& baseName);
 
   uint32_t getSbtOffset(MaterialType type) const;
 
@@ -58,9 +68,11 @@ public:
 
   const RaygenEntry& getRaygen(const std::string& name) const;
   const MissEntry& getMiss(const std::string& name) const;
+  const AnyHitEntry& getAnyHit(const std::string& name) const;
 
 private:
   std::map<MaterialType, MaterialEntry> m_registry;
   std::map<std::string, RaygenEntry> m_raygens;
   std::map<std::string, MissEntry> m_misses;
+  std::map<std::string, AnyHitEntry> m_anyHits;
 };

@@ -51,6 +51,8 @@ private:
   VkShaderEXT m_vertexShader{};
   VkShaderEXT m_fragmentShader{};
   VkShaderEXT m_splitFragmentShader{};
+  VkShaderEXT m_cutoutShader{};
+  VkShaderEXT m_splitCutoutShader{};
 #ifdef PROFILE_APP
   nvvk::ProfilerGpuTimer* m_gpuTimer = nullptr;
 #endif

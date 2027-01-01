@@ -2,6 +2,7 @@
 #include "include/bsdf/diffuse.h.slang"
 #include "include/bsdf/pbr.h.slang"
 #include "include/core/checker.h.slang"
+#include "include/core/cutout.h.slang"
 #include "include/light/direct_lighting.h.slang"
 #include "include/light/split_lighting.h.slang"
 #include "shared/structs.h"
@@ -114,7 +115,7 @@ ShadedFragment shadeFragment(FragmentInput stage)
 }
 
 /**********************************************************/
-[shader("pixel")] PSout fragmentMain(FragmentInput stage)
+PSout shadeCombined(FragmentInput stage)
 /**********************************************************/
 {
   ShadedFragment fragment = shadeFragment(stage);
@@ -126,9 +127,9 @@ ShadedFragment shadeFragment(FragmentInput stage)
   return output;
 }
 
-/**********************************************************/
 // Keeps the noisy parts of the lighting apart; see split_lighting.h.slang
-[shader("pixel")] PSoutSplit fragmentMainSplit(FragmentInput stage)
+/**********************************************************/
+PSoutSplit shadeSplit(FragmentInput stage)
 /**********************************************************/
 {
   ShadedFragment fragment = shadeFragment(stage);
@@ -143,4 +144,44 @@ ShadedFragment shadeFragment(FragmentInput stage)
   output.shadowRatio = texels.shadowRatio;
   output.skyLight = texels.skyLight;
   return output;
+}
+
+/**********************************************************/
+void discardHoles(FragmentInput stage)
+/**********************************************************/
+{
+  if (isCutOut(getHitState(stage.instanceIndex).material, stage.worldTexCoord))
+    discard;
+}
+
+/**********************************************************/
+[shader("pixel")] PSout fragmentMain(FragmentInput stage)
+/**********************************************************/
+{
+  return shadeCombined(stage);
+}
+
+/**********************************************************/
+[shader("pixel")] PSoutSplit fragmentMainSplit(FragmentInput stage)
+/**********************************************************/
+{
+  return shadeSplit(stage);
+}
+
+// A shader with a discard writes depth late, which makes everything it draws
+// slower. So only cutout objects use these.
+/**********************************************************/
+[shader("pixel")] PSout fragmentCutout(FragmentInput stage)
+/**********************************************************/
+{
+  discardHoles(stage);
+  return shadeCombined(stage);
+}
+
+/**********************************************************/
+[shader("pixel")] PSoutSplit fragmentCutoutSplit(FragmentInput stage)
+/**********************************************************/
+{
+  discardHoles(stage);
+  return shadeSplit(stage);
 }

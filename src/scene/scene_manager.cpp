@@ -96,6 +96,7 @@ void SceneManager::buildSceneFromDefinition(
     info.ior = matData.ior;
     info.checkerColor = matData.checkerColor;
     info.checkerScale = matData.checkerScale;
+    info.alphaCutoff = matData.alphaCutoff;
 
     // Resolve Texture Index
     if (!matData.textureId.empty())

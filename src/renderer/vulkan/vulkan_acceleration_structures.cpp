@@ -238,7 +238,13 @@ VulkanAccelerationStructures::buildTLAS(
     ray_inst.instanceShaderBindingTableRecordOffset =
         shaderManager.getSbtOffset(instance.hit_group);
     ray_inst.flags = flags;
-    ray_inst.mask = 0xFF;
+    ray_inst.mask = RAY_MASK_OPAQUE;
+    if (sceneGeometry.isCutout(instance))
+    {
+      // The any-hit shader finds the holes
+      ray_inst.flags |= VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR;
+      ray_inst.mask = RAY_MASK_CUTOUT;
+    }
     tlasInstances.emplace_back(ray_inst);
   }
   return tlasInstances;
@@ -307,10 +313,18 @@ void VulkanAccelerationStructures::buildShadowGeometry(
   transforms.reserve(sceneGeometry.instances.size());
   for (const shaderio::Instance& instance : sceneGeometry.instances)
   {
+    if (sceneGeometry.isCutout(instance))
+    {
+      continue;
+    }
     geometries.push_back(
         primitiveToGeometry(sceneGeometry.meshes[instance.meshIndex]));
     transforms.push_back(nvvk::toTransformMatrixKHR(instance.transform));
     mergedTriangles += geometries.back().rangeInfo.primitiveCount;
+  }
+  if (geometries.empty())
+  {
+    return;
   }
   if (mergedTriangles > kMaxShadowDuplication * meshTriangles)
   {
@@ -362,7 +376,7 @@ void VulkanAccelerationStructures::buildShadowGeometry(
   const auto& stats = m_shadowBuilder.blasBuildStatistics;
   LOGI("Shadow geometry: merged %zu instances, %llu triangles, %.0f MiB "
        "(%.0f MiB before compaction)\n",
-       sceneGeometry.instances.size(),
+       geometries.size(),
        static_cast<unsigned long long>(mergedTriangles),
        double(stats.totalCompactSize) / bytesPerMiB,
        double(stats.totalOriginalSize) / bytesPerMiB);

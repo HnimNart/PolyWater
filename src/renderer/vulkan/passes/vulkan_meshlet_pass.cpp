@@ -33,6 +33,10 @@ void VulkanMeshletPass::init()
       code, VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentMain");
   m_splitFragmentShader = m_meshlets->createShader(
       code, VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentMainSplit");
+  m_cutoutShader = m_meshlets->createShader(code, VK_SHADER_STAGE_FRAGMENT_BIT,
+                                            0, "fragmentCutout");
+  m_splitCutoutShader = m_meshlets->createShader(
+      code, VK_SHADER_STAGE_FRAGMENT_BIT, 0, "fragmentCutoutSplit");
 }
 
 /**********************************************************/
@@ -42,8 +46,12 @@ void VulkanMeshletPass::deinit()
   m_fragmentStatistics.deinit(m_context->getDevice());
   vkDestroyShaderEXT(m_context->getDevice(), m_fragmentShader, nullptr);
   vkDestroyShaderEXT(m_context->getDevice(), m_splitFragmentShader, nullptr);
+  vkDestroyShaderEXT(m_context->getDevice(), m_cutoutShader, nullptr);
+  vkDestroyShaderEXT(m_context->getDevice(), m_splitCutoutShader, nullptr);
   m_fragmentShader = VK_NULL_HANDLE;
   m_splitFragmentShader = VK_NULL_HANDLE;
+  m_cutoutShader = VK_NULL_HANDLE;
+  m_splitCutoutShader = VK_NULL_HANDLE;
 }
 
 /**********************************************************/
@@ -95,11 +103,13 @@ void VulkanMeshletPass::execute(IRenderContext& ctx)
 
   const VkShaderEXT fragmentShader =
       vkCtx.features.splitLighting ? m_splitFragmentShader : m_fragmentShader;
+  const VkShaderEXT cutoutShader =
+      vkCtx.features.splitLighting ? m_splitCutoutShader : m_cutoutShader;
   m_meshlets->beginVisibleList(cmd);
   vkCmdBeginRendering(cmd, &renderingInfo);
   // Depth writes stay on: this also draws the meshlets that the depth pass
   // left out because they were hidden in the previous frame
-  m_meshlets->drawAll(vkCtx, fragmentShader);
+  m_meshlets->drawAll(vkCtx, fragmentShader, cutoutShader);
   vkCmdEndRendering(cmd);
   m_meshlets->endVisibleList(cmd);
   if (measureFragments)

@@ -81,7 +81,8 @@ TEST(ShaderCompilerTest, CompilesPathTracingMisShaders)
   for (const char* name : {"pathtracing.slang", "bake_lightmap.slang",
                            "diffuse.slang", "gltf.slang", "emissive.slang",
                            "miss.slang", "shadow_miss.slang", "mirror.slang",
-                           "dielectric.slang", "volumetric.slang"})
+                           "dielectric.slang", "volumetric.slang",
+                           "cutout.slang"})
   {
     const auto source = core::findFile(name, shaderDirs);
     ASSERT_FALSE(source.empty()) << name;
@@ -110,6 +111,8 @@ TEST(ShaderCompilerTest, CompilesShadowDenoiseShaders)
   using namespace std::string_view_literals;
   EXPECT_NE(code.find("fragmentMain\0"sv), std::string_view::npos);
   EXPECT_NE(code.find("fragmentMainSplit\0"sv), std::string_view::npos);
+  EXPECT_NE(code.find("fragmentCutout\0"sv), std::string_view::npos);
+  EXPECT_NE(code.find("fragmentCutoutSplit\0"sv), std::string_view::npos);
 }
 
 TEST(ShaderCompilerTest, CompilesTaaShader)

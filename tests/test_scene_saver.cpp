@@ -91,6 +91,7 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   material.baseColorTextureIndex = -1;
   material.checkerColor = {0.1f, 0.2f, 0.3f};
   material.checkerScale = 6.0f;
+  material.alphaCutoff = 0.5f;
   const auto materialId = resources.addMaterial(std::move(material), "edited");
 
   shaderio::Instance instance{};
@@ -148,6 +149,7 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
   EXPECT_FLOAT_EQ(actual.materials[0].roughness, 0.25f);
   EXPECT_EQ(actual.materials[0].checkerColor, glm::vec3(0.1f, 0.2f, 0.3f));
   EXPECT_FLOAT_EQ(actual.materials[0].checkerScale, 6.0f);
+  EXPECT_FLOAT_EQ(actual.materials[0].alphaCutoff, 0.5f);
   ASSERT_EQ(actual.instances.size(), 1);
   EXPECT_EQ(actual.instances[0].name, "object");
   EXPECT_EQ(actual.instances[0].materialId, "edited");

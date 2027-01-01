@@ -86,6 +86,7 @@ scene::SceneDefinition currentSceneDefinition(
     saved.ior = material.ior;
     saved.checkerColor = material.checkerColor;
     saved.checkerScale = material.checkerScale;
+    saved.alphaCutoff = material.alphaCutoff;
     saved.textureId.clear();
     if (material.baseColorTextureIndex > 0 &&
         static_cast<size_t>(material.baseColorTextureIndex) <
@@ -291,6 +292,10 @@ json makeJson(const scene::SceneDefinition& data)
     {
       item["checker"] = {{"scale", material.checkerScale},
                          {"color", toJson(material.checkerColor)}};
+    }
+    if (material.alphaCutoff > 0.0f)
+    {
+      item["alphaCutoff"] = material.alphaCutoff;
     }
     root["materials"].push_back(std::move(item));
   }

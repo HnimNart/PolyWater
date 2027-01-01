@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <vector>
 
 #include <backend/interfaces/rhi_definitions.hpp>
@@ -21,6 +22,23 @@ struct Scene
   // Misc
   float radius = 100.0f;                            // Scene Radius
   float crossSectionArea = M_PI * radius * radius;  //
+
+  /**********************************************************/
+  [[nodiscard]] bool isCutout(const shaderio::Instance& instance) const
+  /**********************************************************/
+  {
+    return instance.materialIndex < materials.size() &&
+           materials[instance.materialIndex].alphaCutoff > 0.0f;
+  }
+
+  /**********************************************************/
+  [[nodiscard]] bool hasCutout() const
+  /**********************************************************/
+  {
+    return std::any_of(instances.begin(), instances.end(),
+                       [this](const shaderio::Instance& instance)
+                       { return isCutout(instance); });
+  }
 };
 
 /**********************************************************/

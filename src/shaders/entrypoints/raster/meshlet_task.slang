@@ -124,27 +124,40 @@ uint compactSurvivors(uint threadId, bool accept, GlobalMeshletRef ref,
   return numSurviving;
 }
 
-// Culls all meshlets of the scene, and lists the visible ones
+// Whether to draw a meshlet of the scene: either the opaque or the cutout ones
+/**********************************************************/
+bool acceptMeshlet(uint index, bool cutout, out GlobalMeshletRef ref)
+/**********************************************************/
+{
+  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
+  SceneResources* sceneResources = pushConst.resourcesAddress.get();
+  ref = {};
+  if (index >= sceneResources.meshletRefCount)
+    return false;
+
+  ref = sceneResources.meshletRefs[index];
+  uint materialIndex =
+      sceneResources.instances[ref.instanceIndex].materialIndex;
+  if ((sceneResources.materials[materialIndex].alphaCutoff > 0.0f) != cutout)
+    return false;
+
+  GPUMeshlet meshlet;
+  float4x4 transform;
+  return frustumCullMeshlet(ref, meshlet, transform) &&
+         !hiZCullSphere(meshlet.center, meshlet.radius, transform, sceneInfo);
+}
+
+// Culls all opaque meshlets of the scene, and lists the visible ones
 /**********************************************************/
 [shader("task")]
 [numthreads(kWorkgroupSize, 1, 1)]
 void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
 /**********************************************************/
 {
-  SceneInfo* sceneInfo = pushConst.sceneInfoAddress.get();
   SceneResources* sceneResources = pushConst.resourcesAddress.get();
-  uint globalThreadId = (groupId * kWorkgroupSize) + threadId;
-
-  bool accept = false;
-  GlobalMeshletRef ref = {};
-  if (globalThreadId < sceneResources.meshletRefCount) {
-    ref = sceneResources.meshletRefs[globalThreadId];
-    GPUMeshlet meshlet;
-    float4x4 transform;
-    accept = frustumCullMeshlet(ref, meshlet, transform) &&
-             !hiZCullSphere(meshlet.center, meshlet.radius, transform,
-                            sceneInfo);
-  }
+  GlobalMeshletRef ref;
+  bool accept =
+      acceptMeshlet((groupId * kWorkgroupSize) + threadId, false, ref);
 
   uint emitIndex;
   uint numSurviving = compactSurvivors(threadId, accept, ref, emitIndex);
@@ -162,6 +175,25 @@ void taskMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
   if (accept)
     sceneResources.visibleMeshletRefs[groupVisibleStart + emitIndex] = ref;
 
+  if (threadId == 0) {
+    DispatchMesh(numSurviving, 1u, 1u, sharedPayload);
+  }
+}
+
+// Culls all cutout meshlets of the scene. They are not listed, because
+// taskVisibleMain draws without a fragment shader and would fill their holes.
+/**********************************************************/
+[shader("task")]
+[numthreads(kWorkgroupSize, 1, 1)]
+void taskCutoutMain(uint threadId : SV_GroupIndex, uint groupId : SV_GroupID)
+/**********************************************************/
+{
+  GlobalMeshletRef ref;
+  bool accept = acceptMeshlet((groupId * kWorkgroupSize) + threadId, true, ref);
+
+  uint emitIndex;
+  uint numSurviving = compactSurvivors(threadId, accept, ref, emitIndex);
+  GroupMemoryBarrierWithGroupSync();
   if (threadId == 0) {
     DispatchMesh(numSurviving, 1u, 1u, sharedPayload);
   }

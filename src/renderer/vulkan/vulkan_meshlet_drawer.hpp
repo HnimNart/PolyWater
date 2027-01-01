@@ -37,10 +37,11 @@ public:
   /**
    * @brief Draws the meshlets that pass the test against the current Hi-Z, and
    * lists them for drawPreviouslyVisible(). Call while rendering, between
-   * beginVisibleList() and endVisibleList().
+   * beginVisibleList() and endVisibleList(). Cutout meshlets are drawn with
+   * their own shader and not listed.
    */
-  void drawAll(const VulkanRenderContext& ctx,
-               VkShaderEXT fragmentShader) const;
+  void drawAll(const VulkanRenderContext& ctx, VkShaderEXT fragmentShader,
+               VkShaderEXT cutoutShader) const;
 
   /**
    * @brief Empties the list of visible meshlets. Call outside of rendering.
@@ -77,7 +78,8 @@ private:
 
   nvvk::DescriptorPack m_passDescPack;
   VkPipelineLayout m_pipelineLayout{};
-  VkShaderEXT m_taskShader{};         // Culls all meshlets
+  VkShaderEXT m_taskShader{};         // Culls all opaque meshlets
+  VkShaderEXT m_cutoutTaskShader{};   // Culls all cutout meshlets
   VkShaderEXT m_visibleTaskShader{};  // Reads the visible list
   VkShaderEXT m_meshShader{};
 };

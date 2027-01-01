@@ -41,6 +41,9 @@
 
 #define MAX_LIGHTS 64
 #define MAX_SCENE_TEXTURES 4096
+// Which instances a ray can hit
+#define RAY_MASK_OPAQUE 0x01
+#define RAY_MASK_CUTOUT 0x02
 #define MAX_TASK_WORKGROUP_SIZE 32  // Meshlets that fit in the task payload
 
 enum class MaterialType : uint16_t
@@ -182,7 +185,7 @@ struct Material
   float3 checkerColor = float3(0.1);
   float checkerScale = 0.0f;  // Squares per UV unit, 0 turns it off
 
-  uint32_t pad;
+  float alphaCutoff = 0.0f;  // Less alpha is a hole, 0 turns it off
 };
 CHECK_STRUCT_ALIGNMENT(Material)
 
