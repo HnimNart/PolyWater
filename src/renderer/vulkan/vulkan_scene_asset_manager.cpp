@@ -17,6 +17,7 @@
 #include <nvvk/default_structs.hpp>
 #include <nvvk/descriptors.hpp>
 #include <nvvk/formats.hpp>
+#include <nvvk/mipmaps.hpp>
 
 #include "core/timers.hpp"
 #include "image.hpp"
@@ -38,6 +39,17 @@ VulkanSceneAssetManager::VulkanSceneAssetManager(
 {
   m_context_manager = contextManager;
   m_samplerPool.init(m_context_manager->getDevice());
+  const VkPhysicalDevice physicalDevice =
+      m_context_manager->getPhysicalDevice();
+  VkPhysicalDeviceFeatures features{};
+  vkGetPhysicalDeviceFeatures(physicalDevice, &features);
+  if (features.samplerAnisotropy)
+  {
+    VkPhysicalDeviceProperties properties{};
+    vkGetPhysicalDeviceProperties(physicalDevice, &properties);
+    m_maxAnisotropy =
+        std::min(kMaxAnisotropy, properties.limits.maxSamplerAnisotropy);
+  }
   createDesctriptorLayout();
 }
 
@@ -122,6 +134,7 @@ void VulkanSceneAssetManager::recordUploads(VkCommandBuffer cmd)
                          VK_ACCESS_2_MEMORY_WRITE_BIT,
                          VK_ACCESS_2_TRANSFER_WRITE_BIT);
   m_context_manager->getStagingUploader().cmdUploadAppended(cmd);
+  generateMipmaps(cmd);
   nvvk::cmdMemoryBarrier(cmd, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
                          VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                          VK_ACCESS_2_TRANSFER_WRITE_BIT,
@@ -163,6 +176,7 @@ void VulkanSceneAssetManager::discardUploads()
   // Only valid while the device is idle
   m_pendingInstances.reset();
   m_pendingMaterials.reset();
+  m_pendingMipmaps.clear();
   m_context_manager->getStagingUploader().cancelAppended();
   m_context_manager->getStagingUploader().releaseStaging(true);
   for (RetiredBuffer& retired : m_retiredBuffers)
@@ -261,10 +275,54 @@ bool VulkanSceneAssetManager::registerTexture(const core::Image& image,
   nvvk::Image texture =
       createImageFromRaw(image, m_context_manager->getStagingUploader());
   NVVK_DBG_NAME(texture.image);
-  NVVK_CHECK(m_samplerPool.acquireSampler(texture.descriptor.sampler));
+  VkSamplerCreateInfo sampler{.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+                              .magFilter = VK_FILTER_LINEAR,
+                              .minFilter = VK_FILTER_LINEAR};
+  if (texture.mipLevels > 1)
+  {
+    sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    sampler.maxLod = VK_LOD_CLAMP_NONE;
+    sampler.anisotropyEnable = m_maxAnisotropy > 1.0f;
+    sampler.maxAnisotropy = m_maxAnisotropy;
+    m_pendingMipmaps.push_back(textureId);
+    m_uploadsPending = true;
+  }
+  NVVK_CHECK(m_samplerPool.acquireSampler(texture.descriptor.sampler, sampler));
 
   m_textures[textureId] = texture;
   return true;
+}
+
+/**********************************************************/
+bool VulkanSceneAssetManager::canGenerateMipmaps(VkFormat format) const
+/**********************************************************/
+{
+  VkFormatProperties properties{};
+  vkGetPhysicalDeviceFormatProperties(m_context_manager->getPhysicalDevice(),
+                                      format, &properties);
+  constexpr VkFormatFeatureFlags needed =
+      VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT |
+      VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+  return (properties.optimalTilingFeatures & needed) == needed;
+}
+
+/**********************************************************/
+void VulkanSceneAssetManager::generateMipmaps(VkCommandBuffer cmd)
+/**********************************************************/
+{
+  for (const TextureID id : m_pendingMipmaps)
+  {
+    const auto it = m_textures.find(id);
+    if (it == m_textures.end() || it->second.mipLevels <= 1)
+    {
+      continue;  // Destroyed or replaced in the meantime
+    }
+    const nvvk::Image& texture = it->second;
+    nvvk::cmdGenerateMipmaps(
+        cmd, texture.image, {texture.extent.width, texture.extent.height},
+        texture.mipLevels, 1, texture.descriptor.imageLayout);
+  }
+  m_pendingMipmaps.clear();
 }
 
 /**********************************************************/
@@ -750,6 +808,12 @@ nvvk::Image VulkanSceneAssetManager::createImageFromRaw(
     default:
       assert(false);
       return {};
+  }
+
+  if (raw.mipmaps && canGenerateMipmaps(imageInfo.format))
+  {
+    imageInfo.mipLevels = nvvk::mipLevels(imageInfo.extent);
+    imageInfo.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
   }
 
   VkImageViewCreateInfo viewInfo = DEFAULT_VkImageViewCreateInfo;

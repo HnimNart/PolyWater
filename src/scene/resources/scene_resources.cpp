@@ -846,6 +846,7 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
       assert(0 && "Failed to load texture image!");
       continue;
     }
+    raw.mipmaps = true;
     if (!m_device_resources->addAndUploadTexture(raw, id, immediate))
     {
       throw std::runtime_error(

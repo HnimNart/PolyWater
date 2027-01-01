@@ -156,6 +156,8 @@ private:
   // -------------------------------------------------------------------------
   bool registerTexture(const core::Image& image, TextureID& id);
   void destroyTextureImage(nvvk::Image& image);
+  [[nodiscard]] bool canGenerateMipmaps(VkFormat format) const;
+  void generateMipmaps(VkCommandBuffer cmd);
   void createSceneBuffers(const std::vector<shaderio::MeshPrimitive>& meshes,
                           const std::vector<shaderio::Instance>& instances,
                           const std::vector<shaderio::Material>& materials);
@@ -182,6 +184,8 @@ private:
   // -------------------------------------------------------------------------
   // Constants
   // -------------------------------------------------------------------------
+  static constexpr float kMaxAnisotropy = 16.0f;
+
   static constexpr VkBufferUsageFlags2KHR storageUsage =
       VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT |
       VK_BUFFER_USAGE_2_TRANSFER_DST_BIT | VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT;
@@ -205,6 +209,8 @@ private:
   nvvk::DescriptorPack m_descPack{};
   std::map<TextureID, nvvk::Image> m_textures{};
   nvvk::SamplerPool m_samplerPool{};
+  float m_maxAnisotropy = 1.0f;             // 1 if the device has none
+  std::vector<TextureID> m_pendingMipmaps;  // Generated with the next upload
 
   // Upload State
   VkCommandBuffer m_cmd = VK_NULL_HANDLE;
