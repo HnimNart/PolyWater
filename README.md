@@ -334,19 +334,13 @@ This is a separate debug build in `build/tests`. It does not need the Vulkan SDK
 ---
 
 ## TODOS
-- [x] Scene Loader & Specification: Finalize the glTF/JSON scene schema.
-- [x] Add SceneSaver support
 - [ ] Profiling Integration: Evaluate NVIDIA Nsight Graphics vs. Nsight Systems.
 - [ ] Concurrent Rendering: Explore multi-queue submission or async compute.
-- [x] Add a geometry picker and widget
-- [x] Add OIDN denoiser
 - [ ] Add Mac OS support
 - [ ] Add probe light/light cuts rendering
 - [ ] Add support for 16-bit indices
 - [ ] Check if this works on windows
-- [x] Add back profiling for vulkan backend
 - [ ] Add collision detector
-- [x] Add two-pass HI-Z occlusion
 - [ ] Add Surface Cache GI like GI
 - [ ] Add reflection propes
 - [ ] Add wavefront path-tracing
