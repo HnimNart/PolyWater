@@ -191,14 +191,14 @@ struct LightmapBakePassState
     auto& uploader = context.getStagingUploader();
     StagingBatchGuard guard{uploader};
     check(uploader.appendImage(resources.positions, std::span(positions),
-                               VK_IMAGE_LAYOUT_UNDEFINED),
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
           "Upload lightmap positions");
     check(uploader.appendImage(resources.normals, std::span(normals),
-                               VK_IMAGE_LAYOUT_UNDEFINED),
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
           "Upload lightmap normals");
     check(uploader.appendImage(resources.geometricNormals,
                                std::span(geometricNormals),
-                               VK_IMAGE_LAYOUT_UNDEFINED),
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
           "Upload lightmap geometric normals");
 
     VkCommandBuffer cmd = context.startSingleTimeCmd();
