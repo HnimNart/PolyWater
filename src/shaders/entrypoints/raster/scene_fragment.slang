@@ -130,6 +130,7 @@ ShadedFragment shadeFragment(FragmentInput stage)
                                  albedo * (1.0f - metallic) *
                                  (0.96f * M_1_PI);
       }
+      result.lighting.sharp += material.emission;
       result.normal = N;
       result.albedo = albedo;
       break;
