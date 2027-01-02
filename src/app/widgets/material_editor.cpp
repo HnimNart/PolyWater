@@ -36,11 +36,6 @@ bool materialFields(shaderio::Material& mat,
       PE::SliderFloat3("Asymmetry", glm::value_ptr(mat.asymmetry), 0.0f, 1.0f);
 
   const auto& textures = resources.textureMap();
-  const std::string* texture =
-      mat.baseColorTextureIndex > 0
-          ? findName(textures,
-                     static_cast<TextureID>(mat.baseColorTextureIndex))
-          : nullptr;
   const auto textureItems = [&textures]
   {
     std::vector<std::pair<std::string, int>> items(textures.begin(),
@@ -49,8 +44,20 @@ bool materialFields(shaderio::Material& mat,
     items.insert(items.begin(), {"None", -1});
     return items;
   };
-  changed |= nameCombo("Base Color Texture", texture ? *texture : "None",
-                       mat.baseColorTextureIndex, textureItems);
+  const auto textureCombo = [&](const char* label, int& index)
+  {
+    const std::string* texture =
+        index > 0 ? findName(textures, static_cast<TextureID>(index)) : nullptr;
+    return nameCombo(label, texture ? *texture : "None", index, textureItems);
+  };
+  changed |= textureCombo("Base Color Texture", mat.baseColorTextureIndex);
+  changed |= textureCombo("Normal Texture", mat.normalTextureIndex);
+  if (mat.normalTextureIndex > 0)
+  {
+    changed |= PE::SliderFloat("Normal Scale", &mat.normalScale, 0.0f, 2.0f);
+  }
+  changed |= textureCombo("Metallic Roughness Texture",
+                          mat.metallicRoughnessTextureIndex);
   changed |= PE::SliderFloat("Alpha Cutoff", &mat.alphaCutoff, 0.0f, 1.0f,
                              "%.2f", ImGuiSliderFlags_None,
                              "Cuts holes where the base color has less alpha "

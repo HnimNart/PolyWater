@@ -201,6 +201,17 @@ std::string lightmapFingerprint(const SceneResourcesManager& resources)
     {
       f.real(m.alphaCutoff);
     }
+    if (m.normalTextureIndex > 0)
+    {
+      f.text("normal");
+      f.scalar(m.normalTextureIndex);
+      f.real(m.normalScale);
+    }
+    if (m.metallicRoughnessTextureIndex > 0)
+    {
+      f.text("metallicRoughness");
+      f.scalar(m.metallicRoughnessTextureIndex);
+    }
   }
   std::vector<std::string> textureNames;
   for (const auto& [name, image] : resources.textureImageMap())

@@ -40,12 +40,13 @@ struct MaterialEdit
   {
     const auto fields = [](const shaderio::Material& material)
     {
-      return std::tie(material.baseColorFactor, material.ior,
-                      material.asymmetry, material.emission,
-                      material.metallicFactor, material.roughnessFactor,
-                      material.sigma_t, material.baseColorTextureIndex,
-                      material.checkerColor, material.checkerScale,
-                      material.alphaCutoff);
+      return std::tie(
+          material.baseColorFactor, material.ior, material.asymmetry,
+          material.emission, material.metallicFactor, material.roughnessFactor,
+          material.sigma_t, material.baseColorTextureIndex,
+          material.checkerColor, material.checkerScale, material.alphaCutoff,
+          material.normalTextureIndex, material.normalScale,
+          material.metallicRoughnessTextureIndex);
     };
     return fields(material) == fields(other.material);
   }

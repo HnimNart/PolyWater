@@ -39,6 +39,10 @@ struct DataMaterial
   // Only used by volumetric materials
   glm::vec3 extinction{0.0f};
   glm::vec3 asymmetry{0.0f};
+  // Names of textures, only used by glTF materials
+  std::string normalTextureId = "";
+  float normalScale{1.0f};
+  std::string metallicRoughnessTextureId = "";
 };
 
 struct DataInstance

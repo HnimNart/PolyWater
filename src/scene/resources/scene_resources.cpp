@@ -8,6 +8,7 @@
 #include <tinyobjloader/tiny_obj_loader.h>
 
 #include <algorithm>
+#include <array>
 #include <exception>
 
 #include <core/frustum.hpp>
@@ -63,21 +64,19 @@ findKeyByTextureId(int targetTextureId,
   return std::nullopt;  // Not found
 }
 
+struct TextureSlot
+{
+  int* index;
+  bool isData;  // Such as normals, instead of sRGB colors
+};
+
 /**********************************************************/
-std::optional<std::string> findKeyByTextureId(
-    int targetTextureId,
-    const std::unordered_map<std::filesystem::path, TextureID>& map)
+std::array<TextureSlot, 3> textureSlots(shaderio::Material& material)
 /**********************************************************/
 {
-  for (const auto& [name, id] : map)
-  {
-    if (id == targetTextureId)
-    {
-      return name;  // Found the matching key!
-    }
-  }
-
-  return std::nullopt;  // Not found
+  return {{{&material.baseColorTextureIndex, false},
+           {&material.normalTextureIndex, true},
+           {&material.metallicRoughnessTextureIndex, true}}};
 }
 
 }  // namespace
@@ -340,12 +339,8 @@ bool SceneResourcesManager::destroyTexture(TextureID id)
     m_textureImageMap.erase(old_name.value());
   }
 
-  std::optional<std::string> filename =
-      findKeyByTextureId(id, m_fileToTextureMap);
-  if (filename)
-  {
-    m_fileToTextureMap.erase(filename.value());
-  }
+  std::erase_if(m_fileToTextureMap,
+                [id](const auto& item) { return item.second == id; });
   for (auto it = m_textureMap.begin(); it != m_textureMap.end();)
   {
     if (it->second == id)
@@ -363,10 +358,13 @@ bool SceneResourcesManager::destroyTexture(TextureID id)
   bool modified = false;
   for (auto& material : m_scene_resources.materials)
   {
-    if (material.baseColorTextureIndex == id)
+    for (const TextureSlot& slot : textureSlots(material))
     {
-      material.baseColorTextureIndex = -1;
-      modified = true;
+      if (*slot.index == static_cast<int>(id))
+      {
+        *slot.index = -1;
+        modified = true;
+      }
     }
   }
 
@@ -381,10 +379,11 @@ bool SceneResourcesManager::destroyTexture(TextureID id)
 
 /**********************************************************/
 TextureID SceneResourcesManager::addTexture(const std::string& name,
-                                            const std::string& filename)
+                                            const std::string& filename,
+                                            bool isData)
 /**********************************************************/
 {
-  auto fileIt = m_fileToTextureMap.find(filename);
+  auto fileIt = m_fileToTextureMap.find({filename, isData});
   if (fileIt != m_fileToTextureMap.end())
   {
     auto nameIt = m_textureMap.find(name);
@@ -418,12 +417,38 @@ TextureID SceneResourcesManager::addTexture(const std::string& name,
   }
 
   TextureID textureID = m_device_resources->reserveTextureSlot();
-  m_pendingTextures.push_back({finalName, filename, textureID});
-  m_fileToTextureMap[filename] = textureID;
+  m_pendingTextures.push_back({finalName, filename, textureID, isData});
+  m_fileToTextureMap[{filename, isData}] = textureID;
   m_textureMap[finalName] = textureID;
   m_textureSourcePaths.insert_or_assign(finalName, filename);
 
   return textureID;
+}
+
+/**********************************************************/
+void SceneResourcesManager::matchColorSpaces(shaderio::Material& material)
+/**********************************************************/
+{
+  for (const auto& [index, isData] : textureSlots(material))
+  {
+    const auto texture =
+        std::ranges::find(m_fileToTextureMap, static_cast<TextureID>(*index),
+                          [](const auto& item) { return item.second; });
+    if (*index <= 0 || texture == m_fileToTextureMap.end() ||
+        texture->first.second == isData)
+    {
+      continue;
+    }
+    const std::string file = texture->first.first;
+    const auto name =
+        std::ranges::find(m_textureMap, texture->second,
+                          [](const auto& item) { return item.second; });
+    const std::string base = name != m_textureMap.end()
+                                 ? name->first
+                                 : core::getLowercasedStem(file);
+    *index = static_cast<int>(
+        addTexture(base + (isData ? "_linear" : "_color"), file, isData));
+  }
 }
 
 /**********************************************************/
@@ -544,6 +569,12 @@ void SceneResourcesManager::setMaterial(MaterialID id,
     m_accelerationUpdate = true;
   }
   current = material;
+  const size_t pending = m_pendingTextures.size();
+  matchColorSpaces(current);
+  if (m_pendingTextures.size() != pending)
+  {
+    onTextureChange();
+  }
   onMaterialChange();
 }
 
@@ -648,9 +679,12 @@ void SceneResourcesManager::removeTexture(TextureID id)
 {
   for (auto& material : m_scene_resources.materials)
   {
-    if (material.baseColorTextureIndex == static_cast<int>(id))
+    for (const TextureSlot& slot : textureSlots(material))
     {
-      material.baseColorTextureIndex = -1;
+      if (*slot.index == static_cast<int>(id))
+      {
+        *slot.index = -1;
+      }
     }
   }
   std::erase_if(m_textureMap,
@@ -670,9 +704,14 @@ size_t SceneResourcesManager::countInstances(MeshID id) const
 size_t SceneResourcesManager::countMaterials(TextureID id) const
 /**********************************************************/
 {
-  return static_cast<size_t>(
-      std::ranges::count(m_scene_resources.materials, static_cast<int>(id),
-                         &shaderio::Material::baseColorTextureIndex));
+  return static_cast<size_t>(std::ranges::count_if(
+      m_scene_resources.materials,
+      [id](shaderio::Material material)
+      {
+        return std::ranges::any_of(
+            textureSlots(material), [id](const TextureSlot& slot)
+            { return *slot.index == static_cast<int>(id); });
+      }));
 }
 
 /**********************************************************/
@@ -774,6 +813,7 @@ MaterialID SceneResourcesManager::addMaterial(shaderio::Material&& material,
                                               std::string name)
 /**********************************************************/
 {
+  matchColorSpaces(material);
   name = core::trim(name);
   auto it = m_materialMap.find(name);
   if (it != m_materialMap.end())
@@ -839,7 +879,7 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
 
   for (size_t i = 0; i < images.size(); ++i)
   {
-    auto& [name, filename, id] = m_pendingTextures[i];
+    auto& [name, filename, id, isData] = m_pendingTextures[i];
     core::Image& raw = images[i];
     if (!raw.isValid())
     {
@@ -847,6 +887,7 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
       continue;
     }
     raw.mipmaps = true;
+    raw.isData = isData;
     if (!m_device_resources->addAndUploadTexture(raw, id, immediate))
     {
       throw std::runtime_error(

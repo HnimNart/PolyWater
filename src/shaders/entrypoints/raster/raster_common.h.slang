@@ -7,6 +7,7 @@
 #include "include/bsdf/pbr.h.slang"
 #include "include/geometry/vertex_fetch.h.slang"
 #include "include/core/color.h.slang"
+#include "include/core/surface_maps.h.slang"
 
 [[vk::binding(BindRaster::eHiZTexture, 1)]] Texture2D<float> hiZTexture;
 [[vk::binding(BindRaster::eRasterTlas, 1)]] RaytracingAccelerationStructure topLevelAS;
@@ -19,9 +20,21 @@ struct FragmentInput
   float3 worldNormal : NORMAL;
   float2 worldTexCoord : TEXCOORD0;
   float2 lightmapTexCoord : TEXCOORD1;
+  float4 worldTangent : TANGENT;
   nointerpolation float4 debugColor: COLOR0;
   nointerpolation uint instanceIndex;
 };
+
+/**********************************************************/
+float4 getWorldTangent(MeshPrimitive mesh, Instance instance, uint vertexIndex)
+/**********************************************************/
+{
+  if (mesh.triMesh.tangents.count == 0)
+    return float4(0.0f);
+  return tangentToWorld(
+      getAttribute<float4>(mesh.buffer, mesh.triMesh.tangents, vertexIndex),
+      instance.transform);
+}
 
 struct PSout
 {

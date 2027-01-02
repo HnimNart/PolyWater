@@ -42,6 +42,12 @@ scene::SceneDefinition currentSceneDefinition(
   const auto instanceNames = namesById(resources.instanceMap());
   const auto textureNames = namesById(resources.textureMap());
   const auto meshNames = namesById(resources.meshMap());
+  const auto textureName = [&textureNames](int index)
+  {
+    return index > 0 && static_cast<size_t>(index) < textureNames.size()
+               ? textureNames[index]
+               : std::string{};
+  };
 
   for (const std::string& name : resources.meshSourceNames())
   {
@@ -89,13 +95,11 @@ scene::SceneDefinition currentSceneDefinition(
     saved.checkerColor = material.checkerColor;
     saved.checkerScale = material.checkerScale;
     saved.alphaCutoff = material.alphaCutoff;
-    saved.textureId.clear();
-    if (material.baseColorTextureIndex > 0 &&
-        static_cast<size_t>(material.baseColorTextureIndex) <
-            textureNames.size())
-    {
-      saved.textureId = textureNames[material.baseColorTextureIndex];
-    }
+    saved.textureId = textureName(material.baseColorTextureIndex);
+    saved.normalTextureId = textureName(material.normalTextureIndex);
+    saved.normalScale = material.normalScale;
+    saved.metallicRoughnessTextureId =
+        textureName(material.metallicRoughnessTextureIndex);
   }
 
   data.instancesComplete = true;
@@ -300,6 +304,18 @@ json makeJson(const scene::SceneDefinition& data)
     if (!material.textureId.empty())
     {
       item["textureId"] = material.textureId;
+    }
+    if (!material.normalTextureId.empty())
+    {
+      item["normalTextureId"] = material.normalTextureId;
+    }
+    if (material.normalScale != 1.0f)
+    {
+      item["normalScale"] = material.normalScale;
+    }
+    if (!material.metallicRoughnessTextureId.empty())
+    {
+      item["metallicRoughnessTextureId"] = material.metallicRoughnessTextureId;
     }
     if (material.checkerScale > 0.0f)
     {

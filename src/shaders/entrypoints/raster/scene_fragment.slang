@@ -29,8 +29,11 @@ ShadedFragment shadeFragment(FragmentInput stage)
   bool useLightmap = hasLightmap && params.bakedIndirectEnabled != 0;
 
   // Derivatives must be taken outside of the switch
-  float2 uvFootprint =
-      max(abs(ddx(stage.worldTexCoord)), abs(ddy(stage.worldTexCoord)));
+  float2 uvDx = ddx(stage.worldTexCoord);
+  float2 uvDy = ddy(stage.worldTexCoord);
+  float2 uvFootprint = max(abs(uvDx), abs(uvDy));
+  float3 positionDx = ddx(stage.worldPos);
+  float3 positionDy = ddy(stage.worldPos);
 
   ShadedFragment result = {};
 
@@ -92,8 +95,30 @@ ShadedFragment shadeFragment(FragmentInput stage)
                       .xyz;
       }
 
-      PbrEvaluator bsdf = PbrEvaluator(V, albedo, material.roughnessFactor,
-                                       material.metallicFactor);
+      float roughness = material.roughnessFactor;
+      float metallic = material.metallicFactor;
+      if (material.metallicRoughnessTextureIndex > 0)
+      {
+        float2 mapped = applyMetallicRoughnessMap(
+            material, textures[material.metallicRoughnessTextureIndex]
+                          .Sample(stage.worldTexCoord)
+                          .xyz);
+        roughness = mapped.x;
+        metallic = mapped.y;
+      }
+      if (material.normalTextureIndex > 0)
+      {
+        float4 tangent = state.mesh.triMesh.tangents.count > 0
+                             ? stage.worldTangent
+                             : tangentFromUvs(N, positionDx, positionDy, uvDx,
+                                              uvDy);
+        N = applyNormalMap(material, N, tangent, V,
+                           textures[material.normalTextureIndex]
+                               .Sample(stage.worldTexCoord)
+                               .xyz);
+      }
+
+      PbrEvaluator bsdf = PbrEvaluator(V, albedo, roughness, metallic);
       result.lighting = evaluateDirectLighting(
           &sceneInfo->light, stage.worldPos, N, albedo, stage.sv_position.xy,
           bsdf, params.shadowSamples, params.environmentSamples, !useLightmap);
@@ -102,7 +127,7 @@ ShadedFragment shadeFragment(FragmentInput stage)
         result.lighting.sharp += textures[state.instance.lightmapTextureIndex]
                                      .Sample(stage.lightmapTexCoord)
                                      .rgb *
-                                 albedo * (1.0f - material.metallicFactor) *
+                                 albedo * (1.0f - metallic) *
                                  (0.96f * M_1_PI);
       }
       result.normal = N;

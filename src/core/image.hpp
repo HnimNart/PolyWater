@@ -48,6 +48,7 @@ struct Image
   int64_t textureId;
   std::string filename;
   bool mipmaps = false;  // Also upload smaller versions, for materials
+  bool isData = false;   // Data such as normals instead of sRGB colors
 
   // CPU Pixel storage
   std::vector<uint8_t> pixels;

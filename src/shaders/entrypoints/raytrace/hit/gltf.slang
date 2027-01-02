@@ -13,12 +13,16 @@ rchit_gltf(inout HitPayload payload,
   uint fetchMask = uint(FETCH::WORLD_POS) | uint(FETCH::WORLD_NORMAL) |
                    uint(FETCH::VIEW_DIR);
   if (state.material.baseColorTextureIndex > 0 ||
+      state.material.normalTextureIndex > 0 ||
+      state.material.metallicRoughnessTextureIndex > 0 ||
       state.material.checkerScale > 0.0f)
     fetchMask |= uint(FETCH::UV);
+  if (state.material.normalTextureIndex > 0)
+    fetchMask |= uint(FETCH::WORLD_TANGENT);
   HitGeometry hit = getHitGeometry(state, attr, fetchMask);
 
   const float3 worldPos = hit.worldPos;
-  const float3 worldNormal = hit.worldNormal;
+  float3 worldNormal = hit.worldNormal;
   const float3 viewDir = hit.viewDir;
   const float2 uv = hit.uv;
   const Material material = state.material;
@@ -31,6 +35,21 @@ rchit_gltf(inout HitPayload payload,
   if (material.baseColorTextureIndex > 0)
   {
     albedo *= textures[material.baseColorTextureIndex].SampleLevel(uv, 0).xyz;
+  }
+  if (material.metallicRoughnessTextureIndex > 0)
+  {
+    float2 mapped = applyMetallicRoughnessMap(
+        material, textures[material.metallicRoughnessTextureIndex]
+                      .SampleLevel(uv, 0)
+                      .xyz);
+    roughness = mapped.x;
+    metallic = mapped.y;
+  }
+  if (material.normalTextureIndex > 0)
+  {
+    worldNormal = applyNormalMap(
+        material, worldNormal, hit.worldTangent, viewDir,
+        textures[material.normalTextureIndex].SampleLevel(uv, 0).xyz);
   }
   if (!payload.bakeIndirect || payload.emit != 0)
     payload.color += emissive * payload.weight;
@@ -55,5 +74,9 @@ rchit_gltf(inout HitPayload payload,
   payload.nextRayOrigin = worldPos;
   payload.nextRayDir = bounceDir;
   payload.stop = payload.previousBsdfPdf <= 0.0f;
+  // A normal map can send the ray into the surface
+  if (material.normalTextureIndex > 0 &&
+      dot(bounceDir, hit.worldNormal) <= 0.0f)
+    payload.stop = true;
   payload.emit = true;
 }

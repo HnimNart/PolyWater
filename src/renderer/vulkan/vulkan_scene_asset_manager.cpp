@@ -272,8 +272,8 @@ bool VulkanSceneAssetManager::registerTexture(const core::Image& image,
     destroyTextureImage(slot);
   }
 
-  nvvk::Image texture =
-      createImageFromRaw(image, m_context_manager->getStagingUploader());
+  nvvk::Image texture = createImageFromRaw(
+      image, m_context_manager->getStagingUploader(), !image.isData);
   NVVK_DBG_NAME(texture.image);
   VkSamplerCreateInfo sampler{.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
                               .magFilter = VK_FILTER_LINEAR,

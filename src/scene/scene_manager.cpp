@@ -1,5 +1,6 @@
 #include "scene_manager.hpp"
 
+#include <algorithm>
 #include <iostream>
 
 #include <core/file_operations.hpp>
@@ -82,7 +83,13 @@ void SceneManager::buildSceneFromDefinition(
   for (const auto& val : data.texturePaths)
   {
     std::string fullPath = core::findFile(val.path, searchDirs);
-    m_scene_resources.addTexture(val.name, fullPath);
+    const auto isData = [&val](const DataMaterial& material)
+    {
+      return material.normalTextureId == val.name ||
+             material.metallicRoughnessTextureId == val.name;
+    };
+    m_scene_resources.addTexture(val.name, fullPath,
+                                 std::ranges::any_of(data.materials, isData));
   }
 
   // Create Materials & Keep ID Mapping
@@ -105,6 +112,18 @@ void SceneManager::buildSceneFromDefinition(
     {
       info.baseColorTextureIndex =
           m_scene_resources.getTextureIDFromName(matData.textureId);
+    }
+    if (!matData.normalTextureId.empty())
+    {
+      info.normalTextureIndex =
+          m_scene_resources.getTextureIDFromName(matData.normalTextureId);
+    }
+    info.normalScale = matData.normalScale;
+    if (!matData.metallicRoughnessTextureId.empty())
+    {
+      info.metallicRoughnessTextureIndex =
+          m_scene_resources.getTextureIDFromName(
+              matData.metallicRoughnessTextureId);
     }
     m_scene_resources.addMaterial(std::move(info), matData.name);
   }

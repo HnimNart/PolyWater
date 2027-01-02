@@ -156,6 +156,10 @@ void SceneLoader::parseMaterials(const json& j, SceneDefinition& scene)
       std::string texName = matJson["textureId"];
       mat.textureId = texName;
     }
+    mat.normalTextureId = JSON_VAL(matJson, "normalTextureId", std::string());
+    mat.normalScale = JSON_VAL(matJson, "normalScale", 1.0f);
+    mat.metallicRoughnessTextureId =
+        JSON_VAL(matJson, "metallicRoughnessTextureId", std::string());
 
     // Add to SceneDefinition
     scene.materials.push_back(mat);

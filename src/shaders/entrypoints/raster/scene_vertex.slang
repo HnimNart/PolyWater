@@ -33,6 +33,7 @@
   output.worldTexCoord = texCoord;
   output.lightmapTexCoord = getAttribute<float2>(
       meshIo.buffer, meshIo.triMesh.lightmapUvs, vertexIndex);
+  output.worldTangent = getWorldTangent(meshIo, instance, vertexIndex);
 
   return output;
 }

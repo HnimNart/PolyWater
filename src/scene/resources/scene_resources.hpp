@@ -3,10 +3,12 @@
 #include <fmt/format.h>
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "backend/interfaces/device_assets_interface.hpp"
 #include "core/camera.hpp"
@@ -32,7 +34,9 @@ public:
   // --- Asset Loading & Deduplication ---
   std::vector<MeshID> loadModel(const std::string& filename,
                                 std::string name = "");
-  TextureID addTexture(const std::string& name, const std::string& filename);
+  // Linear textures hold data, such as normals, instead of sRGB colors
+  TextureID addTexture(const std::string& name, const std::string& filename,
+                       bool isData = false);
   [[nodiscard]] bool destroyTexture(TextureID id);
   void addEnvmap(const std::filesystem::path& filename, float scale = 1.0f,
                  float rotation = 0.0f);
@@ -262,6 +266,9 @@ private:
   std::vector<MeshID> loadObj(const std::string& name,
                               const std::string& filename);
 
+  // Colors need sRGB textures and the other maps linear ones. Where a material
+  // has the wrong kind, this adds the file once more as the right one.
+  void matchColorSpaces(shaderio::Material& material);
   void addMeshSource(const std::string& name, const std::string& filename);
   void uploadOptimizedMesh(OptimizedPayload&& payload);
   void uploadPendingTextures(bool immediate);
@@ -284,6 +291,7 @@ private:
     std::string name;
     std::string filename;
     TextureID id;
+    bool isData;
   };
 
   // Scene State
@@ -312,7 +320,8 @@ private:
   std::vector<std::string> m_meshSourceNames;  // In loading order
   std::unordered_map<std::string, std::string> m_textureSourcePaths;
   std::unordered_map<std::string, core::Image> m_textureImageMap;
-  std::unordered_map<std::filesystem::path, TextureID> m_fileToTextureMap;
+  std::map<std::pair<std::string, bool>, TextureID>
+      m_fileToTextureMap;  // By file and whether it is data
   uint m_pendingMeshes{0};
 };
 

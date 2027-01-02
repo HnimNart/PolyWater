@@ -1,6 +1,8 @@
 #ifndef VERTEX_FETCH_H_SLANG
 #define VERTEX_FETCH_H_SLANG 1
 
+#include "include/core/surface_maps.h.slang"
+
 /**********************************************************/
 float3 loadNormal(DevicePtr<uint8_t> buffer, BufferView view, uint index)
 /**********************************************************/
@@ -119,6 +121,7 @@ struct HitGeometry
   float2 uv;
   float3 worldPos;
   float3 worldNormal;
+  float4 worldTangent;
   float3 viewDir;
 };
 
@@ -148,8 +151,37 @@ enum FETCH
   WORLD_POS = 1 << 3,
   WORLD_NORMAL = 1 << 4,
   VIEW_DIR = 1 << 5,
-  ALL = (1 << 6) - 1,
+  WORLD_TANGENT = 1 << 6,  // Needs WORLD_NORMAL
+  ALL = (1 << 7) - 1,
 };
+
+/**********************************************************/
+float4 getTriangleTangent(MeshPrimitive mesh, float4x4 transform, uint3 indices,
+                          float3 barycentrics, float3 worldNormal)
+/**********************************************************/
+{
+  if (mesh.triMesh.tangents.count > 0)
+    return tangentToWorld(
+        getTriangleAttribute<float4>(mesh.buffer, mesh.triMesh.tangents,
+                                     indices, barycentrics),
+        transform);
+
+  float3 p0 =
+      getAttribute<float3>(mesh.buffer, mesh.triMesh.positions, indices.x);
+  float3 p1 =
+      getAttribute<float3>(mesh.buffer, mesh.triMesh.positions, indices.y);
+  float3 p2 =
+      getAttribute<float3>(mesh.buffer, mesh.triMesh.positions, indices.z);
+  float2 uv0 =
+      getAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords, indices.x);
+  float2 uv1 =
+      getAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords, indices.y);
+  float2 uv2 =
+      getAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords, indices.z);
+  float3x3 linear = float3x3(transform);
+  return tangentFromUvs(worldNormal, mul(p1 - p0, linear),
+                        mul(p2 - p0, linear), uv1 - uv0, uv2 - uv0);
+}
 
 /**********************************************************/
 HitGeometry getHitGeometry(HitState state,
@@ -165,7 +197,8 @@ HitGeometry getHitGeometry(HitState state,
 
   // World normals require an interpolated object-space normal.
   if ((fetchMask & (uint(FETCH::POSITION) | uint(FETCH::NORMAL) |
-                    uint(FETCH::UV) | uint(FETCH::WORLD_NORMAL))) != 0)
+                    uint(FETCH::UV) | uint(FETCH::WORLD_NORMAL) |
+                    uint(FETCH::WORLD_TANGENT))) != 0)
   {
     int3 indices = getTriangleIndices<int3>(mesh.buffer, mesh.triMesh,
                                             PrimitiveIndex(), mesh.indexType);
@@ -181,6 +214,11 @@ HitGeometry getHitGeometry(HitState state,
     if ((fetchMask & uint(FETCH::UV)) != 0)
       s.uv = getTriangleAttribute<float2>(mesh.buffer, mesh.triMesh.texCoords,
                                           indices, barycentrics);
+
+    if ((fetchMask & uint(FETCH::WORLD_TANGENT)) != 0)
+      s.worldTangent = getTriangleTangent(
+          mesh, state.instance.transform, indices, barycentrics,
+          normalize(mul(WorldToObject4x3(), s.normal).xyz));
   }
 
   if ((fetchMask & uint(FETCH::WORLD_POS)) != 0)

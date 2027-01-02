@@ -299,6 +299,38 @@ TEST_F(SceneEdits, restoresAMaterial)
   EXPECT_EQ(m_scene.getMaterials()[id].roughnessFactor, 0.75f);
 }
 
+TEST_F(SceneEdits, keepsColorsAndDataInSeparateTextures)
+{
+  const TextureID color = m_scene.addTexture("wood", "wood.png");
+  const TextureID data = m_scene.addTexture("bumps", "bumps.png", true);
+  shaderio::Material material{};
+  material.baseColorTextureIndex = static_cast<int>(color);
+  material.normalTextureIndex = static_cast<int>(data);
+  material.metallicRoughnessTextureIndex = static_cast<int>(color);
+  const MaterialID id = m_scene.addMaterial(std::move(material));
+
+  const shaderio::Material& stored = m_scene.getMaterials()[id];
+  EXPECT_EQ(stored.baseColorTextureIndex, static_cast<int>(color));
+  EXPECT_EQ(stored.normalTextureIndex, static_cast<int>(data));
+  const TextureID linear = m_scene.textureMap().at("wood_linear");
+  EXPECT_NE(linear, color);
+  EXPECT_EQ(stored.metallicRoughnessTextureIndex, static_cast<int>(linear));
+  EXPECT_EQ(m_scene.textureSourcePaths().at("wood_linear"), "wood.png");
+
+  // The other material finds the same one
+  shaderio::Material other{};
+  other.normalTextureIndex = static_cast<int>(color);
+  const MaterialID otherId = m_scene.addMaterial(std::move(other));
+  EXPECT_EQ(m_scene.getMaterials()[otherId].normalTextureIndex,
+            static_cast<int>(linear));
+  EXPECT_EQ(m_scene.textureMap().size(), 3u);
+  EXPECT_EQ(m_scene.countMaterials(linear), 2u);
+
+  m_scene.removeTexture(linear);
+  EXPECT_EQ(m_scene.countMaterials(linear), 0u);
+  EXPECT_EQ(m_scene.getMaterials()[otherId].normalTextureIndex, -1);
+}
+
 TEST_F(SceneEdits, undoesTheRemovalOfATextureInItsMaterials)
 {
   const TextureID texture = m_scene.addTexture("wood", "wood.png");

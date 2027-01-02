@@ -79,6 +79,8 @@ float3x3 safe_transpose(float3x3 m)
       output.worldTexCoord = texCoord;
       output.lightmapTexCoord = getAttribute<float2>(
           meshIo.buffer, meshIo.triMesh.lightmapUvs, globalVertexIndex);
+      output.worldTangent =
+          getWorldTangent(meshIo, instance, globalVertexIndex);
 
       outVertices[v] = output;
     }

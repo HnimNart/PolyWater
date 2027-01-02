@@ -186,6 +186,12 @@ struct Material
   float checkerScale = 0.0f;  // Squares per UV unit, 0 turns it off
 
   float alphaCutoff = 0.0f;  // Less alpha is a hole, 0 turns it off
+
+  // Only used by glTF PBR, and not above 0 without a texture
+  int normalTextureIndex = -1;
+  float normalScale = 1.0f;
+  int metallicRoughnessTextureIndex = -1;  // Times the factors above
+  uint pad = 0;
 };
 CHECK_STRUCT_ALIGNMENT(Material)
 

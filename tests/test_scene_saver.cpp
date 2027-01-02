@@ -40,6 +40,10 @@ TEST(SceneSaver, SavesLoadableSceneJson)
                              {0.5f, 0.6f, 0.7f},
                              4.0f});
 
+  expected.materials[0].normalTextureId = "bumps";
+  expected.materials[0].normalScale = 0.5f;
+  expected.materials[0].metallicRoughnessTextureId = "metal";
+
   const auto filename =
       std::filesystem::temp_directory_path() /
       ("PolyWater_scene_saver_" +
@@ -66,6 +70,9 @@ TEST(SceneSaver, SavesLoadableSceneJson)
   EXPECT_FLOAT_EQ(actual.materials[0].roughness,
                   expected.materials[0].roughness);
   EXPECT_EQ(actual.materials[0].textureId, "albedo");
+  EXPECT_EQ(actual.materials[0].normalTextureId, "bumps");
+  EXPECT_FLOAT_EQ(actual.materials[0].normalScale, 0.5f);
+  EXPECT_EQ(actual.materials[0].metallicRoughnessTextureId, "metal");
   ASSERT_EQ(actual.instances.size(), 1);
   EXPECT_EQ(actual.instances[0].translation, expected.instances[0].translation);
   EXPECT_EQ(actual.instances[0].scale, expected.instances[0].scale);
