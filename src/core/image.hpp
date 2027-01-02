@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -66,6 +67,8 @@ struct Image
 };
 
 core::Image loadRawImage(const std::filesystem::path& filename);
+// For the bytes of a PNG or JPEG file
+core::Image decodeRawImage(std::span<const uint8_t> file);
 void releaseRawImage(core::Image& image);
 
 /**********************************************************/

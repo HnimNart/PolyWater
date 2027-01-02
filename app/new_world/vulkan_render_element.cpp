@@ -581,7 +581,7 @@ void VulkanRendererElement::processPendingResources()
   // Model Loading
   if (!m_modelFileToLoad.empty())
   {
-    resourceMgr.loadModel(m_modelFileToLoad);
+    resourceMgr.loadModel(m_modelFileToLoad, "", true);
     resourceMgr.finalizeSceneResources();
     if (m_selectionPicker)
     {

@@ -69,6 +69,26 @@ core::Image loadRawImage(const std::filesystem::path& filename)
 }
 
 /**********************************************************/
+core::Image decodeRawImage(std::span<const uint8_t> file)
+/**********************************************************/
+{
+  core::Image img;
+  int w, h, comp;
+  const int req_comp = 4;
+  stbi_uc* data = stbi_load_from_memory(
+      file.data(), static_cast<int>(file.size()), &w, &h, &comp, req_comp);
+  if (data)
+  {
+    img.width = static_cast<uint32_t>(w);
+    img.height = static_cast<uint32_t>(h);
+    img.format = core::ImageFormat::RGBA8_UNORM;
+    img.pixels.assign(data, data + static_cast<size_t>(w) * h * req_comp);
+    stbi_image_free(data);
+  }
+  return img;
+}
+
+/**********************************************************/
 void releaseImageMemory(core::Image& img)
 /**********************************************************/
 {

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/path_utils.hpp"
+#include "scene/models/gltf_import.hpp"
 #include "scene/resources/scene_resources.hpp"
 #include "scene/scene_loader.hpp"
 #include "scene/scene_manager.hpp"
@@ -70,6 +71,51 @@ std::string gltfWithMeshes(const std::string& meshes)
          meshes + "]}";
 }
 
+// A PNG with one pixel, and the color 10, 20, 30
+constexpr const char* kPixelPng =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPgEpEDAABoAD"
+    "1UCKP3AAAAAElFTkSuQmCC";
+
+/**********************************************************/
+std::string gltfWithContents()
+/**********************************************************/
+{
+  std::string gltf = gltfWithMeshes(R"(
+{"name":"wall","primitives":[{"attributes":{"POSITION":0},"material":0},
+{"attributes":{"POSITION":1}}]},
+{"primitives":[{"attributes":{"POSITION":2},"material":1}]})");
+  gltf.pop_back();
+  return gltf + R"(,
+"scene":1,"scenes":[{"nodes":[1]},{"nodes":[0,2,3,4]}],
+"nodes":[
+{"translation":[10,0,0],"scale":[2,2,2],"children":[1]},
+{"name":"left","mesh":0,"scale":[2,1,1],
+"rotation":[0,0,0.70710678118654752,0.70710678118654752]},
+{"name":"roof","mesh":1,"matrix":[-1,0,0,0,0,1,0,0,0,0,1,0,0,0,5,1]},
+{"name":"sheared","mesh":1,"matrix":[1,0,0,0,0.5,1,0,0,0,0,1,0,0,0,0,1]},
+{"name":"nothing","mesh":1,"scale":[0,1,1]}],
+"images":[{"name":"paint","uri":"data:image/png;base64,)" +
+         kPixelPng + R"("},{"uri":"outside.png"},{"uri":"missing.png"}],
+"textures":[{"source":0},{"source":1},{"source":2}],
+"materials":[
+{"name":"painted","alphaMode":"MASK","alphaCutoff":0.25,
+"emissiveFactor":[1,0,0.5],"normalTexture":{"index":0,"scale":2},
+"occlusionTexture":{"index":1},"pbrMetallicRoughness":{
+"baseColorFactor":[0.5,0.25,1,1],"metallicFactor":0.75,"roughnessFactor":0.5,
+"baseColorTexture":{"index":0},"metallicRoughnessTexture":{"index":1}}},
+{"name":"glass","alphaMode":"BLEND","emissiveFactor":[1,1,1],
+"emissiveTexture":{"index":1},"pbrMetallicRoughness":{
+"baseColorTexture":{"index":2}}}]})";
+}
+
+/**********************************************************/
+void expectNear(const glm::vec3& actual, const glm::vec3& expected)
+/**********************************************************/
+{
+  EXPECT_LT(glm::distance(actual, expected), 1e-4f)
+      << actual.x << " " << actual.y << " " << actual.z;
+}
+
 class GltfImport : public ::testing::Test
 {
 protected:
@@ -90,6 +136,16 @@ protected:
     }
     const uint16_t indices[] = {0, 2, 1};
     bin.write(reinterpret_cast<const char*>(indices), sizeof(indices));
+
+    const std::string outside = m_prefix + "outside.png";
+    std::vector<unsigned char> png;
+    std::string mimeType;
+    tinygltf::DecodeDataURI(
+        &png, mimeType, std::string("data:image/png;base64,") + kPixelPng, 0,
+        false);
+    std::ofstream(m_directory / outside, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.data()),
+               static_cast<std::streamsize>(png.size()));
   }
 
   /**********************************************************/
@@ -111,7 +167,10 @@ protected:
   /**********************************************************/
   {
     const auto path = m_directory / (m_prefix + name + ".gltf");
-    std::ofstream(path) << gltf;
+    std::string text = gltf;
+    if (const size_t file = text.find("outside.png"); file != text.npos)
+      text.insert(file, m_prefix);
+    std::ofstream(path) << text;
     return path.string();
   }
 
@@ -124,6 +183,29 @@ protected:
     const auto& mesh =
         resources.getMeshFromIdx(resources.getMeshIDFromName(name));
     return mesh.bbox.max.x;
+  }
+
+  /**********************************************************/
+  static const shaderio::Instance&
+  instance(const scene::SceneResourcesManager& resources,
+           const std::string& name)
+  /**********************************************************/
+  {
+    return resources.getInstances()[resources.instanceMap().at(name)];
+  }
+
+  /**********************************************************/
+  void saveAndLoad(const scene::SceneResourcesManager& resources,
+                   scene::SceneManager& loaded) const
+  /**********************************************************/
+  {
+    const auto file = (m_directory / "scene.json").string();
+    core::CameraManipulator camera;
+    ASSERT_TRUE(scene::SceneSaver().save(file, {}, resources, camera));
+    scene::SceneDefinition saved;
+    ASSERT_TRUE(scene::SceneLoader().load(file, saved));
+    loaded.buildSceneFromDefinition(saved, {""});
+    loaded.sceneResourceManager().finalizeSceneResources();
   }
 
   std::string m_prefix;
@@ -210,15 +292,9 @@ TEST_F(GltfImport, keepsMeshNamesOfSavedScenes)
   resources.finalizeSceneResources();
   EXPECT_FLOAT_EQ(triangleSize(resources, "part"), 1.0f);
 
-  const auto file = (m_directory / "scene.json").string();
-  core::CameraManipulator camera;
-  ASSERT_TRUE(scene::SceneSaver().save(file, {}, resources, camera));
-  scene::SceneDefinition saved;
-  ASSERT_TRUE(scene::SceneLoader().load(file, saved));
   scene::SceneManager loaded(std::make_shared<NullDeviceAssets>());
-  loaded.buildSceneFromDefinition(saved, {""});
-  auto& reloaded = loaded.sceneResourceManager();
-  reloaded.finalizeSceneResources();
+  saveAndLoad(resources, loaded);
+  const auto& reloaded = loaded.sceneResourceManager();
 
   EXPECT_EQ(reloaded.meshMap(), resources.meshMap());
   for (const auto& [name, id] : resources.meshMap())
@@ -226,4 +302,158 @@ TEST_F(GltfImport, keepsMeshNamesOfSavedScenes)
     EXPECT_FLOAT_EQ(triangleSize(reloaded, name),
                     triangleSize(resources, name));
   }
+}
+
+// -----------------------------------------------------------------------
+// Materials, textures and instances
+// -----------------------------------------------------------------------
+TEST_F(GltfImport, addsTheContentsOfAnOpenedModel)
+{
+  const auto path = writeModel("contents", gltfWithContents());
+  scene::SceneResourcesManager resources;
+  resources.init(std::make_shared<NullDeviceAssets>());
+  resources.loadModel(path, "model", true);
+  resources.finalizeSceneResources();
+
+  // The last material is for the primitive without one
+  ASSERT_EQ(resources.getMaterials().size(), 3u);
+  const auto& painted = *resources.getMaterialFromName("painted");
+  EXPECT_EQ(painted.baseColorFactor, glm::vec4(0.5f, 0.25f, 1.0f, 1.0f));
+  EXPECT_FLOAT_EQ(painted.metallicFactor, 0.75f);
+  EXPECT_FLOAT_EQ(painted.roughnessFactor, 0.5f);
+  EXPECT_FLOAT_EQ(painted.normalScale, 2.0f);
+  EXPECT_EQ(painted.emission, glm::vec3(1.0f, 0.0f, 0.5f));
+  EXPECT_FLOAT_EQ(painted.alphaCutoff, 0.25f);
+  const auto& textures = resources.textureMap();
+  ASSERT_EQ(textures.size(), 3u);
+  EXPECT_EQ(painted.baseColorTextureIndex,
+            static_cast<int>(textures.at("paint")));
+  // The same image as the base color, but as data
+  EXPECT_EQ(painted.normalTextureIndex,
+            static_cast<int>(textures.at("paint_linear")));
+  EXPECT_EQ(painted.metallicRoughnessTextureIndex,
+            static_cast<int>(textures.at(m_prefix + "outside")));
+  const auto& image = resources.textureImageMap().at("paint");
+  ASSERT_EQ(image.pixels.size(), 4u);
+  EXPECT_EQ(image.pixels[1], 20u);
+  EXPECT_FALSE(image.isData);
+  EXPECT_TRUE(resources.textureImageMap().at("paint_linear").isData);
+
+  // Transparent materials are opaque, and the emissive texture is left out
+  const auto& glass = *resources.getMaterialFromName("glass");
+  EXPECT_FLOAT_EQ(glass.alphaCutoff, 0.0f);
+  EXPECT_EQ(glass.emission, glm::vec3(0.0f));
+  EXPECT_LE(glass.baseColorTextureIndex, 0);  // The file does not exist
+
+  ASSERT_EQ(resources.getInstances().size(), 4u);
+  const auto& wall = instance(resources, "left");
+  EXPECT_EQ(wall.meshIndex, resources.getMeshIDFromName("wall"));
+  EXPECT_EQ(wall.materialIndex, resources.materialMap().at("painted"));
+  EXPECT_EQ(wall.hit_group, MaterialType::eGltfPbr);
+  // 90 degrees around Z and then the parent: twice the size, moved by 10
+  expectNear(wall.transform * glm::vec4(1, 0, 0, 1), {10, 4, 0});
+  const auto& second = instance(resources, "left_primitive1");
+  EXPECT_EQ(second.meshIndex, resources.getMeshIDFromName("wall_primitive1"));
+  EXPECT_EQ(second.materialIndex,
+            resources.materialMap().at("model_material2"));
+  EXPECT_EQ(second.transform, wall.transform);
+  // Mirrored with a matrix
+  const auto& roof = instance(resources, "roof");
+  EXPECT_LT(glm::determinant(glm::mat3(roof.transform)), 0.0f);
+  expectNear(roof.transform * glm::vec4(1, 2, 3, 1), {-1, 2, 8});
+  // The shear is left out
+  expectNear(instance(resources, "sheared").transform * glm::vec4(1, 0, 0, 1),
+             {1, 0, 0});
+}
+
+TEST_F(GltfImport, loadsASavedImportAgain)
+{
+  const auto path = writeModel("saved", gltfWithContents());
+  scene::SceneResourcesManager resources;
+  resources.init(std::make_shared<NullDeviceAssets>());
+  resources.loadModel(path, "", true);
+  resources.loadModel(path, "", true);  // The same model twice
+  resources.finalizeSceneResources();
+  EXPECT_EQ(resources.getInstances().size(), 8u);
+  EXPECT_EQ(resources.getMaterials().size(), 6u);
+  EXPECT_EQ(resources.textureMap().size(), 3u);
+
+  scene::SceneManager loaded(std::make_shared<NullDeviceAssets>());
+  saveAndLoad(resources, loaded);
+  const auto& reloaded = loaded.sceneResourceManager();
+  EXPECT_EQ(reloaded.meshMap(), resources.meshMap());
+  EXPECT_EQ(reloaded.instanceMap(), resources.instanceMap());
+  EXPECT_EQ(reloaded.materialMap(), resources.materialMap());
+  EXPECT_EQ(reloaded.textureSourcePaths(), resources.textureSourcePaths());
+  for (size_t i = 0; i < resources.getInstances().size(); ++i)
+  {
+    const auto& expected = resources.getInstances()[i];
+    const auto& actual = reloaded.getInstances()[i];
+    EXPECT_EQ(actual.meshIndex, expected.meshIndex);
+    EXPECT_EQ(actual.materialIndex, expected.materialIndex);
+    EXPECT_EQ(actual.hit_group, expected.hit_group);
+    for (const glm::vec4 point :
+         {glm::vec4(0, 0, 0, 1), glm::vec4(1, 2, 3, 1), glm::vec4(3, 1, 2, 1)})
+    {
+      expectNear(actual.transform * point, expected.transform * point);
+    }
+  }
+  const auto textureName = [](const auto& scene, int index)
+  {
+    for (const auto& [name, id] : scene.textureMap())
+    {
+      if (static_cast<int>(id) == index)
+        return name;
+    }
+    return std::string{};
+  };
+  for (size_t i = 0; i < resources.getMaterials().size(); ++i)
+  {
+    const auto& expected = resources.getMaterials()[i];
+    const auto& actual = reloaded.getMaterials()[i];
+    EXPECT_EQ(actual.baseColorFactor, expected.baseColorFactor);
+    EXPECT_EQ(actual.emission, expected.emission);
+    EXPECT_EQ(actual.metallicFactor, expected.metallicFactor);
+    EXPECT_EQ(actual.roughnessFactor, expected.roughnessFactor);
+    EXPECT_EQ(actual.alphaCutoff, expected.alphaCutoff);
+    EXPECT_EQ(actual.normalScale, expected.normalScale);
+    for (const auto index : {&shaderio::Material::baseColorTextureIndex,
+                             &shaderio::Material::normalTextureIndex,
+                             &shaderio::Material::metallicRoughnessTextureIndex})
+    {
+      EXPECT_EQ(textureName(reloaded, actual.*index),
+                textureName(resources, expected.*index));
+    }
+  }
+  for (const auto& [name, image] : resources.textureImageMap())
+  {
+    EXPECT_EQ(reloaded.textureImageMap().at(name).pixels, image.pixels);
+    EXPECT_EQ(reloaded.textureImageMap().at(name).isData, image.isData);
+  }
+}
+
+TEST_F(GltfImport, addsNothingElseForSceneFiles)
+{
+  const auto path = writeModel("listed", gltfWithContents());
+  scene::SceneDefinition definition;
+  definition.addMesh("model", path);
+  scene::SceneManager manager(std::make_shared<NullDeviceAssets>());
+  manager.buildSceneFromDefinition(definition, {""});
+  const auto& resources = manager.sceneResourceManager();
+  EXPECT_EQ(resources.meshMap().size(), 3u);
+  EXPECT_TRUE(resources.getInstances().empty());
+  EXPECT_TRUE(resources.getMaterials().empty());
+  EXPECT_TRUE(resources.textureMap().empty());
+}
+
+TEST(EmbeddedImage, findsTheModelAndTheIndexInAPath)
+{
+  const auto image = scene::EmbeddedImage::fromPath("a#image/b.glb#image12");
+  ASSERT_TRUE(image.has_value());
+  EXPECT_EQ(image->modelFile, "a#image/b.glb");
+  EXPECT_EQ(image->index, 12u);
+  EXPECT_EQ(image->path(), "a#image/b.glb#image12");
+  EXPECT_FALSE(scene::EmbeddedImage::fromPath("wood.png").has_value());
+  EXPECT_FALSE(scene::EmbeddedImage::fromPath("wood#image1.png").has_value());
+  EXPECT_FALSE(scene::EmbeddedImage::fromPath("wood#image").has_value());
 }

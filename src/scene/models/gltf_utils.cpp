@@ -129,7 +129,48 @@ void processNode(const tinygltf::Model& model, int nodeIndex,
 {
   const tinygltf::Node& node = model.nodes[nodeIndex];
 
-  // 1. Calculate Local Transform
+  // 1. Calculate Global Transform for this node
+  glm::mat4 globalTransform = parentTransform * scene::getNodeTransform(node);
+
+  // 2. Process Mesh (if present)
+  if (node.mesh > -1)
+  {
+    const tinygltf::Mesh& mesh = model.meshes[node.mesh];
+
+    for (const auto& primitive : mesh.primitives)
+    {
+      // Look for the "POSITION" attribute
+      auto it = primitive.attributes.find("POSITION");
+      if (it != primitive.attributes.end())
+      {
+        const tinygltf::Accessor& accessor = model.accessors[it->second];
+
+        // GLTF Accessors *must* have min/max values for POSITION
+        if (!accessor.minValues.empty() && !accessor.maxValues.empty())
+        {
+          glm::vec3 localMin(accessor.minValues[0], accessor.minValues[1],
+                             accessor.minValues[2]);
+          glm::vec3 localMax(accessor.maxValues[0], accessor.maxValues[1],
+                             accessor.maxValues[2]);
+
+          expandBounds(localMin, localMax, globalTransform, minBound, maxBound);
+        }
+      }
+    }
+  }
+
+  // 3. Recurse Children
+  for (int childIndex : node.children)
+  {
+    processNode(model, childIndex, globalTransform, minBound, maxBound);
+  }
+}
+}  // namespace
+
+/**********************************************************/
+glm::mat4 scene::getNodeTransform(const tinygltf::Node& node)
+/**********************************************************/
+{
   glm::mat4 localTransform(1.0f);
 
   if (!node.matrix.empty())
@@ -163,44 +204,8 @@ void processNode(const tinygltf::Model& model, int nodeIndex,
                      glm::vec3(node.scale[0], node.scale[1], node.scale[2]));
     }
   }
-
-  // 2. Calculate Global Transform for this node
-  glm::mat4 globalTransform = parentTransform * localTransform;
-
-  // 3. Process Mesh (if present)
-  if (node.mesh > -1)
-  {
-    const tinygltf::Mesh& mesh = model.meshes[node.mesh];
-
-    for (const auto& primitive : mesh.primitives)
-    {
-      // Look for the "POSITION" attribute
-      auto it = primitive.attributes.find("POSITION");
-      if (it != primitive.attributes.end())
-      {
-        const tinygltf::Accessor& accessor = model.accessors[it->second];
-
-        // GLTF Accessors *must* have min/max values for POSITION
-        if (!accessor.minValues.empty() && !accessor.maxValues.empty())
-        {
-          glm::vec3 localMin(accessor.minValues[0], accessor.minValues[1],
-                             accessor.minValues[2]);
-          glm::vec3 localMax(accessor.maxValues[0], accessor.maxValues[1],
-                             accessor.maxValues[2]);
-
-          expandBounds(localMin, localMax, globalTransform, minBound, maxBound);
-        }
-      }
-    }
-  }
-
-  // 4. Recurse Children
-  for (int childIndex : node.children)
-  {
-    processNode(model, childIndex, globalTransform, minBound, maxBound);
-  }
+  return localTransform;
 }
-}  // namespace
 
 /**********************************************************/
 tinygltf::Model scene::loadModel(const std::filesystem::path& filename)
@@ -212,6 +217,15 @@ tinygltf::Model scene::loadModel(const std::filesystem::path& filename)
   tinygltf::TinyGLTF tinyLoader;
   tinygltf::Model model;
   std::string err, warn;
+  tinyLoader.SetImageLoader(
+      [](tinygltf::Image* image, int, std::string*, std::string*, int, int,
+         const unsigned char* bytes, int size, void*)
+      {
+        image->as_is = true;
+        image->image.assign(bytes, bytes + size);
+        return true;
+      },
+      nullptr);
   if (filename.extension() == ".gltf")
   {
     if (!tinyLoader.LoadASCIIFromFile(&model, &err, &warn, filename.string()))
@@ -284,6 +298,11 @@ scene::getTrianglePrimitives(const tinygltf::Model& model)
       const auto position = primitive.attributes.find("POSITION");
       if (primitive.mode != TINYGLTF_MODE_TRIANGLES ||
           position == primitive.attributes.end())
+      {
+        continue;
+      }
+      if (model.accessors[position->second].componentType !=
+          TINYGLTF_COMPONENT_TYPE_FLOAT)
       {
         continue;
       }
@@ -399,6 +418,12 @@ bool scene::getGltfAttribute(const tinygltf::Model& model,
     return false;
 
   const tinygltf::Accessor& accessor = model.accessors[it->second];
+  // Colors can also have three values or be integers, which are not supported
+  const bool isFloat = accessor.componentType == TINYGLTF_COMPONENT_TYPE_FLOAT;
+  if (accessor.bufferView < 0 ||
+      tinygltf::GetNumComponentsInType(accessor.type) != T::length() ||
+      (!isFloat && attributeName != "TEXCOORD_0"))
+    return false;
   const tinygltf::BufferView& bufferView =
       model.bufferViews[accessor.bufferView];
   const tinygltf::Buffer& buffer = model.buffers[bufferView.buffer];

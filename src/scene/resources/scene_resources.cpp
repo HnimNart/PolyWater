@@ -22,6 +22,7 @@
 
 #include "core/path_utils.hpp"
 #include "light_resource_manager.hpp"
+#include "models/gltf_import.hpp"
 #include "models/gltf_utils.hpp"
 #include "models/mesh_cache.hpp"
 #include "models/obj_utils.hpp"
@@ -109,7 +110,8 @@ void SceneResourcesManager::init(std::shared_ptr<IDeviceAssets> deviceResource)
 
 /**********************************************************/
 std::vector<MeshID>
-SceneResourcesManager::loadModel(const std::string& filename, std::string name)
+SceneResourcesManager::loadModel(const std::string& filename, std::string name,
+                                 bool addContents)
 /**********************************************************/
 {
   // 1. Extract Extension
@@ -126,7 +128,7 @@ SceneResourcesManager::loadModel(const std::string& filename, std::string name)
   if (ext == ".gltf" || ext == ".glb")
   {
     LOGD("Loading GLTF: %s", filename.c_str());
-    auto meshIds = loadGltf(name, filename);
+    auto meshIds = loadGltf(name, filename, addContents);
     if (!meshIds.empty())
     {
       addMeshSource(name, filename);
@@ -171,7 +173,8 @@ MeshID SceneResourcesManager::getNextFreeMeshID()
 
 /**********************************************************/
 std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
-                                                    const std::string& filename)
+                                                    const std::string& filename,
+                                                    bool addContents)
 /**********************************************************/
 {
   std::vector<SourceStamp> sources = {stampSourceFile(filename)};
@@ -246,7 +249,93 @@ std::vector<MeshID> SceneResourcesManager::loadGltf(const std::string& name,
   m_pendingMeshes += primitives.size();
   m_pendingOptimizedMesh.push_back(std::move(optimized));
 
+  if (addContents)
+  {
+    addGltfContents(name, filename, model, baseID);
+  }
   return meshIDs;
+}
+
+/**********************************************************/
+void SceneResourcesManager::addGltfContents(const std::string& name,
+                                            const std::string& filename,
+                                            const tinygltf::Model& model,
+                                            MeshID firstMesh)
+/**********************************************************/
+{
+  GltfContents contents = readGltfContents(model, filename);
+
+  const auto texture = [&](const std::string& path, bool isData)
+  {
+    if (path.empty())
+    {
+      return -1;
+    }
+    // addMaterial() adds it once more if it is used both ways
+    const auto other = m_fileToTextureMap.find({path, !isData});
+    if (other != m_fileToTextureMap.end() &&
+        !m_fileToTextureMap.contains({path, isData}))
+    {
+      return static_cast<int>(other->second);
+    }
+    std::string textureName = core::getLowercasedStem(path);
+    if (const auto image = EmbeddedImage::fromPath(path))
+    {
+      textureName = core::trim(model.images[image->index].name);
+      if (textureName.empty())
+      {
+        textureName = name + "_image" + std::to_string(image->index);
+      }
+    }
+    return static_cast<int>(addTexture(textureName, path, isData));
+  };
+  // New names, because addMaterial() and addInstance() replace equal ones
+  std::vector<MaterialID> materials;
+  for (GltfMaterial& material : contents.materials)
+  {
+    material.data.baseColorTextureIndex =
+        texture(material.baseColorTexture, false);
+    material.data.normalTextureIndex = texture(material.normalTexture, true);
+    material.data.metallicRoughnessTextureIndex =
+        texture(material.metallicRoughnessTexture, true);
+    std::string materialName = core::trim(material.name);
+    if (materialName.empty())
+    {
+      materialName = name + "_material" + std::to_string(materials.size());
+    }
+    materials.push_back(addMaterial(
+        std::move(material.data), getUniqueName(m_materialMap, materialName)));
+  }
+
+  const auto primitives = getTrianglePrimitives(model);
+  for (const GltfInstance& placed : contents.instances)
+  {
+    const auto sameMesh = std::ranges::equal_range(
+        primitives, placed.meshIndex, {}, &GltfPrimitive::meshIndex);
+    const std::string baseName = core::trim(
+        placed.name.empty() ? name + "_" + std::to_string(placed.meshIndex)
+                            : placed.name);
+    for (const GltfPrimitive& primitive : sameMesh)
+    {
+      const int material = primitive.primitive->material;
+      const auto index = &primitive - primitives.data();
+      const auto number = &primitive - sameMesh.data();
+
+      shaderio::Instance instance{};
+      instance.translation = placed.translation;
+      instance.rotation = placed.rotation;
+      instance.scale = placed.scale;
+      instance.meshIndex = firstMesh + static_cast<MeshID>(index);
+      instance.materialIndex =
+          material < 0 ? materials.back() : materials.at(material);
+      instance.hit_group = MaterialType::eGltfPbr;
+      const std::string instanceName =
+          number == 0 ? baseName
+                      : baseName + "_primitive" + std::to_string(number);
+      addInstance(std::move(instance),
+                  getUniqueName(m_instanceMap, instanceName));
+    }
+  }
 }
 
 /**********************************************************/
@@ -440,6 +529,17 @@ void SceneResourcesManager::matchColorSpaces(shaderio::Material& material)
       continue;
     }
     const std::string file = texture->first.first;
+    const auto hasName = [this](TextureID id)
+    {
+      return std::ranges::any_of(m_textureMap, [id](const auto& item)
+                                 { return item.second == id; });
+    };
+    const auto right = m_fileToTextureMap.find({file, isData});
+    if (right != m_fileToTextureMap.end() && hasName(right->second))
+    {
+      *index = static_cast<int>(right->second);
+      continue;
+    }
     const auto name =
         std::ranges::find(m_textureMap, texture->second,
                           [](const auto& item) { return item.second; });
@@ -872,10 +972,35 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
 /**********************************************************/
 {
   SCOPED_TIMER_FUNC();
+  std::map<std::string, tinygltf::Model> models;
+  for (const PendingTexture& texture : m_pendingTextures)
+  {
+    const auto embedded = EmbeddedImage::fromPath(texture.filename);
+    if (embedded && !models.contains(embedded->modelFile))
+    {
+      models[embedded->modelFile] = scene::loadModel(embedded->modelFile);
+    }
+  }
+
   std::vector<core::Image> images(m_pendingTextures.size());
   core::parallelFor(
-      images.size(), [&](size_t i)
-      { images[i] = core::loadRawImage(m_pendingTextures[i].filename); });
+      images.size(),
+      [&](size_t i)
+      {
+        const std::string& filename = m_pendingTextures[i].filename;
+        const auto embedded = EmbeddedImage::fromPath(filename);
+        if (!embedded)
+        {
+          images[i] = core::loadRawImage(filename);
+          return;
+        }
+        const auto& encoded = models.at(embedded->modelFile).images;
+        if (embedded->index < encoded.size())
+        {
+          images[i] = core::decodeRawImage(encoded[embedded->index].image);
+          images[i].filename = filename;
+        }
+      });
 
   for (size_t i = 0; i < images.size(); ++i)
   {

@@ -422,6 +422,23 @@ void extractFromObjPrimitive(const core::PrimitiveMesh& objMesh, TempMesh& tm)
   }
 }
 
+// Integers stand for 0 to 1
+/**********************************************************/
+glm::vec2 readUv(const uint8_t* data, int componentType)
+/**********************************************************/
+{
+  if (componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE)
+  {
+    return glm::vec2(data[0], data[1]) / 255.0f;
+  }
+  if (componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT)
+  {
+    const auto* values = reinterpret_cast<const uint16_t*>(data);
+    return glm::vec2(values[0], values[1]) / 65535.0f;
+  }
+  return *reinterpret_cast<const glm::vec2*>(data);
+}
+
 /**********************************************************/
 void extractFromGltfPrimitive(const tinygltf::Model& model,
                               const tinygltf::Primitive& primitive,
@@ -477,6 +494,11 @@ void extractFromGltfPrimitive(const tinygltf::Model& model,
   tm.hasColors = scene::getGltfAttribute<glm::vec4>(
       model, primitive, "COLOR_0", colPtr, colStride, vertexCount);
 
+  const int uvType =
+      tm.hasUVs
+          ? model.accessors[primitive.attributes.at("TEXCOORD_0")].componentType
+          : TINYGLTF_COMPONENT_TYPE_FLOAT;
+
   // Dynamically calculate stride based on what attributes exist
   tm.positionOffset = 0;
   tm.vertexStride = sizeof(glm::vec3);
@@ -514,8 +536,7 @@ void extractFromGltfPrimitive(const tinygltf::Model& model,
     }
     if (tm.hasUVs)
     {
-      glm::vec2 uv =
-          *reinterpret_cast<const glm::vec2*>(uvPtr + (i * uvStride));
+      const glm::vec2 uv = readUv(uvPtr + (i * uvStride), uvType);
       std::memcpy(vOut, &uv, sizeof(glm::vec2));
       vOut += sizeof(glm::vec2);
     }

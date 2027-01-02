@@ -7,6 +7,7 @@
 
 #include "core/math.hpp"
 #include "core/timers.hpp"
+#include "models/gltf_import.hpp"
 #include "scene_definition.hpp"
 
 namespace scene
@@ -82,7 +83,16 @@ void SceneManager::buildSceneFromDefinition(
   // Load Textures & Keep ID Mapping
   for (const auto& val : data.texturePaths)
   {
-    std::string fullPath = core::findFile(val.path, searchDirs);
+    std::string fullPath;
+    if (auto embedded = EmbeddedImage::fromPath(val.path))
+    {
+      embedded->modelFile = core::findFile(embedded->modelFile, searchDirs);
+      fullPath = embedded->path();
+    }
+    else
+    {
+      fullPath = core::findFile(val.path, searchDirs);
+    }
     const auto isData = [&val](const DataMaterial& material)
     {
       return material.normalTextureId == val.name ||

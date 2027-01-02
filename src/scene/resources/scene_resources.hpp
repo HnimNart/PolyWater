@@ -17,6 +17,11 @@
 #include "scene.hpp"
 #include "scene_resource_types.hpp"
 
+namespace tinygltf
+{
+class Model;
+}
+
 namespace scene
 {
 
@@ -32,8 +37,12 @@ public:
   void clear();
 
   // --- Asset Loading & Deduplication ---
+  // Scene files list the materials, textures and instances of glTF models
+  // themselves. For a model that the user opens, set addContents to add them.
   std::vector<MeshID> loadModel(const std::string& filename,
-                                std::string name = "");
+                                std::string name = "",
+                                bool addContents = false);
+  // An image inside a model has the path of scene::EmbeddedImage as its file.
   // Linear textures hold data, such as normals, instead of sRGB colors
   TextureID addTexture(const std::string& name, const std::string& filename,
                        bool isData = false);
@@ -262,7 +271,9 @@ private:
 
   // Internal Loading Helpers
   std::vector<MeshID> loadGltf(const std::string& name,
-                               const std::string& filename);
+                               const std::string& filename, bool addContents);
+  void addGltfContents(const std::string& name, const std::string& filename,
+                       const tinygltf::Model& model, MeshID firstMesh);
   std::vector<MeshID> loadObj(const std::string& name,
                               const std::string& filename);
 

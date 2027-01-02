@@ -14,7 +14,7 @@ Parts of this framework were written with help from AI.
 ### Generic Features
 
 **Scene & Asset Pipeline**
-- glTF and OBJ model loading with support for meshes, materials, instances, and lights
+- glTF and OBJ model loading with support for meshes, materials, textures and instances
 - Object and light picker with a move/rotate/scale gizmo in the viewport and a window with all options of the selected object (click to select, Esc to deselect, 1/2/3 to switch tool, Ctrl+L to show or hide light gizmos, Ctrl+Q to quit the app)
 - Add and delete instances, lights, meshes and textures, and edit materials, from the Scene window (Delete removes the selected instance or light)
 - Undo and redo of scene edits (Ctrl+Z to undo, Ctrl+Shift+Z or Ctrl+Y to redo)

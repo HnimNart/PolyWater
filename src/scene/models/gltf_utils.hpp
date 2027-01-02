@@ -33,6 +33,7 @@ namespace scene
 {
 
 // This is a utility function to load a GLTF file and return the model data.
+// The images stay encoded, as in their files.
 tinygltf::Model loadModel(const std::filesystem::path& filename);
 // Returns the external buffer files (.bin) that loadModel() read for the model.
 std::vector<std::filesystem::path>
@@ -48,6 +49,9 @@ struct GltfPrimitive
 // mesh of the scene. Leaves out points, lines, strips, fans and compressed
 // data.
 std::vector<GltfPrimitive> getTrianglePrimitives(const tinygltf::Model& model);
+
+// Relative to the parent of the node
+glm::mat4 getNodeTransform(const tinygltf::Node& node);
 
 shaderio::MeshPrimitive extractGltfMesh(const tinygltf::Model& model,
                                         uint meshIdx);
