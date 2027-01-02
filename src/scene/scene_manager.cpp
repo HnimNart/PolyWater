@@ -1,7 +1,6 @@
 #include "scene_manager.hpp"
 
 #include <algorithm>
-#include <iostream>
 #include <set>
 
 #include <core/file_operations.hpp>
@@ -185,7 +184,16 @@ void SceneManager::buildSceneFromDefinition(
     const auto given = [&](const char* key)
     { return !imported || matData.givenKeys.contains(key); };
     const auto textureIndex = [&](const std::string& name, int none)
-    { return name.empty() ? none : findTexture(name); };
+    {
+      if (!name.empty() && !sceneTextures.contains(name) &&
+          !m_scene_resources.textureMap().contains(name))
+      {
+        LOGW("Material '%s' gets no texture: there is no texture '%s'.\n",
+             matData.name.c_str(), name.c_str());
+        return none;
+      }
+      return name.empty() ? none : findTexture(name);
+    };
     const shaderio::Material defaults{};
     shaderio::Material info =
         imported ? *m_scene_resources.getMaterialFromName(matData.name)
@@ -251,15 +259,25 @@ void SceneManager::buildSceneFromDefinition(
 
     // Resolve Mesh ID
     if (given("meshId"))
-      inst.meshIndex = m_scene_resources.getMeshIDFromName(instData.meshId);
+      inst.meshIndex =
+          m_scene_resources.meshMap().contains(instData.meshId)
+              ? m_scene_resources.getMeshIDFromName(instData.meshId)
+              : -1;
     if (inst.meshIndex == -1)
     {
-      std::cerr << "Invalid Mesh Index for instance: " << instData.name
-                << "[Skipping]" << std::endl;
+      LOGW("Skipping instance '%s': there is no mesh '%s'.\n",
+           instData.name.c_str(), instData.meshId.c_str());
       continue;
     }
 
     // Resolve Material ID
+    if (given("materialId") &&
+        !m_scene_resources.materialMap().contains(instData.materialId))
+    {
+      LOGW("Skipping instance '%s': there is no material '%s'.\n",
+           instData.name.c_str(), instData.materialId.c_str());
+      continue;
+    }
     if (given("materialId"))
       inst.materialIndex =
           m_scene_resources.materialMap().at(instData.materialId);

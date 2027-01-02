@@ -68,7 +68,10 @@ void VulkanRenderer::clear()
   m_lightmapPreview.meshes.clear();
   m_lightmapPreviewRevision.reset();
   m_resources->clear();
-  m_graph->deinit();
+  if (m_graph)
+  {
+    m_graph->deinit();
+  }
 }
 
 /**********************************************************/

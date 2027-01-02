@@ -231,7 +231,6 @@ tinygltf::Model scene::loadModel(const std::filesystem::path& filename)
     if (!tinyLoader.LoadASCIIFromFile(&model, &err, &warn, filename.string()))
     {
       LOGE("Error loading glTF file: %s\n", err.c_str());
-      assert(0 && "No fallback");
       return {};
     }
   }
@@ -240,7 +239,6 @@ tinygltf::Model scene::loadModel(const std::filesystem::path& filename)
     if (!tinyLoader.LoadBinaryFromFile(&model, &err, &warn, filename.string()))
     {
       LOGE("Error loading glTF file: %s\n", err.c_str());
-      assert(0 && "No fallback");
       return {};
     }
   }

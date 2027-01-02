@@ -356,7 +356,7 @@ void VulkanSceneAssetManager::updateTextureDescriptorSets(
   for (uint32_t index : indices)
   {
     auto it = m_textures.find(index);
-    if (it != m_textures.end())
+    if (it != m_textures.end() && it->second.image != VK_NULL_HANDLE)
     {
       auto write_set =
           m_descPack.makeWrite(shaderio::BindGlobal::eTextures, 0, index, 1);

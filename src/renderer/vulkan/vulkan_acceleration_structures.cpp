@@ -199,6 +199,10 @@ void VulkanAccelerationStructures::buildBLAS(
   SCOPED_TIMER_FUNC();
 
   const scene::Scene& scene_geometry = scene.data();
+  if (scene_geometry.meshes.empty())
+  {
+    return;
+  }
   // Prepare geometry information for all meshes
   std::vector<nvvk::AccelerationStructureGeometryInfo> geoInfos(
       scene_geometry.meshes.size());

@@ -211,8 +211,16 @@ void core::Logger::breakOnErrors(LogLevel level,
       DebugBreak();
     }
 #elif defined(__unix__)
-    // On Linux, we can use a breakpoint to stop the debugger
-    raise(SIGTRAP);
+    // On Linux, we can use a breakpoint to stop the debugger. Without one, the
+    // signal would end the application.
+    std::ifstream status("/proc/self/status");
+    for (std::string line; std::getline(status, line);)
+    {
+      if (line.starts_with("TracerPid:") && line != "TracerPid:\t0")
+      {
+        raise(SIGTRAP);
+      }
+    }
 #endif
   }
 }

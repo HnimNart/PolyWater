@@ -1008,7 +1008,18 @@ void SceneResourcesManager::uploadPendingTextures(bool immediate)
     core::Image& raw = images[i];
     if (!raw.isValid())
     {
-      assert(0 && "Failed to load texture image!");
+      LOGW("Texture '%s' has no image, so no material uses it.\n",
+           name.c_str());
+      for (auto& material : m_scene_resources.materials)
+      {
+        for (const TextureSlot& slot : textureSlots(material))
+        {
+          if (*slot.index == static_cast<int>(id))
+          {
+            *slot.index = -1;
+          }
+        }
+      }
       continue;
     }
     raw.mipmaps = true;

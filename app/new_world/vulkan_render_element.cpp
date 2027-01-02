@@ -59,7 +59,11 @@ void VulkanRendererElement::onAttach(app::Application* app)
           [this](const scene::LightmapBakeParams& params)
           { return m_renderer->bakeIndirectLightmap(params); }});
 
-  loadScene(m_sceneFile);
+  if (!loadScene(m_sceneFile))
+  {
+    LOGE("Could not start with the scene '%s'\n", m_sceneFile.c_str());
+    std::exit(1);
+  }
 
   auto& resources = m_sceneManager.sceneResourceManager();
   m_sceneEdits = {
@@ -178,7 +182,7 @@ void VulkanRendererElement::saveScene()
 }
 
 /**********************************************************/
-void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
+bool VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
 /**********************************************************/
 {
   if (filePath.empty())
@@ -188,31 +192,30 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
   SCOPED_TIMER_FUNC();
   scene::SceneDefinition sceneDefinition;
   auto filepath = core::findFile(filePath, core::getSceneDir());
-  m_currentSceneFile.clear();
-  m_sceneDefinition.clear();
   try
   {
     bool ok = scene::SceneLoader::load(filepath, sceneDefinition);
-    assert(ok);
     if (!ok)
     {
-      return;
+      return false;
     }
     LOGI("Successfully loaded: %s\n", filepath.c_str());
+    clear();
     m_sceneDefinition = sceneDefinition;
     m_currentSceneFile = filepath;
   }
   catch (const std::exception& e)
   {
     LOGE("Failed to load scene from %s: %s\n", filepath.c_str(), e.what());
-    return;
+    return false;
   }
 
   m_sceneManager.buildSceneFromDefinition(sceneDefinition,
                                           core::getAssetDirs());
 
-  // Procedural "Spiral" Generation for default scene
-  if (filePath.filename() == "default_scene.json")
+  // Procedural "Spiral" Generation for default scene, unless it was saved
+  if (filePath.filename() == "default_scene.json" &&
+      !sceneDefinition.instancesComplete)
   {
     scene::SceneResourcesManager& scene_resources =
         m_sceneManager.sceneResourceManager();
@@ -272,6 +275,7 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
     m_selectionPicker->onSceneUpdate(m_sceneManager.sceneResourceManager());
   }
   m_sceneFile.clear();
+  return true;
 }
 
 // ============================================================================
@@ -566,8 +570,11 @@ void VulkanRendererElement::processPendingResources()
   // Scene Loading
   if (!m_sceneFile.empty())
   {
-    clear();
-    loadScene(m_sceneFile);
+    if (!loadScene(m_sceneFile))
+    {
+      m_sceneFile.clear();
+      return;
+    }
     m_sceneFile.clear();
     // The steps refer to instances and lights of the old scene
     for (const core::EditHistory::SourceId source : m_sceneEdits)

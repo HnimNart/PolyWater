@@ -541,6 +541,24 @@ TEST_F(GltfImport, changesOnlyTheGivenValuesOfAnImport)
   EXPECT_EQ(roof.hit_group, MaterialType::eDiffuse);
 }
 
+TEST_F(GltfImport, skipsInstancesWithUnknownNames)
+{
+  const auto path = writeModel("known", gltfWithContents());
+  scene::SceneManager loaded(std::make_shared<NullDeviceAssets>());
+  loadJson(R"({"assets":{"meshes":{"gone":"missing.gltf","model":")" + path +
+               R"("},"textures":{"gone":"missing.png"}},
+"materials":[{"id":"plain","textureId":"gone","normalTextureId":"unknown"}],
+"instances":[{"name":"no mesh","meshId":"gone","materialId":"plain"},
+{"name":"no material","meshId":"wall","materialId":"gone"},
+{"name":"kept","meshId":"wall","materialId":"plain"}]})",
+           loaded);
+  const auto& resources = loaded.sceneResourceManager();
+  ASSERT_EQ(resources.getInstances().size(), 1u);
+  EXPECT_TRUE(resources.instanceMap().contains("kept"));
+  EXPECT_LE(resources.getMaterialFromName("plain")->baseColorTextureIndex, 0);
+  EXPECT_LE(resources.getMaterialFromName("plain")->normalTextureIndex, 0);
+}
+
 TEST_F(GltfImport, savesAnImportedSceneWithoutDuplicates)
 {
   const auto path = writeModel("twice", gltfWithContents());

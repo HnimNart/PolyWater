@@ -89,7 +89,7 @@ private:
 
   void init();
   void clear();
-  void loadScene(const std::filesystem::path& filename);
+  bool loadScene(const std::filesystem::path& filename);
   void processPendingResources();
   void processPendingTexture(scene::SceneResourcesManager& resourceMgr);
 
