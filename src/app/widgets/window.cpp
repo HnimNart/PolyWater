@@ -19,6 +19,9 @@
 
 #include "window.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace app
 {
 
@@ -47,5 +50,20 @@ bool isWindowHovered(ImGuiWindow* refWindow)
   }
 
   return true;
+}
+
+/**********************************************************/
+ImRect viewportImageRect(const ImGuiWindow& viewport, float aspectRatio)
+/**********************************************************/
+{
+  const ImVec2 origin = viewport.ContentRegionRect.Min;
+  const ImVec2 content = viewport.ContentRegionRect.GetSize();
+  const float maxWidth = std::max(content.x, 1.0f);
+  const float maxHeight = std::max(content.y, 1.0f);
+  const float width = std::min(maxWidth, std::round(maxHeight * aspectRatio));
+  const float height = std::min(maxHeight, std::round(maxWidth / aspectRatio));
+  const ImVec2 min(origin.x + std::floor((maxWidth - width) * 0.5f),
+                   origin.y + std::floor((maxHeight - height) * 0.5f));
+  return {min, ImVec2(min.x + width, min.y + height)};
 }
 }  // namespace app

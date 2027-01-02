@@ -25,6 +25,8 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
+#include <algorithm>
+
 #include <core/file_operations.hpp>
 
 #include "backend/interfaces/app_info.hpp"
@@ -339,7 +341,10 @@ bool VulkanImGuiSystem::getWindowSize(const std::string& windowName,
     return false;
   }
 
-  size = {uint32_t(viewport->Size.x), uint32_t(viewport->Size.y)};
+  // Without the padding, because the image is only drawn inside of it
+  const ImVec2 content = viewport->ContentRegionRect.GetSize();
+  size = {uint32_t(std::max(content.x, 1.0f)),
+          uint32_t(std::max(content.y, 1.0f))};
   return true;
 }
 

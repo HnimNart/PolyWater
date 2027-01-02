@@ -358,5 +358,5 @@ This is a separate debug build in `build/tests`. It does not need the Vulkan SDK
 - [ ] Add Surface Cache GI like GI
 - [ ] Add reflection propes
 - [ ] Add wavefront path-tracing
-- [ ] add octahedral normal mapping
+- [ ] Add octahedral normal mapping
 - [ ] update to oidn 3.0 denoiser

@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include <app/widgets/settings_handler.hpp>
@@ -66,6 +67,10 @@ public:
   void setPause(bool v);
   [[nodiscard]] bool isPaused() const noexcept;
 
+  // Size of the rendered image. Follows the viewport window if not set.
+  void setResolution(const std::optional<WindowSize>& resolution);
+  [[nodiscard]] const std::optional<WindowSize>& getResolution() const noexcept;
+
   IRenderBackend* getBackend() const;
 
   // ---------------------------------------------------------------------------
@@ -127,6 +132,7 @@ private:
   uint64_t m_frameCounter = 0;
   bool m_useMenubar{true};
   bool m_vsyncWanted{true};
+  std::optional<WindowSize> m_resolution;
 
   // Headless Mode
   bool m_headless{false};

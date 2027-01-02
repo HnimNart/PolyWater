@@ -25,6 +25,7 @@
 #include "app/widgets/scene_info.hpp"
 #include "app/widgets/tonemapper.hpp"
 #include "app/widgets/undo_menu.hpp"
+#include "app/widgets/window.hpp"
 #include "backend/vulkan/core/vulkan_backend.hpp"
 #include "core/image.hpp"
 #include "core/path_utils.hpp"
@@ -383,7 +384,12 @@ void VulkanRendererElement::onUIRender()
     const RenderOutput output = m_renderEditor.currentOutput();
     renderer->setShownOutput(output);
     ImTextureID outputId = ImTextureID(renderer->getImageDescriptor(output));
-    ImGui::Image(outputId, ImGui::GetContentRegionAvail());
+    const WindowSize& imageSize = m_app->getViewportSize();
+    const ImRect imageRect = app::viewportImageRect(
+        *ImGui::GetCurrentWindow(),
+        float(imageSize.width) / float(imageSize.height));
+    ImGui::SetCursorScreenPos(imageRect.Min);
+    ImGui::Image(outputId, imageRect.GetSize());
     const ImVec2 viewportMin = ImGui::GetItemRectMin();
     const ImVec2 viewportSize = ImGui::GetItemRectSize();
     m_lightEditor.renderGizmos(resourceManager.getPunctualLights(), *camera,
@@ -413,6 +419,11 @@ void VulkanRendererElement::onUIRender()
 
         if (ImGui::CollapsingHeader("Render", ImGuiTreeNodeFlags_DefaultOpen))
         {
+          std::optional<WindowSize> resolution = m_app->getResolution();
+          if (m_resolutionEditor.render(resolution, m_app->getViewportSize()))
+          {
+            m_app->setResolution(resolution);
+          }
           m_hasChanged |= m_renderEditor.render(resourceManager, renderer);
         }
         m_hasChanged |=

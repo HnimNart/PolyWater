@@ -25,4 +25,8 @@
 namespace app
 {
 bool isWindowHovered(ImGuiWindow* refWindow);
+
+// Largest rectangle with the given width / height that fits in the window,
+// centered. The rendered image is drawn there.
+ImRect viewportImageRect(const ImGuiWindow& viewport, float aspectRatio);
 }

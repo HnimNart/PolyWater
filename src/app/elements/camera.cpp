@@ -121,9 +121,16 @@ void app::ElementCamera::updateCamera(
     // when the drag starts or comes back to the viewport
     const ImVec2 mousePos = ImGui::GetMousePos();
     const ImVec2 mouseDelta = ImGui::GetIO().MouseDelta;
-    cameraManip->setMousePosition(
-        {mousePos.x - mouseDelta.x, mousePos.y - mouseDelta.y});
-    cameraManip->mouseMove({mousePos.x, mousePos.y}, inputs);
+    // The camera counts in pixels of the image, which can be shown smaller or
+    // larger than it is
+    const ImRect image =
+        app::viewportImageRect(*viewportWindow, cameraManip->getAspectRatio());
+    const glm::vec2 scale = glm::vec2(cameraManip->getWindowSize()) /
+                            glm::vec2(image.GetWidth(), image.GetHeight());
+    const glm::vec2 current(mousePos.x, mousePos.y);
+    const glm::vec2 delta(mouseDelta.x, mouseDelta.y);
+    cameraManip->setMousePosition((current - delta) * scale);
+    cameraManip->mouseMove(current * scale, inputs);
   }
 
   // Mouse Wheel

@@ -177,6 +177,20 @@ bool Application::isPaused() const noexcept
 }
 
 /**********************************************************/
+void Application::setResolution(const std::optional<WindowSize>& resolution)
+/**********************************************************/
+{
+  m_resolution = resolution;
+}
+
+/**********************************************************/
+const std::optional<WindowSize>& Application::getResolution() const noexcept
+/**********************************************************/
+{
+  return m_resolution;
+}
+
+/**********************************************************/
 void Application::addElement(const std::shared_ptr<IAppElement>& element)
 /**********************************************************/
 {
@@ -350,7 +364,14 @@ void Application::runFrame()
 
   // Handle Viewport Updates
   WindowSize viewportSize = m_windowSize;
-  bool ok = m_gui->getWindowSize("Viewport", viewportSize);
+  if (m_resolution)
+  {
+    viewportSize = *m_resolution;
+  }
+  else
+  {
+    m_gui->getWindowSize("Viewport", viewportSize);
+  }
 
   // Update viewport if size changed
   if (m_backend->getViewportSize() != viewportSize)

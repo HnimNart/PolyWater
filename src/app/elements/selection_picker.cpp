@@ -83,12 +83,14 @@ app::Selection app::SelectionPickerElement::pick(glm::vec2 mousePos)
   const ImGuiWindow* viewport = ImGui::FindWindowByName("Viewport");
   if (m_lightsPickable && viewport)
   {
+    const ImRect image =
+        app::viewportImageRect(*viewport, m_camera->getAspectRatio());
     const glm::mat4 viewProj =
         m_camera->getPerspectiveMatrix() * m_camera->getViewMatrix();
-    const auto light = app::pickLight(
-        m_sceneResources.getPunctualLights(), viewProj,
-        viewport->ContentRegionRect.Min, viewport->ContentRegionRect.GetSize(),
-        ImVec2(mousePos.x, mousePos.y), viewport->Viewport->DpiScale);
+    const auto light = app::pickLight(m_sceneResources.getPunctualLights(),
+                                      viewProj, image.Min, image.GetSize(),
+                                      ImVec2(mousePos.x, mousePos.y),
+                                      viewport->Viewport->DpiScale);
     if (light)
     {
       return {Selection::Type::ePunctualLight, *light};
@@ -111,18 +113,18 @@ app::SelectionPickerElement::intersect(glm::vec2 mouseAbs, core::Ray& ray)
   if (!viewport || !app::isWindowHovered(viewport))
     return std::nullopt;  // Using nullopt instead of -1 for optional
 
-  ImVec2 contentMin = viewport->ContentRegionRect.Min;
-  ImVec2 contentSize = viewport->ContentRegionRect.GetSize();
-  if (contentSize.x <= 0.0f || contentSize.y <= 0.0f)
+  const ImRect image =
+      app::viewportImageRect(*viewport, m_camera->getAspectRatio());
+  if (!image.Contains(ImVec2(mouseAbs.x, mouseAbs.y)))
     return std::nullopt;
 
-  float relX = mouseAbs.x - contentMin.x;
-  float relY = mouseAbs.y - contentMin.y;
+  float relX = mouseAbs.x - image.Min.x;
+  float relY = mouseAbs.y - image.Min.y;
 
   // The scene may have changed since the last pick
   m_accel.sync(m_sceneResources);
 
-  ray = getRayFromMouse(relX, relY, contentSize.x, contentSize.y);
+  ray = getRayFromMouse(relX, relY, image.GetWidth(), image.GetHeight());
   return m_accel.intersect(ray.origin, ray.direction);
 }
 

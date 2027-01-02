@@ -14,6 +14,7 @@
 #include "app/widgets/material_editor.hpp"
 #include "app/widgets/meshes_editor.hpp"
 #include "app/widgets/render_editor.hpp"
+#include "app/widgets/resolution_editor.hpp"
 #include "app/widgets/selection_editor.hpp"
 #include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
@@ -108,6 +109,7 @@ private:
 
   // Widget instances (hold per-widget UI state)
   app::RenderEditor m_renderEditor;
+  app::ResolutionEditor m_resolutionEditor;
   app::LightEditor m_lightEditor;
   app::MaterialEditor m_materialEditor;
   app::InstanceEditor m_instanceEditor;
