@@ -2,13 +2,46 @@
 
 #include <algorithm>
 #include <iostream>
+#include <set>
 
 #include <core/file_operations.hpp>
 
+#include "core/logger.hpp"
 #include "core/math.hpp"
+#include "core/string_utils.hpp"
 #include "core/timers.hpp"
 #include "models/gltf_import.hpp"
 #include "scene_definition.hpp"
+
+namespace
+{
+
+/**********************************************************/
+bool isGltf(const std::string& filename)
+/**********************************************************/
+{
+  std::string extension = core::getExtension(filename);
+  core::toLower(extension);
+  return extension == ".gltf" || extension == ".glb";
+}
+
+// Adds the names of the IDs from firstNew on
+/**********************************************************/
+template <typename NameMap>
+void addNewNames(const NameMap& nameMap, size_t firstNew,
+                 std::set<std::string>& names)
+/**********************************************************/
+{
+  for (const auto& [name, id] : nameMap)
+  {
+    if (id >= firstNew)
+    {
+      names.insert(name);
+    }
+  }
+}
+
+}  // namespace
 
 namespace scene
 {
@@ -61,17 +94,47 @@ void SceneManager::buildSceneFromDefinition(
   SCOPED_TIMER_FUNC();
   // Load Meshes & Keep ID Mapping
   std::vector<MeshID> meshIdMap;
+  std::set<std::string> importedMaterials;
+  std::set<std::string> importedInstances;
   for (const auto& val : data.meshPaths)
   {
     std::string fullPath = core::findFile(val.path, searchDirs);
+    const bool importGltf = val.importGltf && isGltf(fullPath);
+    if (val.importGltf && !importGltf)
+    {
+      LOGW("importGltf is ignored for '%s', which is not a glTF file.\n",
+           val.path.c_str());
+    }
+    const size_t materialCount = m_scene_resources.getMaterials().size();
+    const size_t instanceCount = m_scene_resources.getInstances().size();
     std::vector<MeshID> newMeshIds =
-        m_scene_resources.loadModel(fullPath, val.name);
+        m_scene_resources.loadModel(fullPath, val.name, importGltf);
+    if (importGltf)
+    {
+      addNewNames(m_scene_resources.materialMap(), materialCount,
+                  importedMaterials);
+      addNewNames(m_scene_resources.instanceMap(), instanceCount,
+                  importedInstances);
+    }
     meshIdMap.insert(meshIdMap.end(), newMeshIds.begin(), newMeshIds.end());
   }
 
-  if (data.instancesComplete)
+  if (data.instancesComplete && importedInstances.empty())
   {
     m_scene_resources.clearInstances();
+  }
+  else if (data.instancesComplete)
+  {
+    // Those of OBJ files
+    const auto names = m_scene_resources.instanceMap();
+    for (const auto& [name, id] : names)
+    {
+      if (!importedInstances.contains(name))
+      {
+        m_scene_resources.removeInstance(
+            m_scene_resources.instanceMap().at(name));
+      }
+    }
   }
   auto meshNames = m_scene_resources.meshMap();
   for (const std::string& name : data.removedMeshes)
@@ -81,6 +144,8 @@ void SceneManager::buildSceneFromDefinition(
   m_scene_resources.setMeshNames(std::move(meshNames));
 
   // Load Textures & Keep ID Mapping
+  // An imported texture can have the name of one in the scene file
+  std::unordered_map<std::string, TextureID> sceneTextures;
   for (const auto& val : data.texturePaths)
   {
     std::string fullPath;
@@ -98,57 +163,95 @@ void SceneManager::buildSceneFromDefinition(
       return material.normalTextureId == val.name ||
              material.metallicRoughnessTextureId == val.name;
     };
-    m_scene_resources.addTexture(val.name, fullPath,
-                                 std::ranges::any_of(data.materials, isData));
+    const TextureID id = m_scene_resources.addTexture(
+        val.name, fullPath, std::ranges::any_of(data.materials, isData));
+    if (!importedMaterials.empty())
+    {
+      sceneTextures[val.name] = id;
+    }
   }
+  const auto findTexture = [&](const std::string& name)
+  {
+    const auto it = sceneTextures.find(name);
+    return static_cast<int>(it != sceneTextures.end()
+                                ? it->second
+                                : m_scene_resources.getTextureIDFromName(name));
+  };
 
   // Create Materials & Keep ID Mapping
   for (const auto& matData : data.materials)
   {
-    shaderio::Material info{};
-    info.baseColorFactor = matData.baseColor;
-    info.metallicFactor = fmaxf(1e-4f, matData.metallic);
-    info.roughnessFactor = fmaxf(1e-3f, matData.roughness);
-    info.emission = matData.emission;
-    info.ior = matData.ior;
-    info.sigma_t = matData.extinction;
-    info.asymmetry = matData.asymmetry;
-    info.checkerColor = matData.checkerColor;
-    info.checkerScale = matData.checkerScale;
-    info.alphaCutoff = matData.alphaCutoff;
+    const bool imported = importedMaterials.contains(matData.name);
+    const auto given = [&](const char* key)
+    { return !imported || matData.givenKeys.contains(key); };
+    const auto textureIndex = [&](const std::string& name, int none)
+    { return name.empty() ? none : findTexture(name); };
+    const shaderio::Material defaults{};
+    shaderio::Material info =
+        imported ? *m_scene_resources.getMaterialFromName(matData.name)
+                 : defaults;
+    if (given("baseColor"))
+      info.baseColorFactor = matData.baseColor;
+    if (given("metallic"))
+      info.metallicFactor = fmaxf(1e-4f, matData.metallic);
+    if (given("roughness"))
+      info.roughnessFactor = fmaxf(1e-3f, matData.roughness);
+    if (given("emission"))
+      info.emission = matData.emission;
+    if (given("ior"))
+      info.ior = matData.ior;
+    if (given("extinction"))
+      info.sigma_t = matData.extinction;
+    if (given("asymmetry"))
+      info.asymmetry = matData.asymmetry;
+    if (given("checker"))
+    {
+      info.checkerColor = matData.checkerColor;
+      info.checkerScale = matData.checkerScale;
+    }
+    if (given("alphaCutoff"))
+      info.alphaCutoff = matData.alphaCutoff;
+    if (given("normalScale"))
+      info.normalScale = matData.normalScale;
 
     // Resolve Texture Index
-    if (!matData.textureId.empty())
-    {
+    if (given("textureId"))
       info.baseColorTextureIndex =
-          m_scene_resources.getTextureIDFromName(matData.textureId);
-    }
-    if (!matData.normalTextureId.empty())
-    {
+          textureIndex(matData.textureId, defaults.baseColorTextureIndex);
+    if (given("normalTextureId"))
       info.normalTextureIndex =
-          m_scene_resources.getTextureIDFromName(matData.normalTextureId);
-    }
-    info.normalScale = matData.normalScale;
-    if (!matData.metallicRoughnessTextureId.empty())
-    {
+          textureIndex(matData.normalTextureId, defaults.normalTextureIndex);
+    if (given("metallicRoughnessTextureId"))
       info.metallicRoughnessTextureIndex =
-          m_scene_resources.getTextureIDFromName(
-              matData.metallicRoughnessTextureId);
-    }
+          textureIndex(matData.metallicRoughnessTextureId,
+                       defaults.metallicRoughnessTextureIndex);
     m_scene_resources.addMaterial(std::move(info), matData.name);
   }
 
   // Create Instances
   for (const auto& instData : data.instances)
   {
+    const bool imported = importedInstances.contains(instData.name);
+    const auto given = [&](const char* key)
+    { return !imported || instData.givenKeys.contains(key); };
     shaderio::Instance inst{};
-    inst.translation = instData.translation;
-    inst.scale = instData.scale;
-    inst.rotation = core::eulerToQuat(instData.rotation);
-    inst.hit_group = instData.hitGroup;
+    if (imported)
+    {
+      const InstanceID id = m_scene_resources.instanceMap().at(instData.name);
+      inst = m_scene_resources.getInstances()[id];
+    }
+    if (given("translate"))
+      inst.translation = instData.translation;
+    if (given("scale"))
+      inst.scale = instData.scale;
+    if (given("rotate"))
+      inst.rotation = core::eulerToQuat(instData.rotation);
+    if (given("hitGroup"))
+      inst.hit_group = instData.hitGroup;
 
     // Resolve Mesh ID
-    inst.meshIndex = m_scene_resources.getMeshIDFromName(instData.meshId);
+    if (given("meshId"))
+      inst.meshIndex = m_scene_resources.getMeshIDFromName(instData.meshId);
     if (inst.meshIndex == -1)
     {
       std::cerr << "Invalid Mesh Index for instance: " << instData.name
@@ -157,8 +260,9 @@ void SceneManager::buildSceneFromDefinition(
     }
 
     // Resolve Material ID
-    inst.materialIndex =
-        m_scene_resources.materialMap().at(instData.materialId);
+    if (given("materialId"))
+      inst.materialIndex =
+          m_scene_resources.materialMap().at(instData.materialId);
 
     m_scene_resources.addInstance(std::move(inst), instData.name);
   }

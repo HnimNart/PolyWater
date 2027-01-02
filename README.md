@@ -311,6 +311,20 @@ make run_new_world args="--headless --frames 300 --scene cornell_box.json"
 
 You can also open scenes with Ctrl+O, or drop files on the window: scenes (`.json`), models (`.gltf`, `.glb`, `.obj`) and environment maps (`.hdr`).
 
+A scene file can import the materials, textures and instances of a glTF model with `importGltf`. It then only has to list what you add or change:
+
+```json
+{
+  "assets": {
+    "meshes": { "helmet": { "path": "models/helmet.glb", "importGltf": true } }
+  },
+  "materials": [{ "id": "visor", "roughness": 0.1 }],
+  "instances": [{ "name": "helmet_body", "transform": { "translate": [0, 1, 0] } }]
+}
+```
+
+The names are those in the glTF file, and the Scene window lists them. Two models with equal names are told apart by a number, such as `visor_1`. Saving the scene writes out everything, without `importGltf`.
+
 ### Caches
 
 Generated files are stored in `.cache/` and are safe to delete:

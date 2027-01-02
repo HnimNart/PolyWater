@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,8 @@ struct DataMesh
 {
   std::string name;
   std::string path;
+  // Also adds the materials, textures and instances of a glTF model
+  bool importGltf = false;
 };
 
 struct DataTexture
@@ -43,6 +46,8 @@ struct DataMaterial
   std::string normalTextureId = "";
   float normalScale{1.0f};
   std::string metallicRoughnessTextureId = "";
+  // JSON keys that the file has. An imported material keeps its other values.
+  std::set<std::string> givenKeys;
 };
 
 struct DataInstance
@@ -54,6 +59,7 @@ struct DataInstance
   glm::vec3 scale{1.0f};
   glm::vec3 rotation{0.0f};
   MaterialType hitGroup = MaterialType::eDieletrics;
+  std::set<std::string> givenKeys;  // As for materials, also of the transform
 };
 
 struct DataLight

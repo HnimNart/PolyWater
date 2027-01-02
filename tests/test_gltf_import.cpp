@@ -208,6 +208,20 @@ protected:
     loaded.sceneResourceManager().finalizeSceneResources();
   }
 
+  /**********************************************************/
+  scene::SceneDefinition loadJson(const std::string& json,
+                                  scene::SceneManager& loaded) const
+  /**********************************************************/
+  {
+    const auto file = (m_directory / "written.json").string();
+    std::ofstream(file) << json;
+    scene::SceneDefinition definition;
+    EXPECT_TRUE(scene::SceneLoader().load(file, definition));
+    loaded.buildSceneFromDefinition(definition, {""});
+    loaded.sceneResourceManager().finalizeSceneResources();
+    return definition;
+  }
+
   std::string m_prefix;
   std::filesystem::path m_directory;
 };
@@ -444,6 +458,123 @@ TEST_F(GltfImport, addsNothingElseForSceneFiles)
   EXPECT_TRUE(resources.getInstances().empty());
   EXPECT_TRUE(resources.getMaterials().empty());
   EXPECT_TRUE(resources.textureMap().empty());
+}
+
+TEST_F(GltfImport, importsThroughASceneFile)
+{
+  const auto path = writeModel("imported", gltfWithContents());
+  scene::SceneManager opened(std::make_shared<NullDeviceAssets>());
+  opened.sceneResourceManager().loadModel(path, "model", true);
+  opened.sceneResourceManager().finalizeSceneResources();
+  const auto& expected = opened.sceneResourceManager();
+
+  scene::SceneManager loaded(std::make_shared<NullDeviceAssets>());
+  loadJson(R"({"assets":{"meshes":{"model":{"path":")" + path +
+               R"(","importGltf":true}}}})",
+           loaded);
+  const auto& resources = loaded.sceneResourceManager();
+  EXPECT_EQ(resources.meshMap(), expected.meshMap());
+  EXPECT_EQ(resources.materialMap(), expected.materialMap());
+  EXPECT_EQ(resources.textureMap(), expected.textureMap());
+  EXPECT_EQ(resources.instanceMap(), expected.instanceMap());
+  EXPECT_EQ(instance(resources, "left").transform,
+            instance(expected, "left").transform);
+
+  // An object without the option is the same as only the path
+  scene::SceneManager listed(std::make_shared<NullDeviceAssets>());
+  loadJson(R"({"assets":{"meshes":{"model":{"path":")" + path + R"("}}}})",
+           listed);
+  EXPECT_EQ(listed.sceneResourceManager().meshMap().size(), 3u);
+  EXPECT_TRUE(listed.sceneResourceManager().getInstances().empty());
+  EXPECT_TRUE(listed.sceneResourceManager().getMaterials().empty());
+}
+
+TEST_F(GltfImport, changesOnlyTheGivenValuesOfAnImport)
+{
+  const auto path = writeModel("changed", gltfWithContents());
+  const std::string start = R"({"assets":{"meshes":{"model":{"path":")" + path +
+                            R"(","importGltf":true}})";
+  scene::SceneManager original(std::make_shared<NullDeviceAssets>());
+  loadJson(start + "}}", original);
+  const auto& before = original.sceneResourceManager();
+
+  scene::SceneManager changed(std::make_shared<NullDeviceAssets>());
+  // The name of the new texture is also that of an imported one
+  loadJson(start + R"(,"textures":{"paint":")" +
+               (m_directory / (m_prefix + "outside.png")).string() + R"("}},
+"instancesComplete":true,
+"materials":[{"id":"painted","roughness":0.125,"normalTextureId":""},
+{"id":"new","metallic":0,"textureId":"paint"}],
+"instances":[{"name":"left","transform":{"translate":[1,2,3]}},
+{"name":"roof","materialId":"new","hitGroup":"Diffuse"},
+{"name":"added","meshId":"wall","materialId":"new","hitGroup":"Gltf"}]})",
+           changed);
+  const auto& after = changed.sceneResourceManager();
+
+  const auto& painted = *after.getMaterialFromName("painted");
+  const auto& imported = *before.getMaterialFromName("painted");
+  EXPECT_FLOAT_EQ(painted.roughnessFactor, 0.125f);
+  EXPECT_LE(painted.normalTextureIndex, 0);
+  EXPECT_EQ(painted.baseColorFactor, imported.baseColorFactor);
+  EXPECT_EQ(painted.emission, imported.emission);
+  EXPECT_EQ(painted.metallicFactor, imported.metallicFactor);
+  EXPECT_EQ(painted.alphaCutoff, imported.alphaCutoff);
+  EXPECT_EQ(painted.baseColorTextureIndex, imported.baseColorTextureIndex);
+  EXPECT_EQ(painted.metallicRoughnessTextureIndex,
+            imported.metallicRoughnessTextureIndex);
+
+  EXPECT_EQ(after.getMaterials().size(), 4u);
+  EXPECT_EQ(after.getMaterialFromName("new")->baseColorTextureIndex,
+            static_cast<int>(after.textureMap().at("paint_1")));
+
+  ASSERT_EQ(after.getInstances().size(), 5u);
+  const auto& left = instance(after, "left");
+  EXPECT_EQ(left.translation, glm::vec3(1, 2, 3));
+  EXPECT_EQ(left.scale, instance(before, "left").scale);
+  EXPECT_EQ(left.rotation, instance(before, "left").rotation);
+  EXPECT_EQ(left.meshIndex, instance(before, "left").meshIndex);
+  EXPECT_EQ(left.materialIndex, instance(before, "left").materialIndex);
+  EXPECT_EQ(left.hit_group, MaterialType::eGltfPbr);
+  const auto& roof = instance(after, "roof");
+  EXPECT_EQ(roof.transform, instance(before, "roof").transform);
+  EXPECT_EQ(roof.materialIndex, after.materialMap().at("new"));
+  EXPECT_EQ(roof.hit_group, MaterialType::eDiffuse);
+}
+
+TEST_F(GltfImport, savesAnImportedSceneWithoutDuplicates)
+{
+  const auto path = writeModel("twice", gltfWithContents());
+  const auto mesh = [&path](const std::string& name)
+  { return '"' + name + R"(":{"path":")" + path + R"(","importGltf":true})"; };
+  const std::string scene =
+      R"({"assets":{"meshes":{)" + mesh("first") + "," + mesh("second") + R"(}},
+"materials":[{"id":"painted_1","roughness":0.125}]})";
+  scene::SceneManager loaded(std::make_shared<NullDeviceAssets>());
+  const auto source = loadJson(scene, loaded);
+  const auto& resources = loaded.sceneResourceManager();
+  ASSERT_EQ(resources.getInstances().size(), 8u);
+  ASSERT_EQ(resources.getMaterials().size(), 6u);
+  EXPECT_FLOAT_EQ(resources.getMaterialFromName("painted")->roughnessFactor,
+                  0.5f);
+  EXPECT_FLOAT_EQ(resources.getMaterialFromName("painted_1")->roughnessFactor,
+                  0.125f);
+
+  const auto file = (m_directory / "saved.json").string();
+  ASSERT_TRUE(
+      scene::SceneSaver().save(file, source, resources, *loaded.camera()));
+  scene::SceneDefinition saved;
+  ASSERT_TRUE(scene::SceneLoader().load(file, saved));
+  ASSERT_EQ(saved.meshPaths.size(), 2u);
+  EXPECT_FALSE(saved.meshPaths[0].importGltf);
+  scene::SceneManager again(std::make_shared<NullDeviceAssets>());
+  again.buildSceneFromDefinition(saved, {""});
+  const auto& reloaded = again.sceneResourceManager();
+  EXPECT_EQ(reloaded.meshMap(), resources.meshMap());
+  EXPECT_EQ(reloaded.materialMap(), resources.materialMap());
+  EXPECT_EQ(reloaded.instanceMap(), resources.instanceMap());
+  EXPECT_EQ(reloaded.textureSourcePaths(), resources.textureSourcePaths());
+  EXPECT_FLOAT_EQ(reloaded.getMaterialFromName("painted_1")->roughnessFactor,
+                  0.125f);
 }
 
 TEST(EmbeddedImage, findsTheModelAndTheIndexInAPath)

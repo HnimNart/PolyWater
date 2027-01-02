@@ -29,6 +29,16 @@ using json = nlohmann::json;
 using IDMap = std::unordered_map<std::string, int>;
 
 /**********************************************************/
+static void addKeys(const json& object, std::set<std::string>& keys)
+/**********************************************************/
+{
+  for (const auto& [key, value] : object.items())
+  {
+    keys.insert(key);
+  }
+}
+
+/**********************************************************/
 bool SceneLoader::load(const std::string& filepath,
                        SceneDefinition& outScene)
 /**********************************************************/
@@ -97,6 +107,14 @@ void SceneLoader::parseAssets(const json& j, SceneDefinition& scene)
   {
     for (auto& [key, val] : j["meshes"].items())
     {
+      if (val.is_object())
+      {
+        scene.meshPaths.push_back(
+            {.name = key,
+             .path = val.at("path").get<std::string>(),
+             .importGltf = JSON_VAL(val, "importGltf", false)});
+        continue;
+      }
       std::string path = val.get<std::string>();
       int id = scene.addMesh(key, path);
     }
@@ -161,6 +179,8 @@ void SceneLoader::parseMaterials(const json& j, SceneDefinition& scene)
     mat.metallicRoughnessTextureId =
         JSON_VAL(matJson, "metallicRoughnessTextureId", std::string());
 
+    addKeys(matJson, mat.givenKeys);
+
     // Add to SceneDefinition
     scene.materials.push_back(mat);
   }
@@ -191,12 +211,14 @@ void SceneLoader::parseInstances(const json& j, SceneDefinition& scene)
       inst.scale = parseVec3(t.value("scale", json::array()), glm::vec3(1.0f));
       inst.rotation =
           parseVec3(t.value("rotate", json::array()), glm::vec3(0.0f));
+      addKeys(t, inst.givenKeys);
     }
 
     // Custom Properties
     std::string hitGroupStr =
         JSON_VAL(instJson, "hitGroup", std::string("Dielectrics"));
     inst.hitGroup = parseHitGroup(hitGroupStr);
+    addKeys(instJson, inst.givenKeys);
 
     scene.instances.push_back(inst);
   }
