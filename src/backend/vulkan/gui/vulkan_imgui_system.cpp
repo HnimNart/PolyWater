@@ -280,6 +280,12 @@ void VulkanImGuiSystem::setupImguiDock()
   {
     setupDefaultDockLayout(dockID);
   }
+  else if (!m_dockSetup && !ImGui::FindWindowByName("Inspector") &&
+           !ImGui::FindWindowSettingsByID(ImHashStr("Inspector")))
+  {
+    // The settings were saved before there was an Inspector
+    dockInspector(dockID);
+  }
 }
 
 /**********************************************************/
@@ -304,9 +310,29 @@ void VulkanImGuiSystem::setupDefaultDockLayout(ImGuiID dockID)
 void VulkanImGuiSystem::createDefaultLayout(ImGuiID dockID)
 /**********************************************************/
 {
-  ImGuiID leftID = ImGui::DockBuilderSplitNode(dockID, ImGuiDir_Left, 0.2f,
-                                               nullptr, &dockID);
-  ImGui::DockBuilderDockWindow("Settings", leftID);
+  const ImGuiID rootID = dockID;
+  const ImGuiID bottomID = ImGui::DockBuilderSplitNode(dockID, ImGuiDir_Down,
+                                                       0.2f, nullptr, &dockID);
+  for (const char* window : {"Log", "Profiler", "NVML Monitor"})
+  {
+    ImGui::DockBuilderDockWindow(window, bottomID);
+  }
+  const ImGuiID leftID = ImGui::DockBuilderSplitNode(dockID, ImGuiDir_Left,
+                                                     0.2f, nullptr, &dockID);
+  ImGui::DockBuilderDockWindow("Scene", leftID);
+  dockInspector(rootID);
+}
+
+/**********************************************************/
+void VulkanImGuiSystem::dockInspector(ImGuiID dockID)
+/**********************************************************/
+{
+  ImGuiID centerID = ImGui::DockBuilderGetCentralNode(dockID)->ID;
+  const ImGuiID rightID = ImGui::DockBuilderSplitNode(
+      centerID, ImGuiDir_Right, 0.25f, nullptr, &centerID);
+  ImGui::DockBuilderDockWindow("Inspector", rightID);
+  ImGui::DockBuilderDockWindow("Render", rightID);
+  ImGui::DockBuilderDockWindow("Viewport", centerID);
 }
 
 /**********************************************************/

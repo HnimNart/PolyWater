@@ -1,6 +1,5 @@
 #include "material_editor.hpp"
 
-#include <fmt/format.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -18,7 +17,8 @@ namespace app
 
 /**********************************************************/
 bool materialFields(shaderio::Material& mat,
-                    const scene::SceneResourcesManager& resources)
+                    const scene::SceneResourcesManager& resources,
+                    const std::function<void(TextureID)>& goTo)
 /**********************************************************/
 {
   namespace PE = app;
@@ -48,7 +48,13 @@ bool materialFields(shaderio::Material& mat,
   {
     const std::string* texture =
         index > 0 ? findName(textures, static_cast<TextureID>(index)) : nullptr;
-    return nameCombo(label, texture ? *texture : "None", index, textureItems);
+    std::function<void()> goToTexture;
+    if (texture)
+    {
+      goToTexture = [&goTo, id = static_cast<TextureID>(index)] { goTo(id); };
+    }
+    return nameCombo(label, texture ? *texture : "None", index, textureItems,
+                     goToTexture);
   };
   changed |= textureCombo("Base Color Texture", mat.baseColorTextureIndex);
   changed |= textureCombo("Normal Texture", mat.normalTextureIndex);
@@ -73,63 +79,6 @@ bool materialFields(shaderio::Material& mat,
         PE::ColorEdit3("Checker Color", glm::value_ptr(mat.checkerColor));
   }
   return changed;
-}
-
-/**********************************************************/
-void MaterialEditor::render(scene::SceneResourcesManager& resources)
-/**********************************************************/
-{
-  namespace PE = app;
-  const auto& materials = resources.getMaterials();
-  const auto& materialMap = resources.materialMap();
-
-  if (ImGui::CollapsingHeader("Materials", ImGuiTreeNodeFlags_DefaultOpen))
-  {
-    // 1. Search Bar
-    m_filter.render("Filter by name...");
-    ImGui::SameLine();
-
-    if (ImGui::Button("+ Add"))
-    {
-      shaderio::Material newMat{};
-      newMat.baseColorFactor = glm::vec4(0.8f, 0.8f, 0.8f, 1.0f);  // Light grey
-      newMat.metallicFactor = 0.0f;
-      newMat.roughnessFactor = 0.5f;
-      newMat.emission = glm::vec3(0.0f);
-      newMat.ior = glm::vec3(1.5f);  // Standard glass/plastic IOR
-      newMat.sigma_t = glm::vec3(0.0f);
-      newMat.asymmetry = glm::vec3(0.0f);
-      newMat.baseColorTextureIndex = -1;
-
-      resources.createMaterial(std::move(newMat));
-    }
-    ImGui::Separator();
-
-    // 2. Iterate through the map (already alphabetical)
-    for (const auto& [name, id] : materialMap)
-    {
-      if (id >= materials.size())
-        continue;
-
-      if (!m_filter.passes(name))
-        continue;
-
-      std::string label = fmt::format("{} (ID: {})", name, id);
-
-      if (ImGui::TreeNode(label.c_str()))
-      {
-        shaderio::Material mat = materials[id];
-        PE::begin();
-
-        if (materialFields(mat, resources))
-        {
-          resources.setMaterial(id, mat);
-        }
-        PE::end();
-        ImGui::TreePop();
-      }
-    }
-  }
 }
 
 }  // namespace app

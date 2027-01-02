@@ -14,6 +14,17 @@ namespace
 
 constexpr glm::vec3 kDefaultLightDirection{0.0f, -1.0f, 0.0f};
 
+struct Tool
+{
+  app::TransformGizmo::Operation operation;
+  const char* label;
+  ImGuiKey key;
+};
+constexpr Tool kTools[] = {
+    {app::TransformGizmo::Operation::eTranslate, "Move (1)", ImGuiKey_1},
+    {app::TransformGizmo::Operation::eRotate, "Rotate (2)", ImGuiKey_2},
+    {app::TransformGizmo::Operation::eScale, "Scale (3)", ImGuiKey_3}};
+
 /**********************************************************/
 ImGuizmo::OPERATION toImGuizmo(app::TransformGizmo::Operation operation)
 /**********************************************************/
@@ -87,22 +98,8 @@ void TransformGizmo::cancelDrag()
 void TransformGizmo::renderTools(const shaderio::PunctualLight* light)
 /**********************************************************/
 {
-  struct Tool
-  {
-    Operation operation;
-    const char* label;
-    ImGuiKey key;
-  };
-  constexpr Tool kTools[] = {{Operation::eTranslate, "Move (1)", ImGuiKey_1},
-                             {Operation::eRotate, "Rotate (2)", ImGuiKey_2},
-                             {Operation::eScale, "Scale (3)", ImGuiKey_3}};
-
   // Switching tools mid-drag would apply the drag to the wrong operation
   const bool dragging = isDragging();
-  const bool useKeys = !dragging && !ImGui::GetIO().WantTextInput &&
-                       (ImGui::IsWindowHovered() ||
-                        isWindowHovered(ImGui::FindWindowByName("Viewport")));
-
   const Operation active = light ? lightOperation(*light) : m_operation;
   for (const Tool& tool : kTools)
   {
@@ -116,7 +113,7 @@ void TransformGizmo::renderTools(const shaderio::PunctualLight* light)
     {
       ImGui::SetItemTooltip("%s", reason);
     }
-    else if (clicked || (useKeys && ImGui::IsKeyPressed(tool.key, false)))
+    else if (clicked)
     {
       m_operation = tool.operation;
     }
@@ -130,6 +127,26 @@ void TransformGizmo::renderTools(const shaderio::PunctualLight* light)
   }
   ImGui::EndDisabled();
   ImGui::SetItemTooltip("Axes used to move and rotate. Scale is always local.");
+}
+
+/**********************************************************/
+void TransformGizmo::handleKeys(const shaderio::PunctualLight* light)
+/**********************************************************/
+{
+  if (isDragging() || ImGui::GetIO().WantTextInput ||
+      !(isWindowHovered(ImGui::FindWindowByName("Inspector")) ||
+        isWindowHovered(ImGui::FindWindowByName("Viewport"))))
+  {
+    return;
+  }
+  for (const Tool& tool : kTools)
+  {
+    if (ImGui::IsKeyPressed(tool.key, false) &&
+        !(light && unsupportedReason(*light, tool.operation)))
+    {
+      m_operation = tool.operation;
+    }
+  }
 }
 
 /**********************************************************/

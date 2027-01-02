@@ -212,6 +212,41 @@ TEST_F(SceneEdits, removingAnInstanceMovesTheNamesAndCanBeUndone)
   EXPECT_FALSE(m_scene.instanceMap().contains("b"));
 }
 
+TEST_F(SceneEdits, undoesEditsAndRemovalsOfSeveralInstancesAtOnce)
+{
+  m_scene.replaceInstances(0, 2, {});
+  for (const char* name : {"a", "b", "c", "d"})
+  {
+    m_scene.addInstance({}, name);
+  }
+  m_scene.setInstance(0, m_scene.getInstances()[0]);
+  m_history.clear(m_instances);
+
+  m_scene.editInstances({0, 2, 3}, [](shaderio::Instance& instance)
+                        { instance.materialIndex = 5; });
+  m_history.update(0);
+  EXPECT_EQ(m_scene.getInstances()[1].materialIndex, 0u);
+  EXPECT_EQ(m_scene.getInstances()[3].materialIndex, 5u);
+
+  m_scene.removeInstances({0, 2});
+  m_history.update(0);
+  ASSERT_EQ(m_scene.getInstances().size(), 2u);
+  EXPECT_EQ(m_scene.instanceMap().at("b"), 0u);
+  EXPECT_EQ(m_scene.instanceMap().at("d"), 1u);
+
+  m_history.undo();
+  ASSERT_EQ(m_scene.getInstances().size(), 4u);
+  EXPECT_EQ(m_scene.instanceMap().at("a"), 0u);
+  EXPECT_EQ(m_scene.instanceMap().at("c"), 2u);
+  EXPECT_EQ(m_scene.getInstances()[2].materialIndex, 5u);
+  m_history.undo();
+  for (const shaderio::Instance& instance : m_scene.getInstances())
+  {
+    EXPECT_EQ(instance.materialIndex, 0u);
+  }
+  EXPECT_FALSE(m_history.canUndo());
+}
+
 TEST_F(SceneEdits, editsBeforeARemovalStayUndoable)
 {
   moveInstance(1, 1.0f);

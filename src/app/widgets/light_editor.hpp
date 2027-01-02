@@ -2,7 +2,6 @@
 
 #include <imgui/imgui.h>
 
-#include <array>
 #include <memory>
 #include <span>
 
@@ -25,9 +24,15 @@ namespace app
  */
 bool lightFields(shaderio::PunctualLight& light, CachedField& direction);
 
+[[nodiscard]] const char* lightTypeName(shaderio::LightType type);
+
+// Adds a point light. Only call it if there are less than MAX_LIGHTS.
+void addLight(scene::SceneResourcesManager& resources);
+
 class LightEditor
 {
 public:
+  // The environment and the settings for all lights
   void render(scene::SceneResourcesManager& resources,
               const std::shared_ptr<IDeviceAssets>& deviceResources);
 
@@ -42,7 +47,6 @@ public:
 private:
   SkyEditor m_skyEditor;
   bool m_showGizmos = true;
-  std::array<CachedField, MAX_LIGHTS> m_directions{};
 };
 
 }  // namespace app

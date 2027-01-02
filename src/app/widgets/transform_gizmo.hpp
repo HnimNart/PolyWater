@@ -50,9 +50,12 @@ public:
    */
   bool render(shaderio::PunctualLight& light, const View& view);
 
-  // Tool buttons and 1/2/3 shortcuts. Tools the light does not support are
-  // disabled. Pass nullptr if an instance is selected.
+  // Tool buttons. Tools the light does not support are disabled. Pass nullptr
+  // if an instance is selected.
   void renderTools(const shaderio::PunctualLight* light);
+
+  // The 1/2/3 shortcuts for the tools. Call once per frame.
+  void handleKeys(const shaderio::PunctualLight* light);
 
   // True if the mouse is on, or dragging, a handle drawn this frame.
   [[nodiscard]] bool isHovered() const;

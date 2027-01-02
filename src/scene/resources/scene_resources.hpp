@@ -3,6 +3,7 @@
 #include <fmt/format.h>
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -81,6 +82,10 @@ public:
   // Uses the material and shader type that the mesh already has elsewhere.
   InstanceID createInstance(MeshID mesh);
   void removeInstance(InstanceID id);  // Moves the indices behind it
+  void removeInstances(const std::vector<InstanceID>& ids);
+  // Edits several at once. Not for the transform, which needs setInstance().
+  void editInstances(const std::vector<InstanceID>& ids,
+                     const std::function<void(shaderio::Instance&)>& edit);
   // Also removes the instances of the mesh
   void removeMesh(MeshID id);
   // Also takes it out of the materials that use it

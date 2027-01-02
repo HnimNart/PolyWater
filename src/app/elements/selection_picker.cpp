@@ -106,11 +106,12 @@ app::Selection app::SelectionPickerElement::pick(glm::vec2 mousePos)
 
 /**********************************************************/
 std::optional<scene::RayHit>
-app::SelectionPickerElement::intersect(glm::vec2 mouseAbs, core::Ray& ray)
+app::SelectionPickerElement::intersect(glm::vec2 mouseAbs, core::Ray& ray,
+                                       bool checkHovered)
 /**********************************************************/
 {
   ImGuiWindow* viewport = ImGui::FindWindowByName("Viewport");
-  if (!viewport || !app::isWindowHovered(viewport))
+  if (!viewport || (checkHovered && !app::isWindowHovered(viewport)))
     return std::nullopt;  // Using nullopt instead of -1 for optional
 
   const ImRect image =
@@ -130,11 +131,11 @@ app::SelectionPickerElement::intersect(glm::vec2 mouseAbs, core::Ray& ray)
 
 /**********************************************************/
 std::optional<InstanceID>
-app::SelectionPickerElement::pickInstance(glm::vec2 mouseAbs)
+app::SelectionPickerElement::pickInstance(glm::vec2 mouseAbs, bool checkHovered)
 /**********************************************************/
 {
   core::Ray ray;
-  const auto hit = intersect(mouseAbs, ray);
+  const auto hit = intersect(mouseAbs, ray, checkHovered);
   if (!hit)
   {
     return std::nullopt;

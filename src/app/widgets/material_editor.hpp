@@ -1,6 +1,7 @@
 #pragma once
 
-#include "asset_widgets.hpp"
+#include <functional>
+
 #include "scene/resources/scene_resources.hpp"
 
 namespace app
@@ -8,18 +9,11 @@ namespace app
 
 /**
  * @brief All rows of one material. Call inside a property table.
+ * @param goTo Called to select a texture of the material.
  * @return true if the material changed.
  */
 bool materialFields(shaderio::Material& mat,
-                    const scene::SceneResourcesManager& resources);
-
-class MaterialEditor
-{
-public:
-  void render(scene::SceneResourcesManager& resources);
-
-private:
-  NameFilter m_filter;
-};
+                    const scene::SceneResourcesManager& resources,
+                    const std::function<void(TextureID)>& goTo);
 
 }  // namespace app

@@ -3,9 +3,9 @@
 #include <imgui.h>
 
 #include <algorithm>
-#include <map>
-#include <optional>
+#include <string>
 
+#include "asset_widgets.hpp"
 #include "core/string_utils.hpp"
 #include "tooltip.hpp"
 
@@ -13,48 +13,8 @@ namespace app
 {
 
 /**********************************************************/
-void TextureEditor::render(
-    scene::SceneResourcesManager& resources,
-    const std::shared_ptr<IDeviceAssets>& deviceResources,
-    const std::function<void()>& addFile)
-/**********************************************************/
-{
-  m_filter.render("Filter textures...");
-  ImGui::SameLine();
-  if (ImGui::Button("+ Add"))
-  {
-    addFile();
-  }
-  ImGui::Separator();
-
-  std::optional<TextureID> removed;
-  for (const auto& [name, image] : resources.textureImageMap())
-  {
-    const auto id = static_cast<TextureID>(image.textureId);
-    if (!image.isValid() || !findName(resources.textureMap(), id) ||
-        !(m_filter.passes(name) || m_filter.passes(image.filename)))
-    {
-      continue;
-    }
-    if (ImGui::TreeNode(name.c_str()))
-    {
-      if (renderTexture(resources, image, *deviceResources))
-      {
-        removed = id;
-      }
-      ImGui::TreePop();
-    }
-  }
-  if (removed)
-  {
-    resources.removeTexture(*removed);
-  }
-}
-
-/**********************************************************/
-bool TextureEditor::renderTexture(const scene::SceneResourcesManager& resources,
-                                  const core::Image& image,
-                                  IDeviceAssets& deviceResources)
+bool textureWidget(const scene::SceneResourcesManager& resources,
+                   const core::Image& image, IDeviceAssets& deviceResources)
 /**********************************************************/
 {
   // --- HEADER INFO ---

@@ -1,13 +1,13 @@
 #pragma once
 
-#include <functional>
-#include <map>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "app/elements/selection_picker.hpp"
-#include "renderer/shader_manager.hpp"
 #include "scene/resources/scene_resources.hpp"
-#include "transform_fields.hpp"
 #include "transform_gizmo.hpp"
 
 // Forward declarations
@@ -19,53 +19,101 @@ class CameraManipulator;
 namespace app
 {
 
-// Edits the object selected in the viewport, with handles drawn over the scene
-// and a floating window with the same fields as the side panels.
+// Icon and name for a kind of object
+[[nodiscard]] const char* selectionIcon(Selection::Type type);
+[[nodiscard]] const char* selectionKind(Selection::Type type);
+
+// Knows what is selected and what was before, and draws the handles of the
+// selected object over the scene. The Inspector window shows the details.
 class SelectionEditor
 {
 public:
+  // --- Selecting ---
   void select(const Selection& selection);
-  void selectInstance(InstanceID id);
-  [[nodiscard]] bool isInstanceSelected(InstanceID id) const;
+  // Several at once, in ascending order
+  void selectInstances(std::vector<InstanceID> ids);
+  void toggleInstance(InstanceID id);
   void clear();
-  void clearLight();     // Keeps a selected instance
-  void clearInstance();  // Keeps a selected light
+  void clearLight();     // Keeps another selection, but forgets all lights
+  void clearInstance();  // Keeps another selection
+  void reset();          // Also forgets what was selected before
+
+  // --- Back and forward ---
+  enum class Direction : int8_t
+  {
+    eBack = -1,
+    eForward = 1
+  };
+  [[nodiscard]] bool canStep(const scene::SceneResourcesManager& resources,
+                             Direction direction) const;
+  void step(const scene::SceneResourcesManager& resources, Direction direction);
+
+  // --- Accessors ---
+  // The first one, if several instances are selected
+  [[nodiscard]] const Selection& current() const { return m_selection; }
+  // All selected instances, in ascending order
+  [[nodiscard]] const std::vector<InstanceID>& instances() const
+  {
+    return m_instances;
+  }
+  [[nodiscard]] bool isSelected(const Selection& selection) const;
+  // Changes with every selection, also if it is the same object again
+  [[nodiscard]] uint64_t revision() const { return m_revision; }
+
+  // --- Editing ---
+  // Goes to all selected instances if the target is one of them
+  void assignMaterial(scene::SceneResourcesManager& resources,
+                      InstanceID target, MaterialID material) const;
+  void removeSelected(scene::SceneResourcesManager& resources);
 
   // Call once per UI frame, before the viewport window is opened.
   void beginFrame(const scene::SceneResourcesManager& resources);
 
-  // Draws the handles. Call last inside the viewport window.
+  // Draws the handles and handles the keys. Call last inside the viewport
+  // window.
   void renderHandles(scene::SceneResourcesManager& resources,
                      const core::CameraManipulator& camera, ImVec2 viewportMin,
                      ImVec2 viewportSize);
 
-  // Call after the viewport window was ended. Only shown with the handles.
-  void
-  renderWindow(scene::SceneResourcesManager& resources,
-               const std::map<MaterialType, MaterialEntry>& shaderRegistry);
+  // Buttons for the handles of the selected instance or light
+  void renderTools(const scene::SceneResourcesManager& resources);
 
   // True if the mouse is on, or dragging, a handle.
   [[nodiscard]] bool isGizmoHovered() const { return m_gizmo.isHovered(); }
 
 private:
-  // Copy of the selected object, or nothing if there is none of that type
-  [[nodiscard]] std::optional<shaderio::Instance>
-  selectedInstance(const scene::SceneResourcesManager& resources) const;
-  [[nodiscard]] std::optional<shaderio::PunctualLight>
+  struct HistoryEntry
+  {
+    Selection selection;
+    // Instances are found by name, because removing one moves the others
+    std::vector<std::string> instances;
+
+    bool operator==(const HistoryEntry&) const = default;
+  };
+
+  void change(const Selection& selection, std::vector<InstanceID> ids);
+  void record(const scene::SceneResourcesManager& resources);
+  [[nodiscard]] std::optional<size_t>
+  findStep(const scene::SceneResourcesManager& resources,
+           Direction direction) const;
+  // The selected light, or nullptr
+  [[nodiscard]] const shaderio::PunctualLight*
   selectedLight(const scene::SceneResourcesManager& resources) const;
-  void handleKeys();
-  void renderMaterial(scene::SceneResourcesManager& resources,
-                      const shaderio::Instance& instance,
-                      const std::function<bool(const char*)>& beginTable);
+  void handleKeys(scene::SceneResourcesManager& resources);
 
   Selection m_selection{};
+  std::vector<InstanceID> m_instances;
+  uint64_t m_revision = 0;
+
+  std::vector<HistoryEntry> m_history;
+  size_t m_historyIndex = 0;  // The current entry, or the last one if cleared
+  bool m_recordPending = false;
+  bool m_replaceEntry = false;  // Adding to a group is one step
+
   TransformGizmo m_gizmo;
-  std::optional<TransformGizmo::View> m_view;  // Set if drawn this frame
-  CachedField m_field;  // Rotation or direction being edited
   size_t m_instanceCount = 0;
   size_t m_lightCount = 0;
   bool m_popupWasOpen = false;
-  bool m_deletePressed = false;  // Delete key, this frame
 };
 
 }  // namespace app

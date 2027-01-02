@@ -77,6 +77,7 @@ private:
   void setupImguiDock();
   void setupDefaultDockLayout(ImGuiID dockID);
   void createDefaultLayout(ImGuiID dockID);
+  void dockInspector(ImGuiID dockID);
 
   // Viewport Helpers
   void renderViewports();

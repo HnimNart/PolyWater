@@ -30,6 +30,28 @@ namespace app
 {
 
 /**********************************************************/
+const char* lightTypeName(shaderio::LightType type)
+/**********************************************************/
+{
+  return kLightTypeNames[std::clamp(static_cast<int>(type), 0, 3)];
+}
+
+/**********************************************************/
+void addLight(scene::SceneResourcesManager& resources)
+/**********************************************************/
+{
+  std::vector<shaderio::PunctualLight> lights = resources.getPunctualLights();
+  auto& newLight = lights.emplace_back();
+  newLight.type = shaderio::LightType::ePoint;
+  newLight.position = glm::vec3(0.0f, 3.0f, 0.0f);
+  newLight.direction = glm::vec3(0.0f, -1.0f, 0.0f);
+  newLight.color = glm::vec3(1.0f);
+  newLight.intensity = 10.0f;
+  newLight.coneAngle = glm::radians(45.0f);
+  resources.setPunctualLights(std::move(lights));
+}
+
+/**********************************************************/
 bool lightFields(shaderio::PunctualLight& light, CachedField& direction)
 /**********************************************************/
 {
@@ -258,94 +280,12 @@ void LightEditor::render(scene::SceneResourcesManager& resources,
     resources.setEnvironment(environment);
   }
 
-  // Punctual Lights Section
-  std::vector<shaderio::PunctualLight> lights = resources.getPunctualLights();
-  char punctualHeader[64];
-  std::snprintf(punctualHeader, sizeof(punctualHeader),
-                "Punctual Lights (%d/%d)##PunctualLights",
-                static_cast<int>(lights.size()), MAX_LIGHTS);
-
-  if (ImGui::TreeNodeEx(punctualHeader, ImGuiTreeNodeFlags_DefaultOpen))
+  ImGui::Separator();
+  ImGui::Checkbox("Show Light Gizmos (Ctrl+L)###ShowLightGizmos",
+                  &m_showGizmos);
+  if (ImGui::Button("Reload Lights"))
   {
-    bool lightsChanged = false;
-    ImGui::Checkbox("Show Light Gizmos (Ctrl+L)###ShowLightGizmos",
-                    &m_showGizmos);
-
-    if (lights.size() < MAX_LIGHTS && ImGui::Button("+ Add Light"))
-    {
-      auto& newLight = lights.emplace_back();
-      newLight.type = shaderio::LightType::ePoint;
-      newLight.position = glm::vec3(0.0f, 3.0f, 0.0f);
-      newLight.direction = glm::vec3(0.0f, -1.0f, 0.0f);
-      newLight.color = glm::vec3(1.0f);
-      newLight.intensity = 10.0f;
-      newLight.coneAngle = glm::radians(45.0f);
-      lightsChanged = true;
-    }
-
-    if (lights.size() < MAX_LIGHTS)
-      ImGui::SameLine();
-
-    const bool reload = ImGui::Button("Reload Lights");
-
-    int removeIndex = -1;
-
-    for (int i = 0; i < static_cast<int>(lights.size()); ++i)
-    {
-      ImGui::PushID(i);
-      auto& light = lights[i];
-      int typeIdx = std::clamp(static_cast<int>(light.type), 0, 3);
-
-      char lightLabel[64];
-      std::snprintf(lightLabel, sizeof(lightLabel), "Light %d (%s)", i,
-                    kLightTypeNames[typeIdx]);
-
-      ImGuiTreeNodeFlags flags = (lights.size() == 1)
-                                     ? ImGuiTreeNodeFlags_DefaultOpen
-                                     : ImGuiTreeNodeFlags_None;
-
-      const bool open = ImGui::TreeNodeEx(lightLabel, flags);
-      const ImGuiStyle& style = ImGui::GetStyle();
-      const float buttonWidth =
-          ImGui::CalcTextSize("Remove").x + style.FramePadding.x * 2.0f;
-      ImGui::SameLine(ImGui::GetContentRegionMax().x - buttonWidth);
-
-      if (ImGui::SmallButton("Remove"))
-      {
-        removeIndex = i;
-      }
-
-      if (open)
-      {
-        if (PE::begin("LightTable"))
-        {
-          if (lightFields(light, m_directions[i]))
-          {
-            lightsChanged = true;
-          }
-          PE::end();
-        }
-
-        ImGui::TreePop();
-      }
-      ImGui::PopID();
-    }
-
-    if (removeIndex >= 0)
-    {
-      lights.erase(lights.begin() + removeIndex);
-      lightsChanged = true;
-    }
-    if (lightsChanged)
-    {
-      resources.setPunctualLights(std::move(lights));
-    }
-    if (reload)
-    {
-      resources.reloadLights();
-    }
-
-    ImGui::TreePop();
+    resources.reloadLights();
   }
 
   // Area Lights Section

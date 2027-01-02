@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <exception>
+#include <unordered_set>
 
 #include <core/frustum.hpp>
 #include <core/image.hpp>
@@ -757,20 +758,50 @@ void SceneResourcesManager::removeInstance(InstanceID id)
 }
 
 /**********************************************************/
-void SceneResourcesManager::removeMesh(MeshID id)
+void SceneResourcesManager::removeInstances(const std::vector<InstanceID>& ids)
 /**********************************************************/
 {
+  const std::unordered_set<InstanceID> removed(ids.begin(), ids.end());
   std::vector<InstanceEntry> kept;
   for (InstanceID i = 0; i < m_scene_resources.instances.size(); ++i)
   {
-    if (m_scene_resources.instances[i].meshIndex != id)
+    if (!removed.contains(i))
     {
       kept.push_back(instanceEntry(i));
     }
   }
+  replaceInstances(0, m_scene_resources.instances.size(), kept);
+}
+
+/**********************************************************/
+void SceneResourcesManager::editInstances(
+    const std::vector<InstanceID>& ids,
+    const std::function<void(shaderio::Instance&)>& edit)
+/**********************************************************/
+{
+  for (const InstanceID id : ids)
+  {
+    assert(id < m_scene_resources.instances.size());
+    edit(m_scene_resources.instances[id]);
+  }
+  onInstanceChange();
+}
+
+/**********************************************************/
+void SceneResourcesManager::removeMesh(MeshID id)
+/**********************************************************/
+{
+  std::vector<InstanceID> users;
+  for (InstanceID i = 0; i < m_scene_resources.instances.size(); ++i)
+  {
+    if (m_scene_resources.instances[i].meshIndex == id)
+    {
+      users.push_back(i);
+    }
+  }
   std::erase_if(m_meshMap,
                 [id](const auto& item) { return item.second == id; });
-  replaceInstances(0, m_scene_resources.instances.size(), kept);
+  removeInstances(users);
 }
 
 /**********************************************************/

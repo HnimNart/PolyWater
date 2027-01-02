@@ -5,38 +5,77 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "asset_widgets.hpp"
-#include "property_editor.hpp"
-#include "selection_editor.hpp"
 #include "shaders/shared/structs.h"
 
 namespace app
 {
 
 /**********************************************************/
-bool instanceFields(shaderio::Instance& instance,
-                    const scene::SceneResourcesManager& resources,
-                    const std::map<MaterialType, MaterialEntry>& shaderRegistry,
-                    CachedField& rotation)
+void connectionFields(
+    scene::SceneResourcesManager& resources, const std::vector<InstanceID>& ids,
+    const std::map<MaterialType, MaterialEntry>& shaderRegistry,
+    const std::function<void(const Selection&)>& goTo)
 /**********************************************************/
 {
-  namespace PE = app;
-  bool changed = nameCombo("Material Select", resources.materialMap(),
-                           instance.materialIndex);
-
-  int materialIndex = static_cast<int>(instance.materialIndex);
-  if (PE::SliderInt("Material ID", &materialIndex, 0,
-                    static_cast<int>(resources.getMaterials().size()) - 1))
+  const auto row = [&]<typename T>(const char* label, const char* plural,
+                                   T shaderio::Instance::* member,
+                                   const auto& nameOf, const auto& getItems,
+                                   Selection::Type type = {})
   {
-    instance.materialIndex = static_cast<uint32_t>(materialIndex);
-    changed = true;
-  }
+    std::set<T> values;
+    for (const InstanceID id : ids)
+    {
+      values.insert(resources.getInstances()[id].*member);
+    }
+    std::optional<T> current;
+    std::string preview = fmt::format("Mixed ({} {})", values.size(), plural);
+    std::function<void()> goToValue;
+    if (values.size() == 1)
+    {
+      current = *values.begin();
+      preview = nameOf(*current);
+      if (type != Selection::Type::eNone)
+      {
+        goToValue = [&goTo, type, index = uint32_t(*current)]
+        { goTo({.type = type, .index = index}); };
+      }
+    }
+    if (nameCombo(label, preview, current, getItems, goToValue))
+    {
+      resources.editInstances(ids, [&](shaderio::Instance& instance)
+                              { instance.*member = *current; });
+    }
+  };
 
-  const auto shader = shaderRegistry.find(instance.hit_group);
+  const auto assetRow = [&](const char* label, const char* plural,
+                            uint32_t shaderio::Instance::* member,
+                            const auto& names, Selection::Type type)
+  {
+    const auto nameOf = [&names](uint32_t id)
+    {
+      const std::string* name = findName(names, id);
+      return name ? *name : std::string();
+    };
+    const auto sorted = [&names]
+    { return std::map(names.begin(), names.end()); };
+    row(label, plural, member, nameOf, sorted, type);
+  };
+  assetRow("Material", "materials", &shaderio::Instance::materialIndex,
+           resources.materialMap(), Selection::Type::eMaterial);
+  assetRow("Mesh", "meshes", &shaderio::Instance::meshIndex,
+           resources.meshMap(), Selection::Type::eMesh);
+
+  const auto shaderName = [&shaderRegistry](MaterialType type)
+  {
+    const auto shader = shaderRegistry.find(type);
+    return shader != shaderRegistry.end() ? shader->second.prettyName : "";
+  };
   const auto shaderTypes = [&shaderRegistry]
   {
     std::vector<std::pair<std::string, MaterialType>> types;
@@ -46,87 +85,8 @@ bool instanceFields(shaderio::Instance& instance,
     }
     return types;
   };
-  changed |=
-      nameCombo("Shader Type",
-                shader != shaderRegistry.end() ? shader->second.prettyName : "",
-                instance.hit_group, shaderTypes);
-  changed |= nameCombo("Mesh", resources.meshMap(), instance.meshIndex);
-
-  const auto& bbox = resources.getMeshFromIdx(instance.meshIndex).bbox;
-  changed |= transformFields(instance, bbox, rotation);
-  return changed;
-}
-
-/**********************************************************/
-void InstanceEditor::render(
-    scene::SceneResourcesManager& resources,
-    const std::map<MaterialType, MaterialEntry>& shaderRegistry,
-    SelectionEditor& selection)
-/**********************************************************/
-{
-  namespace PE = app;
-  if (!ImGui::CollapsingHeader("Instances", ImGuiTreeNodeFlags_DefaultOpen))
-  {
-    return;
-  }
-
-  m_filter.render("Search instances...");
-  ImGui::SameLine();
-  if (ImGui::Button("+ Add"))
-  {
-    ImGui::OpenPopup("Mesh");
-  }
-  if (ImGui::BeginPopup("Mesh"))
-  {
-    const auto& meshes = resources.meshMap();
-    ImGui::TextDisabled(meshes.empty() ? "Add a mesh first" : "Mesh");
-    std::optional<MeshID> mesh;
-    if (nameItems(std::map(meshes.begin(), meshes.end()), mesh))
-    {
-      selection.selectInstance(resources.createInstance(*mesh));
-    }
-    ImGui::EndPopup();
-  }
-  ImGui::Separator();
-
-  std::optional<InstanceID> removed;
-  for (const auto& [name, id] : resources.instanceMap())
-  {
-    if (!m_filter.passes(name))
-    {
-      continue;
-    }
-
-    // The part after ### stays the same if the index moves
-    const std::string label = fmt::format("{}[{}]###{}", name, id, name);
-    const ImGuiTreeNodeFlags flags = selection.isInstanceSelected(id)
-                                         ? ImGuiTreeNodeFlags_Selected
-                                         : ImGuiTreeNodeFlags_None;
-    const bool open = ImGui::TreeNodeEx(label.c_str(), flags);
-    if (ImGui::IsItemClicked())
-    {
-      selection.selectInstance(id);
-    }
-    if (open)
-    {
-      PE::begin();
-      shaderio::Instance instance = resources.getInstances()[id];
-      if (instanceFields(instance, resources, shaderRegistry, m_rotations[id]))
-      {
-        resources.setInstance(id, instance);
-      }
-      PE::end();
-      if (deleteButton("Delete Instance"))
-      {
-        removed = id;
-      }
-      ImGui::TreePop();
-    }
-  }
-  if (removed)
-  {
-    resources.removeInstance(*removed);
-  }
+  row("Shader Type", "types", &shaderio::Instance::hit_group, shaderName,
+      shaderTypes);
 }
 
 }  // namespace app

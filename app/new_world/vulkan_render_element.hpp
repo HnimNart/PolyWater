@@ -8,15 +8,13 @@
 
 #include "app/app_element_interface.hpp"
 #include "app/elements/selection_picker.hpp"
-#include "app/widgets/instance_editor.hpp"
+#include "app/widgets/inspector.hpp"
 #include "app/widgets/light_editor.hpp"
 #include "app/widgets/lightmap_editor.hpp"
-#include "app/widgets/material_editor.hpp"
-#include "app/widgets/meshes_editor.hpp"
 #include "app/widgets/render_editor.hpp"
 #include "app/widgets/resolution_editor.hpp"
+#include "app/widgets/scene_list.hpp"
 #include "app/widgets/selection_editor.hpp"
-#include "app/widgets/texture_editor.hpp"
 #include "core/camera.hpp"
 #include "core/edit_history.hpp"
 #include "scene/lightmap_controller.hpp"
@@ -111,10 +109,8 @@ private:
   app::RenderEditor m_renderEditor;
   app::ResolutionEditor m_resolutionEditor;
   app::LightEditor m_lightEditor;
-  app::MaterialEditor m_materialEditor;
-  app::InstanceEditor m_instanceEditor;
-  app::MeshEditor m_meshEditor;
-  app::TextureEditor m_textureEditor;
+  app::SceneList m_sceneList;
+  app::Inspector m_inspector;
   app::LightmapEditor m_lightmapEditor;
   app::SelectionEditor m_selectionEditor;
 

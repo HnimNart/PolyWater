@@ -19,10 +19,8 @@
 
 #include "app/application.hpp"
 #include "app/widgets/axis.hpp"
-#include "app/widgets/camera.hpp"
 #include "app/widgets/file_dialog.hpp"
 #include "app/widgets/property_editor.hpp"
-#include "app/widgets/scene_info.hpp"
 #include "app/widgets/tonemapper.hpp"
 #include "app/widgets/undo_menu.hpp"
 #include "app/widgets/window.hpp"
@@ -97,7 +95,7 @@ void VulkanRendererElement::clear()
   if (m_lightmaps)
     m_lightmaps->reset();
   m_lightmapEditor.reset();
-  m_selectionEditor.clear();
+  m_selectionEditor.reset();
   m_renderer->clear();
   m_sceneManager.clear();
 }
@@ -368,7 +366,6 @@ void VulkanRendererElement::onLastHeadlessFrame()
 void VulkanRendererElement::onUIRender()
 /**********************************************************/
 {
-  namespace PE = app;
   m_hasChanged = false;
 
   // --- Shared Variable Extractions ---
@@ -392,6 +389,16 @@ void VulkanRendererElement::onUIRender()
     ImGui::Image(outputId, imageRect.GetSize());
     const ImVec2 viewportMin = ImGui::GetItemRectMin();
     const ImVec2 viewportSize = ImGui::GetItemRectSize();
+    if (const auto material = app::materialDropTarget();
+        material && m_selectionPicker)
+    {
+      const ImVec2 mouse = ImGui::GetMousePos();
+      if (const auto target =
+              m_selectionPicker->pickInstance({mouse.x, mouse.y}, false))
+      {
+        m_selectionEditor.assignMaterial(resourceManager, *target, *material);
+      }
+    }
     m_lightEditor.renderGizmos(resourceManager.getPunctualLights(), *camera,
                                viewportMin, viewportSize);
     app::drawAxis(camera->getViewProjection());
@@ -399,8 +406,6 @@ void VulkanRendererElement::onUIRender()
                                     viewportSize);
   }
   ImGui::End();
-  m_selectionEditor.renderWindow(resourceManager,
-                                 renderer->getShaderManager().getRegistry());
 
   if (m_selectionPicker)
   {
@@ -408,113 +413,52 @@ void VulkanRendererElement::onUIRender()
     m_selectionPicker->setBlocked(m_selectionEditor.isGizmoHovered());
   }
 
-  // --- SETTINGS WINDOW ---
-  if (ImGui::Begin("Settings"))
-  {
-    if (ImGui::BeginTabBar("SettingTabs"))
-    {
-      // --- RENDERING ---
-      if (ImGui::BeginTabItem("Render"))
-      {
-
-        if (ImGui::CollapsingHeader("Render", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-          std::optional<WindowSize> resolution = m_app->getResolution();
-          if (m_resolutionEditor.render(resolution, m_app->getViewportSize()))
-          {
-            m_app->setResolution(resolution);
-          }
-          m_hasChanged |= m_renderEditor.render(resourceManager, renderer);
-        }
-        m_hasChanged |=
-            m_lightmapEditor.render(*m_lightmaps, renderer->rasterParams(),
-                                    renderer->lightmapPreview().color);
-
-        if (ImGui::CollapsingHeader("Tonemapper",
-                                    ImGuiTreeNodeFlags_DefaultOpen))
-        {
-          app::tonemapperWidget(renderer->postProcessor().data());
-        }
-        ImGui::EndTabItem();
-      }
-      ImGui::EndTabBar();
-    }
-  }
-  ImGui::End();
-
   // --- SCENE WINDOW ---
-  if (ImGui::Begin("Scene"))
+  const auto addMesh = [this]
   {
-    if (ImGui::BeginTabBar("SceneTabBar"))
+    m_modelFileToLoad = app::windowOpenFileDialog(
+        m_app->getWindowHandle(), "Add Mesh", "Models|*.obj;*.gltf;*.glb");
+  };
+  const auto addTexture = [this]
+  {
+    const auto file = app::windowOpenFileDialog(
+        m_app->getWindowHandle(), "Add Texture", "Images|*.png;*.jpg");
+    if (!file.empty())
     {
+      m_pendingTexture =
+          PendingTexture{.filename = file, .id = static_cast<InstanceID>(-1)};
+    }
+  };
+  m_sceneList.render(resourceManager, m_selectionEditor, addMesh, addTexture);
 
-      // --- CAMERA ---
-      if (ImGui::BeginTabItem("Camera"))
-      {
-        m_hasChanged |= app::cameraWidget(camera);
-        ImGui::EndTabItem();
-      }
+  // --- INSPECTOR WINDOW ---
+  m_hasChanged |= m_inspector.render(
+      {.resources = resourceManager,
+       .shaderRegistry = renderer->getShaderManager().getRegistry(),
+       .deviceResources = renderer->deviceResources(),
+       .camera = camera,
+       .lightEditor = m_lightEditor},
+      m_selectionEditor);
 
-      // --- INFO ---
-      if (ImGui::BeginTabItem("Info"))
+  // --- RENDER WINDOW ---
+  if (ImGui::Begin("Render"))
+  {
+    if (ImGui::CollapsingHeader("Render", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+      std::optional<WindowSize> resolution = m_app->getResolution();
+      if (m_resolutionEditor.render(resolution, m_app->getViewportSize()))
       {
-        app::sceneInfoWidget(resourceManager);
-        ImGui::EndTabItem();
+        m_app->setResolution(resolution);
       }
+      m_hasChanged |= m_renderEditor.render(resourceManager, renderer);
+    }
+    m_hasChanged |=
+        m_lightmapEditor.render(*m_lightmaps, renderer->rasterParams(),
+                                renderer->lightmapPreview().color);
 
-      // --- LIGHTS ---
-      if (ImGui::BeginTabItem("Lights"))
-      {
-        m_lightEditor.render(resourceManager, m_renderer->deviceResources());
-        ImGui::EndTabItem();
-      }
-
-      // --- MATERIALS ---
-      if (ImGui::BeginTabItem("Materials"))
-      {
-        m_materialEditor.render(resourceManager);
-        ImGui::EndTabItem();
-      }
-
-      // --- INSTANCES ---
-      if (ImGui::BeginTabItem("Instances"))
-      {
-        m_instanceEditor.render(resourceManager,
-                                renderer->getShaderManager().getRegistry(),
-                                m_selectionEditor);
-        ImGui::EndTabItem();
-      }
-
-      // --- MESHES ---
-      if (ImGui::BeginTabItem("Meshes"))
-      {
-        const auto addFile = [this]
-        {
-          m_modelFileToLoad =
-              app::windowOpenFileDialog(m_app->getWindowHandle(), "Add Mesh",
-                                        "Models|*.obj;*.gltf;*.glb");
-        };
-        m_meshEditor.render(resourceManager, m_selectionEditor, addFile);
-        ImGui::EndTabItem();
-      }
-
-      if (ImGui::BeginTabItem("Textures"))
-      {
-        const auto addFile = [this]
-        {
-          const auto file = app::windowOpenFileDialog(
-              m_app->getWindowHandle(), "Add Texture", "Images|*.png;*.jpg");
-          if (!file.empty())
-          {
-            m_pendingTexture = PendingTexture{
-                .filename = file, .id = static_cast<InstanceID>(-1)};
-          }
-        };
-        m_textureEditor.render(resourceManager, m_renderer->deviceResources(),
-                               addFile);
-        ImGui::EndTabItem();
-      }
-      ImGui::EndTabBar();
+    if (ImGui::CollapsingHeader("Tonemapper", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+      app::tonemapperWidget(renderer->postProcessor().data());
     }
   }
   ImGui::End();

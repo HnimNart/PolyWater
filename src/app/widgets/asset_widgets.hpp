@@ -2,13 +2,15 @@
 
 #include <imgui.h>
 
+#include <functional>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "property_editor.hpp"
 #include "scene/resources/scene_resources.hpp"
 
-// Pieces that the Scene tab and the Selection window share
+// Pieces that the Scene and Inspector windows share
 
 namespace app
 {
@@ -16,6 +18,10 @@ namespace app
 // Finds the name of an asset or instance, or nullptr if it has none.
 const std::string*
 findName(const std::unordered_map<std::string, uint32_t>& names, uint32_t id);
+
+// All names by ID, or nullptr where an ID has none.
+std::vector<const std::string*>
+namesById(const std::unordered_map<std::string, uint32_t>& names);
 
 // Search field above a list of names. Ignores case.
 class NameFilter
@@ -38,16 +44,13 @@ bool nameItems(const Items& items, Id& current);
 /**
  * @brief Row with a dropdown list. Call inside a property table.
  * @param getItems Returns pairs of name and ID. Only called while it is open.
+ * @param goTo Optional, called by an arrow button behind the list.
  * @return true if another ID was chosen.
  */
 template <typename Id, typename GetItems>
 bool nameCombo(const char* label, const std::string& preview, Id& current,
-               const GetItems& getItems);
-
-// The same for assets, in alphabetical order.
-bool nameCombo(const char* label,
-               const std::unordered_map<std::string, uint32_t>& names,
-               uint32_t& current);
+               const GetItems& getItems,
+               const std::function<void()>& goTo = {});
 
 /**
  * @brief Button that asks before it deletes, unless the question is empty.
@@ -91,18 +94,33 @@ bool nameItems(const Items& items, Id& current)
 /**********************************************************/
 template <typename Id, typename GetItems>
 bool nameCombo(const char* label, const std::string& preview, Id& current,
-               const GetItems& getItems)
+               const GetItems& getItems, const std::function<void()>& goTo)
 /**********************************************************/
 {
   const auto combo = [&]
   {
-    if (!ImGui::BeginCombo("##hidden", preview.c_str(),
-                           ImGuiComboFlags_HeightLargest))
+    if (goTo)
     {
-      return false;
+      const float arrowWidth =
+          ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x;
+      ImGui::SetNextItemWidth(-arrowWidth);
     }
-    const bool changed = nameItems(getItems(), current);
-    ImGui::EndCombo();
+    bool changed = false;
+    if (ImGui::BeginCombo("##hidden", preview.c_str(),
+                          ImGuiComboFlags_HeightLargest))
+    {
+      changed = nameItems(getItems(), current);
+      ImGui::EndCombo();
+    }
+    if (goTo)
+    {
+      ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+      if (ImGui::ArrowButton("Go to", ImGuiDir_Right))
+      {
+        goTo();
+      }
+      ImGui::SetItemTooltip("Show in the Inspector");
+    }
     return changed;
   };
   return app::entry(label, combo);

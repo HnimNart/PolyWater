@@ -3,7 +3,7 @@
 #include <fmt/format.h>
 
 #include <algorithm>
-#include <map>
+#include <cfloat>
 
 #include "core/string_utils.hpp"
 
@@ -40,9 +40,31 @@ findName(const std::unordered_map<std::string, uint32_t>& names, uint32_t id)
 }
 
 /**********************************************************/
+std::vector<const std::string*>
+namesById(const std::unordered_map<std::string, uint32_t>& names)
+/**********************************************************/
+{
+  std::vector<const std::string*> byId;
+  for (const auto& [name, id] : names)
+  {
+    if (id >= byId.size())
+    {
+      byId.resize(id + 1);
+    }
+    // Textures can have several names: keep the one that findName() returns
+    if (!byId[id])
+    {
+      byId[id] = &name;
+    }
+  }
+  return byId;
+}
+
+/**********************************************************/
 void NameFilter::render(const char* hint)
 /**********************************************************/
 {
+  ImGui::SetNextItemWidth(-FLT_MIN);
   ImGui::InputTextWithHint("##Search", hint, m_text, IM_ARRAYSIZE(m_text));
 }
 
@@ -50,22 +72,15 @@ void NameFilter::render(const char* hint)
 bool NameFilter::passes(const std::string& name) const
 /**********************************************************/
 {
+  if (m_text[0] == '\0')
+  {
+    return true;
+  }
   std::string text = m_text;
   std::string lowerName = name;
   core::toLower(text);
   core::toLower(lowerName);
   return lowerName.find(text) != std::string::npos;
-}
-
-/**********************************************************/
-bool nameCombo(const char* label,
-               const std::unordered_map<std::string, uint32_t>& names,
-               uint32_t& current)
-/**********************************************************/
-{
-  const std::string* name = findName(names, current);
-  return nameCombo(label, name ? *name : "", current,
-                   [&names] { return std::map(names.begin(), names.end()); });
 }
 
 /**********************************************************/

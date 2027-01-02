@@ -1,39 +1,24 @@
 #pragma once
 
+#include <functional>
 #include <map>
-#include <string>
-#include <unordered_map>
+#include <vector>
 
-#include "asset_widgets.hpp"
+#include "app/elements/selection_picker.hpp"
 #include "renderer/shader_manager.hpp"
 #include "scene/resources/scene_resources.hpp"
-#include "transform_fields.hpp"
 
 namespace app
 {
 
-class SelectionEditor;
-
 /**
- * @brief All rows of one instance. Call inside a property table.
- * @return true if the instance changed.
+ * @brief Rows for the material, mesh and shader type of one or more instances.
+ * Choosing a value assigns it to all of them. Call inside a property table.
+ * @param goTo Called to select the material or mesh.
  */
-bool instanceFields(shaderio::Instance& instance,
-                    const scene::SceneResourcesManager& resources,
-                    const std::map<MaterialType, MaterialEntry>& shaderRegistry,
-                    CachedField& rotation);
-
-class InstanceEditor
-{
-public:
-  // Clicking an instance selects it, like a click in the viewport.
-  void render(scene::SceneResourcesManager& resources,
-              const std::map<MaterialType, MaterialEntry>& shaderRegistry,
-              SelectionEditor& selection);
-
-private:
-  NameFilter m_filter;
-  std::unordered_map<InstanceID, CachedField> m_rotations;
-};
+void connectionFields(
+    scene::SceneResourcesManager& resources, const std::vector<InstanceID>& ids,
+    const std::map<MaterialType, MaterialEntry>& shaderRegistry,
+    const std::function<void(const Selection&)>& goTo);
 
 }  // namespace app

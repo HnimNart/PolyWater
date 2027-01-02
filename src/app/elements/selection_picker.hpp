@@ -21,18 +21,26 @@ class CameraManipulator;
 namespace app
 {
 
-// Object currently selected in the viewport.
+// What is selected in the viewport or the Scene window.
 struct Selection
 {
   enum class Type : uint8_t
   {
     eNone,
     eInstance,
-    ePunctualLight
+    ePunctualLight,
+    eMaterial,
+    eMesh,
+    eTexture,
+    eSceneInfo,
+    eCamera,
+    eEnvironment
   };
 
   Type type = Type::eNone;
   uint32_t index = 0;
+
+  bool operator==(const Selection&) const = default;
 };
 
 // Finds the instance or light under the mouse when the viewport is clicked.
@@ -62,12 +70,16 @@ public:
   // Set while the mouse is on something that takes the click first
   void setBlocked(bool blocked) { m_blocked = blocked; }
 
-  std::optional<InstanceID> pickInstance(glm::vec2 mousePos);
+  // At the end of a drag from another window, the viewport does not count as
+  // hovered. Turn the check off if the mouse is known to be on it.
+  std::optional<InstanceID> pickInstance(glm::vec2 mousePos,
+                                         bool checkHovered = true);
 
 private:
   core::Ray getRayFromMouse(float mouseX, float mouseY, float width,
                             float height);
-  std::optional<scene::RayHit> intersect(glm::vec2 mousePos, core::Ray& ray);
+  std::optional<scene::RayHit> intersect(glm::vec2 mousePos, core::Ray& ray,
+                                         bool checkHovered = true);
   std::optional<glm::vec3> pickPosition(glm::vec2 mousePos);
   Selection pick(glm::vec2 mousePos);
 
