@@ -62,15 +62,18 @@ float interleavedGradientNoise(float2 p)
 // ------------------------------------------------------------------
 // Two values in [0, 1) per pixel for screen-space sampling. Neighboring pixels
 // get well-spread values, so a small blur removes far more of the noise than it
-// would with independent random values.
+// would with independent random values. The seed shifts all pixels alike, along
+// the R2 sequence, so that the average over many seeds converges quickly.
 // ------------------------------------------------------------------
 /**********************************************************/
-float2 pixelNoise(uint2 pixel, uint seedOffset)
+float2 pixelNoise(uint2 pixel, uint seedOffset, uint seed)
 /**********************************************************/
 {
   float2 p = float2(pixel) + 5.588238f * float(seedOffset & 63u);
-  return float2(interleavedGradientNoise(p),
-                interleavedGradientNoise(p.yx + 31.7f));
+  float2 noise = float2(interleavedGradientNoise(p),
+                        interleavedGradientNoise(p.yx + 31.7f));
+  // Small numbers keep the noise precise
+  return frac(noise + float(seed % 1024u) * float2(0.7548777f, 0.5698403f));
 }
 
 #endif

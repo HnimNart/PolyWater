@@ -44,7 +44,8 @@ float traceSoftShadowCone(float3 worldPos, float3 N, float3 L, float maxDist,
   orthonormalBasis(L, T, B);
 
   int count = clamp(numSamples * numSamples, 1, 64);
-  float2 noise = pixelNoise(uint2(pixelPos), uint(seedOffset));
+  float2 noise = pixelNoise(uint2(pixelPos), uint(seedOffset),
+                            pushConst.renderParams.seed);
   float baseAngle = noise.x * 6.2831853f;
   float visSum = 0.0f;
 
@@ -76,7 +77,8 @@ float traceSoftShadowTriangle(TriangleLight tri, float3 worldPos, float3 N,
   int grid = clamp(gridSamples, 1, 8);
   float invGrid = 1.0f / float(grid);
 
-  float2 jitter = pixelNoise(uint2(pixelPos), uint(seedOffset));
+  float2 jitter = pixelNoise(uint2(pixelPos), uint(seedOffset),
+                             pushConst.renderParams.seed);
 
   float visSum = 0.0f;
   int totalSamples = grid * grid;

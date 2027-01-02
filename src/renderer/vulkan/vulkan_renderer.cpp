@@ -289,7 +289,7 @@ void VulkanRenderer::render(IRenderContext& ctx)
   vkCtx.gBuffers = m_gBuffers.get();
   vkCtx.features = m_features;
   vkCtx.shadowDenoise = m_shadowDenoise;
-  vkCtx.denoiseFrame = {.frameIndex = m_frameIndex,
+  vkCtx.denoiseFrame = {.frameIndex = m_accumulatedFrames,
                         .maxFrames = static_cast<uint32_t>(m_maxFrames),
                         .interval = static_cast<uint32_t>(m_denoiseInterval)};
   const VkExtent2D size = m_gBuffers->getSize();
@@ -304,7 +304,11 @@ void VulkanRenderer::render(IRenderContext& ctx)
 
   // Configure Frame Global State (Push Constants)
   vkCtx.pushValues.renderParams = m_renderParams;
-  vkCtx.pushValues.renderParams.frameIdx = m_frameIndex;
+  vkCtx.pushValues.renderParams.frameIdx = m_accumulatedFrames;
+  // TAA averages the noise of the rays only if it changes every frame
+  if (m_features.taa)
+    vkCtx.pushValues.renderParams.seed =
+        static_cast<uint32_t>(vkCtx.frameNumber);
   vkCtx.pushValues.rasterParams = m_rasterParams;
   vkCtx.pushValues.screenResolution = {m_gBuffers->getSize().width,
                                        m_gBuffers->getSize().height};
@@ -321,10 +325,10 @@ void VulkanRenderer::render(IRenderContext& ctx)
   // Execute Render Graph
   const bool accumulates = m_pipelineTraits.accumulates;
   const bool limited = accumulates && frameLimitReached();
-  m_graph->execute(ctx, limited, accumulates && m_frameIndex > 0);
+  m_graph->execute(ctx, limited, accumulates && m_accumulatedFrames > 0);
 
   if (!limited)
-    m_frameIndex++;
+    m_accumulatedFrames++;
 }
 
 /**********************************************************/

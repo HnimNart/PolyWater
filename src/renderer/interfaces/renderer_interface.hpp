@@ -40,7 +40,7 @@ public:
   virtual void reload() = 0;
   [[nodiscard]] virtual bool
   update(const scene::SceneResourcesManager& scene) = 0;
-  virtual void reset() { m_frameIndex = 0; };
+  virtual void reset() { m_accumulatedFrames = 0; };
 
   // -------------------------------------------------------------------------
   // Execution Cycle
@@ -62,13 +62,13 @@ public:
   // What the pipeline of the current render mode can do
   const PipelineTraits& pipelineTraits() const { return m_pipelineTraits; }
   const ShaderManager& getShaderManager() const { return m_shaderManager; }
-  uint32_t getFrameCount() const { return m_frameIndex; }
+  uint32_t getFrameCount() const { return m_accumulatedFrames; }
   int maxFrames() const { return m_maxFrames; }
   void setMaxFrames(int value) { m_maxFrames = value > 0 ? value : 0; }
   bool frameLimitReached() const
   {
     return m_maxFrames > 0 &&
-           m_frameIndex >= static_cast<uint32_t>(m_maxFrames);
+           m_accumulatedFrames >= static_cast<uint32_t>(m_maxFrames);
   }
 
   // -------------------------------------------------------------------------
@@ -101,7 +101,7 @@ protected:
   ShadowDenoiseSettings m_shadowDenoise;
   PipelineTraits m_pipelineTraits;
   ShaderManager m_shaderManager;
-  uint32_t m_frameIndex = 0;
+  uint32_t m_accumulatedFrames = 0;
   int m_maxFrames = 0;
 
   bool m_denoise{false};

@@ -25,7 +25,8 @@ float3 estimateRasterBackgroundLighting(Light* light, float3 worldPos, float3 N,
 
   float3 tangent, bitangent;
   orthonormalBasis(N, tangent, bitangent);
-  float2 jitter = pixelNoise(uint2(pixelPos), 0x9e3779b9u);
+  float2 jitter = pixelNoise(uint2(pixelPos), 0x9e3779b9u,
+                             pushConst.renderParams.seed);
   float3 lighting = float3(0.0f);
   for (int i = 0; i < count; ++i)
   {

@@ -109,7 +109,7 @@ public:
   void render(IRenderContext&) override
   {
     if (!frameLimitReached())
-      ++m_frameIndex;
+      ++m_accumulatedFrames;
   }
   std::shared_ptr<IDeviceAssets> deviceResources() noexcept override
   {
