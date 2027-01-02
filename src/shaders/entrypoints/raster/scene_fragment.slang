@@ -60,6 +60,7 @@ ShadedFragment shadeFragment(FragmentInput stage)
                                      .Sample(stage.lightmapTexCoord)
                                      .rgb *
                                  albedo * M_1_PI;
+      result.lighting.sharp += material.emission;
       result.normal = N;
       result.albedo = albedo;
       break;
