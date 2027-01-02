@@ -50,12 +50,10 @@ TEST(SceneSaver, SavesLoadableSceneJson)
        std::to_string(
            std::chrono::steady_clock::now().time_since_epoch().count()) +
        ".json");
-  scene::SceneSaver saver;
-  ASSERT_TRUE(saver.save(filename, expected));
+  ASSERT_TRUE(scene::SceneSaver::save(filename, expected));
 
-  scene::SceneLoader loader;
   scene::SceneDefinition actual;
-  ASSERT_TRUE(loader.load(filename.string(), actual));
+  ASSERT_TRUE(scene::SceneLoader::load(filename.string(), actual));
   std::filesystem::remove(filename);
 
   ASSERT_EQ(actual.meshPaths.size(), 1);
@@ -144,11 +142,9 @@ TEST(SceneSaver, SavesCurrentRuntimeScene)
        std::to_string(
            std::chrono::steady_clock::now().time_since_epoch().count()) +
        ".json");
-  scene::SceneSaver saver;
-  ASSERT_TRUE(saver.save(filename, source, resources, camera));
+  ASSERT_TRUE(scene::SceneSaver::save(filename, source, resources, camera));
   scene::SceneDefinition actual;
-  scene::SceneLoader loader;
-  ASSERT_TRUE(loader.load(filename.string(), actual));
+  ASSERT_TRUE(scene::SceneLoader::load(filename.string(), actual));
   std::filesystem::remove(filename);
 
   ASSERT_EQ(actual.meshPaths.size(), 1);
@@ -211,8 +207,7 @@ TEST(SceneSaver, loadsLightsOfOlderFiles)
   std::ofstream(filename)
       << R"({"sceneInfo": {"lights": [{"type": "Point"}, {"type": "Spot"}]}})";
   scene::SceneDefinition actual;
-  scene::SceneLoader loader;
-  ASSERT_TRUE(loader.load(filename.string(), actual));
+  ASSERT_TRUE(scene::SceneLoader::load(filename.string(), actual));
   std::filesystem::remove(filename);
 
   ASSERT_EQ(actual.lights.size(), 2);
@@ -234,11 +229,9 @@ TEST(SceneSaver, leavesOutRemovedTextures)
            std::chrono::steady_clock::now().time_since_epoch().count()) +
        ".json");
   core::CameraManipulator camera;
-  scene::SceneSaver saver;
-  ASSERT_TRUE(saver.save(filename, source, resources, camera));
+  ASSERT_TRUE(scene::SceneSaver::save(filename, source, resources, camera));
   scene::SceneDefinition actual;
-  scene::SceneLoader loader;
-  ASSERT_TRUE(loader.load(filename.string(), actual));
+  ASSERT_TRUE(scene::SceneLoader::load(filename.string(), actual));
   std::filesystem::remove(filename);
 
   EXPECT_TRUE(actual.instancesComplete);

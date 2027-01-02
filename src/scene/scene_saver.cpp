@@ -361,13 +361,13 @@ namespace scene
 bool SceneSaver::save(const std::filesystem::path& filepath,
                       const SceneDefinition& source,
                       const SceneResourcesManager& resources,
-                      const core::CameraManipulator& camera) const
+                      const core::CameraManipulator& camera)
 {
   return save(filepath, currentSceneDefinition(source, resources, camera));
 }
 
 bool SceneSaver::save(const std::filesystem::path& filepath,
-                      const SceneDefinition& data) const
+                      const SceneDefinition& data)
 {
   std::ofstream file(filepath);
   if (!file.is_open())

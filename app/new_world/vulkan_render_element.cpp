@@ -168,10 +168,9 @@ void VulkanRendererElement::saveScene()
     filepath += ".json";
   }
 
-  scene::SceneSaver saver;
-  if (saver.save(filepath, m_sceneDefinition,
-                 m_sceneManager.sceneResourceManager(),
-                 *m_sceneManager.camera()))
+  if (scene::SceneSaver::save(filepath, m_sceneDefinition,
+                              m_sceneManager.sceneResourceManager(),
+                              *m_sceneManager.camera()))
   {
     m_currentSceneFile = filepath;
     LOGI("Successfully saved scene: %s\n", filepath.string().c_str());
@@ -187,14 +186,13 @@ void VulkanRendererElement::loadScene(const std::filesystem::path& filePath)
     throw std::runtime_error("Empty filepath given to LoadScene()");
   }
   SCOPED_TIMER_FUNC();
-  scene::SceneLoader loader;
   scene::SceneDefinition sceneDefinition;
   auto filepath = core::findFile(filePath, core::getSceneDir());
   m_currentSceneFile.clear();
   m_sceneDefinition.clear();
   try
   {
-    bool ok = loader.load(filepath, sceneDefinition);
+    bool ok = scene::SceneLoader::load(filepath, sceneDefinition);
     assert(ok);
     if (!ok)
     {

@@ -201,9 +201,9 @@ protected:
   {
     const auto file = (m_directory / "scene.json").string();
     core::CameraManipulator camera;
-    ASSERT_TRUE(scene::SceneSaver().save(file, {}, resources, camera));
+    ASSERT_TRUE(scene::SceneSaver::save(file, {}, resources, camera));
     scene::SceneDefinition saved;
-    ASSERT_TRUE(scene::SceneLoader().load(file, saved));
+    ASSERT_TRUE(scene::SceneLoader::load(file, saved));
     loaded.buildSceneFromDefinition(saved, {""});
     loaded.sceneResourceManager().finalizeSceneResources();
   }
@@ -216,7 +216,7 @@ protected:
     const auto file = (m_directory / "written.json").string();
     std::ofstream(file) << json;
     scene::SceneDefinition definition;
-    EXPECT_TRUE(scene::SceneLoader().load(file, definition));
+    EXPECT_TRUE(scene::SceneLoader::load(file, definition));
     loaded.buildSceneFromDefinition(definition, {""});
     loaded.sceneResourceManager().finalizeSceneResources();
     return definition;
@@ -561,9 +561,9 @@ TEST_F(GltfImport, savesAnImportedSceneWithoutDuplicates)
 
   const auto file = (m_directory / "saved.json").string();
   ASSERT_TRUE(
-      scene::SceneSaver().save(file, source, resources, *loaded.camera()));
+      scene::SceneSaver::save(file, source, resources, *loaded.camera()));
   scene::SceneDefinition saved;
-  ASSERT_TRUE(scene::SceneLoader().load(file, saved));
+  ASSERT_TRUE(scene::SceneLoader::load(file, saved));
   ASSERT_EQ(saved.meshPaths.size(), 2u);
   EXPECT_FALSE(saved.meshPaths[0].importGltf);
   scene::SceneManager again(std::make_shared<NullDeviceAssets>());
