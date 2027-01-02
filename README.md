@@ -360,3 +360,4 @@ This is a separate debug build in `build/tests`. It does not need the Vulkan SDK
 - [ ] Add wavefront path-tracing
 - [ ] Add octahedral normal mapping
 - [ ] update to oidn 3.0 denoiser
+- [ ] Add transparent materials, starting with thin glass ([plan](docs/transparent_materials.md))
